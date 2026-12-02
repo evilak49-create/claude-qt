@@ -33,7 +33,15 @@ const remoteHome = useRemote(() => route.value.name === 'home' && signedIn.value
   const [, projects] = await Promise.all([updateServerBalance(language), api('rentals/projects', { query: { language } })])
   return projects.map(liveRental)
 })
-const visibleRentals = computed(() => live ? remoteHome.data.value ?? [] : rentals)
+const remoteShowcase = useRemote(() => route.value.name === 'home' ? locale.value : null, async (language) => {
+  const projects = await api('rentals/showcase', { query: { language } })
+  return projects.map(liveRental)
+})
+const visibleRentals = computed(() => live ? [...(remoteHome.data.value ?? []), ...(remoteShowcase.data.value ?? [])] : rentals)
+function reloadProjects() {
+  remoteHome.reload()
+  remoteShowcase.reload()
+}
 const metrics = computed(() => [
   { id: 'active', icon: 'layers', tone: 'violet', value: live ? server.home?.active_rental_count ?? '—' : activeRentals.value.length },
   { id: 'today', icon: 'trend', tone: 'mint', value: live && !server.home ? '—' : '+' + demo.money(live ? server.home.today_income_cents : today.value) },
@@ -99,7 +107,7 @@ onMounted(async () => {
   await monitorDeposits()
   poll = setInterval(() => {
     monitorDeposits()
-    if (route.value.name === 'home' && locale.value !== 'zh-CN') remoteHome.reload()
+    if (route.value.name === 'home' && locale.value !== 'zh-CN') reloadProjects()
   }, 15000)
 })
 onUnmounted(() => clearInterval(poll))
@@ -157,8 +165,8 @@ onUnmounted(() => clearInterval(poll))
 
     <section class="projects" aria-labelledby="projects-heading">
       <h1 id="projects-heading">{{ t('projects') }}</h1>
-      <LoadState v-if="live" :busy="remoteHome.busy.value && !remoteHome.data.value" :error="remoteHome.error.value" @retry="remoteHome.reload" />
-      <p v-if="live && remoteHome.data.value && !visibleRentals.length && !remoteHome.error.value" class="empty-state">{{ l('暂无开放的出租项目', 'No rental projects are open') }}</p>
+      <LoadState v-if="live" :busy="!visibleRentals.length && (remoteHome.busy.value || remoteShowcase.busy.value)" :error="remoteShowcase.error.value || remoteHome.error.value" @retry="reloadProjects" />
+      <p v-if="live && remoteShowcase.data.value && !remoteHome.busy.value && !visibleRentals.length && !remoteHome.error.value && !remoteShowcase.error.value" class="empty-state">{{ l('暂无出租项目', 'No rental projects to display') }}</p>
       <div class="project-list">
         <article v-for="project in visibleRentals" :key="project.id" class="project-card">
           <header class="project-header">
@@ -182,7 +190,7 @@ onUnmounted(() => clearInterval(poll))
             <div><dt>{{ t('daily') }}</dt><dd>{{ money(project.daily) }}</dd></div>
             <div><dt>{{ t('days') }}</dt><dd>{{ project.days }} {{ t('unit') }}</dd></div>
           </dl>
-          <button class="button button-primary rent-button" type="button" @click="go('rent', project.id)">{{ t('rent') }}</button>
+          <button class="button button-primary rent-button" type="button" :disabled="project.open === false" @click="go('rent', project.id)">{{ project.open === false ? l('仅展示', 'Preview only') : t('rent') }}</button>
         </article>
       </div>
     </section>
