@@ -1,0 +1,337 @@
+<script setup>
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import AppIcon from './AppIcon.vue'
+import DialogSheet from './DialogSheet.vue'
+import PageTitle from './PageTitle.vue'
+import LoadState from './LoadState.vue'
+import RecordPager from './RecordPager.vue'
+import { articles, rank, team, tiers } from './demo-data.js'
+import { demo } from './demo-platform.js'
+import { api, assetUrl, live, requestIdentity, server, useRemote } from './member-api.js'
+
+const { route, go, l, local, t, money, state, locale, dateTime, notify, clock, claimRank, claimTask, claimTeam, hitEgg, inviteUrl, copyText } = demo
+const panel = ref('')
+const level = ref(0)
+const teamPage = ref(1)
+const article = computed(() => articles.find((entry) => entry.id === route.value.id))
+const remote = useRemote(() => [route.value.name, route.value.id, locale.value, route.value.name === 'team' ? level.value : 0, teamPage.value].join('|'), async () => {
+  const query = { language: locale.value }
+  switch (route.value.name) {
+    case 'events': return api('activities/invite-tasks')
+    case 'team': return api('team', { query: { level: level.value + 1, page: teamPage.value } })
+    case 'agents': return api('activities/agent-contest')
+    case 'egg': return api('activities/golden-egg')
+    case 'help': return api('help/articles', { query })
+    case 'article': return api(route.value.id === 'bep20' ? 'help/payout-address' : 'help/articles/' + encodeURIComponent(route.value.id), { query })
+    default: return api('support/conversation', { query })
+  }
+})
+const payload = remote.data
+const rankStatus = computed(() => live ? payload.value?.status : clock.value < state.rankEnds ? 'active' : clock.value < state.rankStartsNext ? 'settled' : 'closed')
+const contest = computed(() => live ? payload.value?.contest : {
+  number: rank.issue, prize_cents: rank.pool, starts_at: state.rankEnds - 7 * 86400000, ends_at: state.rankEnds, next_starts_at: state.rankStartsNext,
+})
+const rankEntries = rank.entries.map((entry, index) => ({ rank: index + 1, phone: entry.phone, activated_count: entry.count, prize_cents: Math.round(rank.pool * (rank.shares[index] ?? 0)) }))
+const myRank = computed(() => live ? payload.value?.my_rank : {
+  ...rankEntries[rank.entries.findIndex((entry) => entry.me)],
+  claim_status: state.rankClaimed ? 'claimed' : rankStatus.value === 'closed' ? 'expired' : rankStatus.value === 'active' ? 'pending' : 'claimable',
+})
+const scoreboard = computed(() => live ? { podium: payload.value?.podium ?? [], rankings: payload.value?.rankings ?? [] } : { podium: rankEntries.slice(0, 3), rankings: rankEntries })
+const rankLabels = { claimed: ['已领取', 'Claimed'], expired: ['已过期', 'Expired'], pending: ['待结算', 'Pending'], claimable: ['可领取', 'Available'], none: ['无奖金', 'No prize'] }
+const countdown = computed(() => {
+  const date = rankStatus.value === 'active' ? contest.value?.ends_at : rankStatus.value === 'upcoming' ? contest.value?.starts_at : contest.value?.next_starts_at
+  const target = typeof date === 'number' ? date : Date.parse(date)
+  if (!Number.isFinite(target)) return '—'
+  const seconds = Math.max(0, Math.ceil((target - clock.value) / 1000))
+  return [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':')
+})
+const teamMembers = computed(() => {
+  if (!live) return team[level.value]
+  if (payload.value?.level !== level.value + 1 || payload.value?.pagination?.page !== teamPage.value) return []
+  return payload.value.members.map((entry) => ({ phone: entry.phone, date: dateTime(Date.parse(entry.registered_at)), active: entry.active, total: entry.commission_cents }))
+})
+const teamCount = computed(() => live ? payload.value?.total_members ?? 0 : team.flat().length)
+const teamAmount = computed(() => live ? payload.value?.claimable_cents ?? 0 : state.teamReward)
+const taskCards = computed(() => tiers.map((task) => {
+  if (live) return { ...task, ...payload.value?.[task.id] }
+  const { step, count } = state.tasks[task.id]
+  const tier = task.steps[step]
+  return { ...task, position: step + 1, progress: count, target: tier?.[0], reward_cents: tier?.[1], status: !tier ? 'completed' : count >= tier[0] ? 'claimable' : 'in_progress' }
+}))
+const egg = computed(() => live ? payload.value?.round : { chances: state.egg.attempts, progress_cents: state.egg.progress, target_cents: state.egg.target })
+const shareUrl = computed(() => live ? payload.value?.invite_url || inviteUrl.value : inviteUrl.value)
+const hitting = ref(false)
+const canShare = typeof navigator.share === 'function'
+const eggResult = ref(null)
+let eggTimer
+let poll
+const actionBusy = ref(false)
+const actionError = ref('')
+const identity = requestIdentity()
+const supportIdentity = requestIdentity()
+const chatRetry = ref(null)
+const chatText = ref('')
+const chatList = ref(null)
+const viewportHeight = ref('')
+const chatIntro = ['你好，我可以帮你了解出租、投资和资金操作。', 'Hi, I can help with rentals, investments and balance questions.']
+const recentPrizes = [
+  ['138****1234', 1000],
+  ['139****2841', 930],
+  ['136****7788', 950],
+]
+const prizeIndex = computed(() => Math.floor(clock.value / 5000) % recentPrizes.length)
+const winner = computed(() => {
+  if (!live) return recentPrizes[prizeIndex.value]
+  const entries = payload.value?.recent_winners ?? []
+  const row = entries[Math.floor(clock.value / 5000) % entries.length]
+  return row ? [row.phone, row.credited_cents] : null
+})
+const visibleArticles = computed(() => live ? (payload.value ?? []).map((entry) => ({ id: entry.slug, title: entry.title.text })) : articles.map((entry) => ({ id: entry.id, title: local(entry.title) })))
+const articleTitle = computed(() => live ? payload.value?.title?.text : article.value && local(article.value.title))
+const articleBody = computed(() => live ? payload.value?.body?.text : article.value && local(article.value.body))
+const supportName = computed(() => live ? payload.value?.name?.text || t('support') : t('support'))
+const supportGreeting = computed(() => live ? payload.value?.greeting?.text || '' : local(chatIntro))
+const supportAvatar = computed(() => live ? assetUrl(payload.value?.avatar_url) : '')
+const messages = computed(() => live ? (payload.value?.messages ?? []).map((entry) => ({ id: entry.id, own: entry.role === 'member', text: entry.message, status: entry.state, requestId: entry.request_id })) :
+  state.chat.map((entry, index) => ({ id: index, own: entry.own, text: entry.own ? entry.text : local(entry.text) })))
+
+async function crush() {
+  if (hitting.value || !egg.value?.chances) return
+  actionError.value = ''
+  hitting.value = true
+  if (live) {
+    const animation = new Promise((resolve) => { eggTimer = setTimeout(resolve, 480) })
+    try {
+      const body = { request_id: identity.get('egg') }
+      const result = await api('activities/golden-egg/smash', { method: 'POST', body })
+      await animation
+      identity.reset()
+      server.balance = result.balance_cents
+      payload.value = { ...payload.value, round: result.round }
+      eggResult.value = { reward: result.awarded_cents, progress: result.progress_cents, full: result.credited_cents > 0 }
+      panel.value = 'eggResult'
+      remote.reload()
+    } catch (failure) { actionError.value = failure.message; await animation }
+    finally { hitting.value = false }
+    return
+  }
+  eggTimer = setTimeout(() => {
+    eggResult.value = hitEgg()
+    hitting.value = false
+    if (eggResult.value) panel.value = 'eggResult'
+  }, 480)
+}
+
+async function claim(kind) {
+  if (!live) {
+    if (kind === 'team') claimTeam()
+    else if (kind === 'contest') claimRank()
+    else claimTask(kind)
+    return
+  }
+  if (actionBusy.value) return
+  actionBusy.value = true
+  actionError.value = ''
+  try {
+    const call = kind === 'team' ? ['team/commission/claim', { request_id: identity.get('team') }]
+      : kind === 'contest' ? ['activities/agent-contest/' + contest.value.id + '/claim', {}]
+        : ['activities/invite-tasks/' + kind + '/claim', { tier_id: payload.value[kind].tier_id }]
+    const result = await api(call[0], { method: 'POST', body: call[1] })
+    identity.reset()
+    server.balance = result.balance_cents
+    if (result.credited_cents > 0) notify(l('奖励已到账 ', 'Reward credited ') + '+' + money(result.credited_cents) + ' USD')
+    await remote.reload()
+  } catch (failure) { actionError.value = failure.message }
+  finally { actionBusy.value = false }
+}
+
+async function share() {
+  if (!navigator.share) return
+  try { await navigator.share({ title: t('brand'), url: shareUrl.value }) } catch (error) {
+    if (error.name !== 'AbortError') notify(l('分享失败，请复制链接', 'Sharing failed. Copy the link instead.'))
+  }
+}
+
+async function sendChat(retry = false) {
+  const text = retry ? chatRetry.value?.text : chatText.value.trim()
+  if (!text || actionBusy.value) return
+  if (live) {
+    const language = retry ? chatRetry.value.language : locale.value
+    const requestId = retry ? chatRetry.value.id : supportIdentity.get({ text, language })
+    actionBusy.value = true
+    actionError.value = ''
+    chatText.value = ''
+    chatRetry.value = { text, language, id: requestId }
+    try {
+      const result = await api('support/messages', { method: 'POST', body: { message: text, language, request_id: requestId } })
+      if (result.state === 'answered') { chatRetry.value = null; supportIdentity.reset() }
+    } catch (failure) { actionError.value = failure.message }
+    finally { await remote.reload(); actionBusy.value = false }
+    return
+  }
+  state.chat.push({ own: true, text })
+  chatText.value = ''
+  const match = articles.find((entry) => entry.keywords.test(text))
+  state.chat.push({ own: false, text: match?.body ?? ['暂时没有找到匹配的帮助文章，你可以在帮助中心浏览相关主题。', 'I could not find a matching article. You can browse topics in the Help Center.'] })
+}
+
+function updateHeight() {
+  viewportHeight.value = window.visualViewport ? window.visualViewport.height + 'px' : ''
+}
+
+async function scrollChat() {
+  await nextTick()
+  if (chatList.value) chatList.value.scrollTop = chatList.value.scrollHeight
+}
+watch(() => messages.value.length, scrollChat)
+watch(messages, (value) => {
+  if (!chatRetry.value || !value.some((message) => message.requestId === chatRetry.value.id && message.status === 'answered')) return
+  chatRetry.value = null
+  actionError.value = ''
+  supportIdentity.reset()
+})
+
+onMounted(() => {
+  if (live && ['agents', 'egg', 'support', 'article', 'help'].includes(route.value.name)) poll = setInterval(() => moreRecent(), 12000)
+  if (route.value.name !== 'support') return
+  updateHeight()
+  window.visualViewport?.addEventListener('resize', updateHeight)
+  scrollChat()
+})
+onUnmounted(() => {
+  clearTimeout(eggTimer)
+  clearInterval(poll)
+  window.visualViewport?.removeEventListener('resize', updateHeight)
+})
+function moreRecent() {
+  if (!actionBusy.value && !hitting.value) remote.reload()
+}
+</script>
+
+<template>
+  <section class="page-stack">
+    <LoadState v-if="live && route.name !== 'support'" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
+    <p v-if="actionError && route.name !== 'support'" class="inline-message danger" role="alert">{{ actionError }}</p>
+    <template v-if="route.name === 'events'">
+      <PageTitle :title="t('events')" root />
+      <article v-for="task in taskCards" :key="task.id" class="panel-card">
+        <div class="row-between"><h2>{{ local(task.name) }}</h2><span v-if="task.target" class="tag">{{ l('档位', 'Tier') }} {{ task.position }}</span></div>
+        <p class="muted small record-subline">{{ local(task.rule) }}</p>
+        <template v-if="task.target">
+          <div class="row-between record-subline"><span>{{ task.progress }}/{{ task.target }}</span><strong class="positive">+{{ money(task.reward_cents) }} USD</strong></div>
+          <progress class="progress" :value="task.progress" :max="task.target" :aria-label="l('任务进度', 'Task progress')" />
+          <button class="button button-primary full" :disabled="task.status !== 'claimable' || actionBusy" @click="claim(task.id)">{{ task.status === 'claimable' ? l('领取', 'Claim') : l('进行中', 'In progress') }}</button>
+        </template>
+        <p v-else-if="task.status === 'completed'" class="positive">{{ l('全部奖励已领取', 'All rewards claimed') }}</p>
+        <p v-else-if="task.status === 'unconfigured'" class="muted small">{{ l('活动暂未开放', 'Activity unavailable') }}</p>
+      </article>
+    </template>
+    <template v-else-if="route.name === 'team'">
+      <PageTitle :title="t('team')" root><button class="text-button" @click="panel = 'team'">{{ l('团队说明', 'About commissions') }}</button></PageTitle>
+      <article class="panel-card">
+        <dl class="stats-list">
+          <div><dt>{{ l('团队人数', 'Team members') }}</dt><dd>{{ teamCount }}</dd></div>
+          <div><dt>{{ l('可领取返佣', 'Available commission') }}</dt><dd class="positive">{{ money(teamAmount) }} USD</dd></div>
+        </dl>
+        <button class="button button-primary full" :disabled="!teamAmount || actionBusy" @click="claim('team')">{{ l('领取', 'Claim') }}</button>
+      </article>
+      <div class="choice-row"><button v-for="(name, index) in [l('一级', 'Level 1'), l('二级', 'Level 2'), l('三级', 'Level 3')]" :key="index" :aria-pressed="level === index" @click="level = index; teamPage = 1">{{ name }}</button></div>
+      <LoadState v-if="live && payload && remote.busy.value" busy />
+      <p v-else-if="live && payload && !teamMembers.length" class="empty-state">{{ l('本级暂无成员', 'No members on this level') }}</p>
+      <ul v-if="teamMembers.length" class="panel-card info-list">
+        <li v-for="member in teamMembers" :key="member.phone">
+          <div class="row-between"><strong>{{ member.phone }}</strong><span class="tag">{{ member.active ? l('激活中', 'Active') : l('未激活', 'Inactive') }}</span></div>
+          <div class="row-between small muted"><time>{{ member.date }}</time><span>{{ money(member.total) }} USD</span></div>
+        </li>
+      </ul>
+      <RecordPager v-if="live && payload?.pagination" :page="teamPage" :total-pages="payload.pagination.last_page" :busy="remote.busy.value" @change="teamPage = $event" />
+      <DialogSheet v-if="panel === 'team'" :title="l('团队说明', 'About commissions')" @close="panel = ''">
+        <p>{{ l('返佣以各级下级实际到账的出租租金和投资发放金额为基数，投资发放含本金。一次领取三个层级的可领取返佣。', 'Commission is based on rental payments and investment payouts received by members across the three levels. Investment payouts include principal. One claim collects all available levels.') }}</p>
+      </DialogSheet>
+    </template>
+    <template v-else-if="route.name === 'agents'">
+      <PageTitle :title="t('agents')" />
+      <p v-if="live && payload && !contest" class="empty-state">{{ l('比赛暂未开放', 'No contest is available') }}</p>
+      <template v-if="contest">
+        <section class="panel-card">
+          <div class="row-between"><h2>{{ l('本期概况', 'Current period') }}</h2><span class="tag">{{ contest.number }}</span></div>
+          <dl class="stats-list">
+            <div><dt>{{ l('奖金池', 'Prize pool') }}</dt><dd class="positive">{{ money(contest.prize_cents) }} USD</dd></div>
+            <div><dt>{{ rankStatus === 'active' ? l('本期结束倒计时', 'Time until close') : l('距离下期开启', 'Time until next period') }}</dt><dd>{{ countdown }}</dd></div>
+            <div v-for="[date, zh, en] in [[contest.starts_at, '本期开始', 'Starts'], [contest.ends_at, '本期结束', 'Ends'], [contest.next_starts_at, '下期开启', 'Next period']]" :key="zh"><dt>{{ l(zh, en) }}</dt><dd>{{ date ? dateTime(new Date(date)) : '—' }}</dd></div>
+            <div><dt>{{ l('我的排名', 'My rank') }}</dt><dd>{{ myRank?.rank || l('未上榜', 'Unranked') }}</dd></div>
+            <div v-if="myRank?.prize_cents"><dt>{{ l('本人奖金', 'My prize') }}</dt><dd>{{ money(myRank.prize_cents) }} USD · {{ rankLabels[myRank.claim_status] ? local(rankLabels[myRank.claim_status]) : '—' }}</dd></div>
+          </dl>
+          <button v-if="myRank?.claim_status === 'claimable'" class="button button-primary full" :disabled="actionBusy" @click="claim('contest')">{{ l('领取', 'Claim') }}</button>
+          <button v-if="!live && rankStatus === 'active'" class="text-button" @click="state.rankEnds = Date.now()">{{ l('演示：结束本期', 'Demo: close this period') }}</button>
+        </section>
+        <p v-if="rankStatus === 'confirming'" class="inline-message">{{ l('排名确认中', 'Rankings are being confirmed') }}</p>
+        <section v-if="scoreboard.podium.length && rankStatus !== 'confirming'" class="panel-card">
+          <h2>{{ l('前三名', 'Top three') }}</h2>
+          <div class="podium"><div v-for="entry in scoreboard.podium" :key="entry.rank">
+            <AppIcon name="trophy" /><span>#{{ entry.rank }}</span><strong>{{ entry.phone || '—' }}</strong><strong class="positive">{{ money(entry.prize_cents) }}</strong>
+          </div></div>
+        </section>
+        <section v-if="scoreboard.rankings.length && rankStatus !== 'confirming'" class="panel-card">
+          <h2>{{ rankStatus === 'active' ? l('实时排行榜', 'Live ranking') : l('最终排行榜', 'Final ranking') }}</h2>
+          <ol class="info-list"><li v-for="entry in scoreboard.rankings" :key="entry.rank" class="row-between"><strong>#{{ entry.rank }} · {{ entry.phone }}</strong><span class="muted">{{ entry.activated_count ?? '—' }} {{ l('人', 'people') }}</span></li></ol>
+          <p class="small muted">{{ l('前三名按 50% / 30% / 20% 分配奖金。', 'The top three receive 50%, 30% and 20% of the pool.') }}</p>
+        </section>
+      </template>
+    </template>
+
+    <template v-else-if="route.name === 'egg'">
+      <PageTitle :title="t('egg')" />
+      <p v-if="winner" class="inline-message">{{ winner[0] }} {{ l('获得', 'won') }} <span class="positive">{{ money(winner[1]) }}</span></p>
+      <section v-if="egg" class="panel-card egg-center" :class="{ hitting }">
+        <div class="egg-art"><AppIcon name="egg" class="egg-image" /><AppIcon name="hammer" class="egg-hammer" /></div>
+        <p>{{ l('本轮累计', 'Round total') }} <strong class="positive">{{ money(egg.progress_cents) }} / {{ money(egg.target_cents) }} USD</strong></p>
+        <p class="small muted">{{ l('剩余砸蛋机会', 'Attempts left') }} {{ egg.chances }}</p>
+        <button class="button button-primary full" :disabled="!egg.chances || hitting" @click="crush">{{ hitting ? l('正在砸蛋…', 'Cracking…') : l('砸开', 'Crack the egg') }}</button>
+        <button class="button button-secondary full" :disabled="!shareUrl" @click="panel = 'invite'">{{ l('邀请好友', 'Invite friends') }}</button>
+        <p class="small muted">{{ l('邀请好友加入，获得砸金蛋机会', 'Invite friends to earn more attempts') }}</p>
+      </section>
+      <DialogSheet v-if="panel === 'eggResult'" :title="eggResult.full ? l('本轮奖励已到账', 'Round reward credited') : l('砸蛋结果', 'Egg reward')" @close="panel = ''">
+        <p>{{ l('本次获得', 'You earned') }} <strong class="positive">+{{ money(eggResult.reward) }} USD</strong></p>
+        <p>{{ l('本轮累计', 'Round total') }} {{ money(eggResult.progress) }} USD</p>
+        <button v-if="eggResult.full" class="button button-secondary full" @click="go('withdraw')">{{ t('withdraw') }}</button>
+      </DialogSheet>
+      <DialogSheet v-if="panel === 'invite'" :title="l('邀请好友', 'Invite friends')" @close="panel = ''">
+        <p class="address">{{ shareUrl }}</p>
+        <button class="button button-primary full" @click="copyText(shareUrl, l('邀请链接已复制', 'Invite link copied'))">{{ l('复制链接', 'Copy link') }}</button>
+        <button v-if="canShare" class="button button-secondary full" @click="share">{{ l('分享链接', 'Share link') }}</button>
+        <button v-if="!live" class="button button-secondary full" @click="state.egg.attempts++; panel = ''; notify(l('演示好友已注册，砸蛋机会 +1', 'Demo friend registered. One attempt added.'))">{{ l('模拟好友注册', 'Simulate friend registration') }}</button>
+      </DialogSheet>
+    </template>
+
+    <template v-else-if="route.name === 'help'">
+      <PageTitle :title="t('help')" />
+      <p v-if="live && payload && !visibleArticles.length" class="empty-state">{{ l('暂无帮助文章', 'No help articles') }}</p>
+      <section v-if="visibleArticles.length" class="panel-card menu-list">
+        <button v-for="entry in visibleArticles" :key="entry.id" class="menu-link" @click="go('article', entry.id)">{{ entry.title }}<AppIcon name="chevron" /></button>
+      </section>
+    </template>
+    <template v-else-if="route.name === 'article'">
+      <PageTitle :title="articleTitle || t('help')" fallback="help" />
+      <article v-if="articleBody" class="panel-card"><p class="content-copy">{{ articleBody }}</p></article>
+      <p v-else-if="!live" class="empty-state">{{ l('文章不存在', 'Article not found') }}</p>
+    </template>
+    <template v-else>
+      <section class="chat-layout" :style="{ '--chat-viewport': viewportHeight }">
+        <PageTitle :title="supportName"><span class="support-avatar"><img v-if="supportAvatar" class="app-icon" :src="supportAvatar" alt="" /><AppIcon v-else name="headset" /></span></PageTitle>
+        <ul ref="chatList" class="chat-messages" aria-live="polite">
+          <li v-if="live && (remote.busy.value && !payload || remote.error.value)"><LoadState :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" /></li>
+          <li v-if="supportGreeting">{{ supportGreeting }}</li>
+          <li v-for="entry in messages" :key="entry.id" :class="{ own: entry.own }">{{ entry.text }}</li>
+          <li v-if="actionError || chatRetry" class="small muted">{{ actionError || l('正在等待客服回复', 'Waiting for a reply') }}
+            <button v-if="chatRetry && !actionBusy" class="text-button" @click="sendChat(true)">{{ l('重试', 'Retry') }}</button>
+          </li>
+        </ul>
+        <form class="chat-form" @submit.prevent="sendChat()">
+          <input v-model="chatText" :placeholder="l('输入你的问题', 'Enter your message')" :aria-label="l('输入你的问题', 'Enter your message')" maxlength="500" />
+          <button class="button button-primary" :disabled="!chatText.trim() || actionBusy">{{ l('发送', 'Send') }}</button>
+        </form>
+      </section>
+    </template>
+  </section>
+</template>
