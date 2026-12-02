@@ -135,7 +135,11 @@ onUnmounted(() => clearInterval(poll))
           <div class="balance-label"><AppIcon name="wallet" />{{ t('balance') }}</div>
           <div class="balance-value">{{ live && !server.home ? '—' : demo.money(balance) }} <span>USD</span></div>
         </div>
-        <div class="balance-actions">
+        <div v-if="live && !signedIn" class="balance-actions">
+          <button class="button button-primary" type="button" @click="go('login')">{{ l('登录', 'Sign in') }}</button>
+          <button class="button button-secondary" type="button" @click="go('register')">{{ l('注册', 'Register') }}</button>
+        </div>
+        <div v-else class="balance-actions">
           <button class="button button-primary" type="button" @click="go('deposit')"><AppIcon name="deposit" />{{ t('deposit') }}</button>
           <button class="button button-secondary" type="button" @click="go('withdraw')"><AppIcon name="withdraw" />{{ t('withdraw') }}</button>
         </div>

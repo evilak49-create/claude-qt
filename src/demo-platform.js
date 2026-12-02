@@ -47,9 +47,12 @@ function changeRoute(restore = false) {
   route.value = currentRoute()
   if (!authenticated.value && !['login', 'register'].includes(route.value.name)) {
     const invite = new URLSearchParams(location.search).get('invite')
-    const name = live && invite ? 'register' : 'login'
-    history.replaceState({ rentalDepth: 0 }, '', '#/' + name)
-    route.value = { name, id: '' }
+    const publicHome = live && route.value.name === 'home' && !invite
+    if (!publicHome) {
+      const name = live && invite ? 'register' : 'login'
+      history.replaceState({ rentalDepth: 0 }, '', '#/' + name)
+      route.value = { name, id: '' }
+    }
   }
   nextTick(() => window.scrollTo(0, restore ? offsets.get(location.hash) ?? 0 : 0))
 }
