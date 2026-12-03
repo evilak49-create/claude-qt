@@ -213,7 +213,8 @@ function moreRecent() {
 </script>
 
 <template>
-  <section class="page-stack" :class="{ 'events-page': route.name === 'events' }" :aria-label="route.name === 'events' ? t('events') : undefined">
+  <section class="page-stack" :aria-label="route.name === 'events' ? t('events') : undefined">
+    <PageTitle v-if="route.name === 'events'" :title="t('events')" root />
     <nav v-if="route.name === 'events'" class="activity-entries" :aria-label="l('活动入口', 'Promotions')">
       <button v-for="activity in activities" :key="activity.id" class="activity-entry" :class="activity.tone" type="button" @click="go(activity.id)">
         <span class="activity-icon"><AppIcon :name="activity.icon" /></span>

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
@@ -26,7 +26,6 @@ const profit = (project) => live ? (project.returnPercent == null ? '—' : proj
 
 const languageOpen = ref(false)
 const rentalGuideOpen = ref(false)
-provide('openLanguage', () => { languageOpen.value = true })
 const localePending = ref(false)
 const localeError = ref('')
 const rootPage = computed(() => navigation.some((item) => item.id === route.value.name))

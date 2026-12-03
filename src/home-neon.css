@@ -5,9 +5,17 @@
     color: var(--neon-ink);
   }
 
-  .topbar-inner { min-height: 64px; }
-  .brand { font-size: 20px; font-weight: 760; }
-  .topbar-actions { gap: 8px; }
+  .topbar-inner {
+    display: grid;
+    grid-template-columns: minmax(96px, 1fr) minmax(0, auto) minmax(96px, 1fr);
+    column-gap: 4px;
+    min-height: 64px;
+  }
+  .brand { grid-area: 1 / 2; min-width: 0; gap: 5px; font-size: clamp(16px, 5vw, 20px); font-weight: 760; }
+  .brand-mark { flex: none; width: 26px; }
+  .brand-mark .app-icon { width: 24px; height: 24px; }
+  .brand > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .topbar-actions { grid-area: 1 / 3; justify-self: end; gap: 8px; }
 
   .home-toolbar-icon {
     display: grid;
@@ -159,13 +167,28 @@
 
   .home-page .project-header {
     display: grid;
-    grid-template-columns: 42px minmax(0, 1fr);
-    align-items: center;
-    gap: 8px 10px;
-    padding: 10px 13px 7px;
+    grid-template-columns: clamp(44px, 12.4vw, 52px) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 5px;
+    padding: 10px 13px 7px 7px;
   }
-  .home-page .project-icon { width: 42px; height: 42px; border: 0; border-radius: var(--neon-control-radius); }
-  .home-page .project-icon .app-icon { width: 32px; height: 32px; }
+  .home-page .project-icon {
+    position: relative;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--neon-control-radius);
+  }
+  .home-page .project-icon .app-icon {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    padding: 2px;
+    object-fit: contain;
+  }
   .home-page .project-details h3 { font-size: 16px; font-weight: 680; }
   .home-page .project-icon:is(.violet, .blue, .rose) { background: var(--subtle); }
   .home-page .project-facts {
