@@ -143,13 +143,6 @@
     font-weight: 650;
     letter-spacing: 0;
   }
-  .home-page .metric-actions .button-secondary {
-    background: color-mix(in srgb, var(--neon-summary-tile) 90%, var(--secondary-text));
-    border-color: color-mix(in srgb, var(--neon-card-line) 75%, var(--secondary-text));
-  }
-  .home-page .metric-actions .button-secondary:is(:hover, :active) {
-    background: color-mix(in srgb, var(--neon-summary-tile) 82%, var(--secondary-text));
-  }
   .home-page .active-count { margin-inline: 0; }
   .home-page .active-count::after { border-radius: var(--neon-control-radius); }
   .home-page .home-overview button:focus-visible,
