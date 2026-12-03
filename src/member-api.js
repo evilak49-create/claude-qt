@@ -2,7 +2,8 @@ import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 
 const search = new URLSearchParams(location.search)
 const mode = search.get('mode')
-export const live = mode === 'api' || (mode !== 'demo' && (import.meta.env.VITE_RENTAL_MODE === 'api' || search.has('invite')))
+export const live = import.meta.env.PROD || mode === 'api' ||
+  (mode !== 'demo' && (import.meta.env.VITE_RENTAL_MODE === 'api' || search.has('invite')))
 const apiRoot = (import.meta.env.VITE_RENTAL_API_BASE || '/api/v1').replace(/\/$/, '')
 const token = ref(live ? sessionStorage.getItem('rental-api-session') : null)
 export const signedIn = computed(() => Boolean(token.value))

@@ -18,10 +18,9 @@ const qr = ref('')
 const qrError = ref(false)
 const creditAmount = ref('50')
 const creditCents = computed(() => moneyCents(creditAmount.value))
-const addressText = ref(drafts.payout ?? (route.value.id === 'change' ? state.address : ''))
+const addressText = ref(drafts.payout ?? (!live && route.value.id === 'change' ? state.address : ''))
 const addressError = ref('')
 const amount = computed(() => moneyCents(drafts.withdrawal))
-const quote = computed(() => amount.value === null ? null : withdrawalQuote(amount.value, withdrawal.fee))
 const error = ref('')
 const confirmation = ref(null)
 const direction = ref('all')
@@ -58,7 +57,12 @@ const address = computed(() => live ? (remoteAddress.data.value?.choice === sele
   token.value && network.value ? 'DEMO-' + token.value + '-' + network.value + '-RENT2026' : '')
 const pending = computed(() => live ? remoteConfirming.data.value?.choice === selection() && remoteConfirming.data.value?.pending : localPending.value)
 const payout = computed(() => live ? remote.data.value?.address || '' : state.address)
-const settings = computed(() => live && remote.data.value ? { minimum: remote.data.value.minimum_cents, fee: remote.data.value.fee_cents, enabled: remote.data.value.enabled } : { ...withdrawal, enabled: !live })
+const settings = computed(() => {
+  if (!live) return { ...withdrawal, enabled: true }
+  const data = remote.data.value
+  return data ? { minimum: data.minimum_cents, fee: data.fee_cents, enabled: data.enabled } : null
+})
+const quote = computed(() => amount.value === null || !settings.value ? null : withdrawalQuote(amount.value, settings.value.fee))
 const items = computed(() => live ? remote.data.value?.records ?? [] : state.ledger.filter((item) => direction.value === 'all' || (direction.value === 'income' ? item.amount > 0 : item.amount < 0)))
 const types = {
   deposit: ['充值', 'Deposit'], withdraw: ['提现', 'Withdrawal'], refund: ['提现退款', 'Withdrawal refund'], invest: ['投资扣款', 'Investment purchase'],
@@ -74,7 +78,7 @@ function walletEntry(row) {
     amount: row.amount_cents, time: Date.parse(row.created_at), status: row.status === 'posted' ? '' : row.status === 'completed' ? 'paid' : row.status }
 }
 const amountError = computed(() => {
-  if (!drafts.withdrawal) return ''
+  if (!drafts.withdrawal || !settings.value) return ''
   if (amount.value === null) return l('请输入最多两位小数的金额', 'Enter an amount with at most two decimals')
   if (amount.value < settings.value.minimum) return l('低于最低提现金额', 'Below the minimum withdrawal')
   if (amount.value + settings.value.fee > balance.value) return l('可用余额不足以支付金额和手续费', 'Balance cannot cover the amount and the fee')
@@ -118,7 +122,7 @@ async function saveAddress() {
 }
 
 async function previewWithdrawal() {
-  if (submitting.value || !payout.value || !quote.value || amountError.value || !settings.value.enabled) return
+  if (submitting.value || !payout.value || !quote.value || amountError.value || !settings.value?.enabled) return
   error.value = ''
   if (live) {
     submitting.value = true
@@ -221,8 +225,8 @@ onUnmounted(() => clearInterval(poll))
       <PageTitle :title="t('withdraw')" />
       <p v-if="!live" class="inline-message">{{ l('演示提现 · 此流程只更新本地记录。', 'Demo withdrawal. This flow updates local records only.') }}</p>
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
-      <p v-if="live && remote.data.value && !settings.enabled" class="inline-message">{{ l('提现暂未开放', 'Withdrawals are currently unavailable') }}</p>
-      <form class="panel-card form-stack" @submit.prevent="previewWithdrawal">
+      <p v-if="live && settings && !settings.enabled" class="inline-message">{{ l('提现暂未开放', 'Withdrawals are currently unavailable') }}</p>
+      <form v-if="settings" class="panel-card form-stack" @submit.prevent="previewWithdrawal">
         <div class="row-between"><h2>USDT · BEP20</h2><span class="tag">{{ t('balance') }} {{ money(balance) }}</span></div>
         <div><p class="small muted">{{ l('收款地址', 'Payout address') }}</p><p v-if="payout" class="address">{{ payout }}</p>
           <button v-else type="button" class="text-button" @click="drafts.payout = ''; go('payout-edit', 'withdraw')">{{ l('添加收款账户', 'Add payout account') }}</button></div>

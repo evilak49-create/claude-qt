@@ -12,11 +12,11 @@
 .page-title h1 { flex: 1; min-width: 0; font-size: 20px; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
 .page-title-actions { display: flex; min-width: 0; max-width: 54%; align-items: center; gap: 4px; }
 .page-title-actions .text-button { min-width: 0; text-align: end; overflow-wrap: anywhere; }
-.toolbar-icon { display: grid; flex: none; place-items: center; width: var(--touch-size); height: var(--touch-size); padding: 0; background: transparent; border-radius: 10px; }
+.toolbar-icon { display: grid; flex: none; place-items: center; width: var(--touch-size); height: var(--touch-size); padding: 0; background: var(--secondary-surface); border: 1px solid var(--line); border-radius: 50%; }
 .toolbar-icon:hover { background: var(--subtle); }
 .toolbar-icon .app-icon { width: 20px; height: 20px; }
 .back-button .app-icon { transform: rotate(180deg); }
-.panel-card { min-width: 0; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 15px; box-shadow: var(--card-shadow); }
+.panel-card { min-width: 0; padding: 14px; background: var(--surface); border: 1px solid var(--neon-card-line); border-radius: 17px; box-shadow: var(--card-shadow); }
 .panel-card h2, .sheet h3 { margin: 0 0 9px; font-size: 16px; }
 .panel-card p, .sheet p { line-height: 1.65; }
 .button.full, .form-stack > button { width: 100%; }
@@ -112,3 +112,12 @@ html:has(.sheet[open]) { overflow: hidden; }
 .chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
 .support-avatar { flex: none; }
 @media (prefers-reduced-motion: reduce) { .egg-center.hitting .egg-image, .egg-center.hitting .egg-hammer { animation: none; } }
+
+@media (min-width: 800px) {
+  #app:has(> .main:not(.home-page)) {
+    --app-width: 720px;
+    --gutter: 32px;
+  }
+
+  .panel-card { padding: 18px; }
+}

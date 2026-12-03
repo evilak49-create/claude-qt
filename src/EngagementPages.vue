@@ -54,8 +54,8 @@ const teamMembers = computed(() => {
   if (payload.value?.level !== level.value + 1 || payload.value?.pagination?.page !== teamPage.value) return []
   return payload.value.members.map((entry) => ({ phone: entry.phone, date: dateTime(Date.parse(entry.registered_at)), active: entry.active, total: entry.commission_cents }))
 })
-const teamCount = computed(() => live ? payload.value?.total_members ?? 0 : team.flat().length)
-const teamAmount = computed(() => live ? payload.value?.claimable_cents ?? 0 : state.teamReward)
+const teamCount = computed(() => live ? payload.value?.total_members ?? null : team.flat().length)
+const teamAmount = computed(() => live ? payload.value?.claimable_cents ?? null : state.teamReward)
 const taskCards = computed(() => tiers.map((task) => {
   if (live) return { ...task, ...payload.value?.[task.id] }
   const { step, count } = state.tasks[task.id]
@@ -241,8 +241,8 @@ function moreRecent() {
       <PageTitle :title="t('team')" root><button class="text-button" @click="panel = 'team'">{{ l('团队说明', 'About commissions') }}</button></PageTitle>
       <article class="panel-card">
         <dl class="stats-list">
-          <div><dt>{{ l('团队人数', 'Team members') }}</dt><dd>{{ teamCount }}</dd></div>
-          <div><dt>{{ l('可领取返佣', 'Available commission') }}</dt><dd class="positive">{{ money(teamAmount) }} USD</dd></div>
+          <div><dt>{{ l('团队人数', 'Team members') }}</dt><dd>{{ teamCount ?? '—' }}</dd></div>
+          <div><dt>{{ l('可领取返佣', 'Available commission') }}</dt><dd class="positive">{{ teamAmount === null ? '—' : money(teamAmount) + ' USD' }}</dd></div>
         </dl>
         <button class="button button-primary full" :disabled="!teamAmount || actionBusy" @click="claim('team')">{{ l('领取', 'Claim') }}</button>
       </article>

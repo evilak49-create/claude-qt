@@ -1,7 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
-import AppearanceButton from './AppearanceButton.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
 import { navigation, rentals } from './demo-home.js'
@@ -21,7 +20,6 @@ const builtInLanguages = [
 
 const { locale, l, t, route, go, local, dollars: money, activeRentals, today, totalEarned, notice } = demo
 const languages = computed(() => live && server.languages.length ? server.languages : builtInLanguages)
-const languageLabel = computed(() => languages.value.find(({ code }) => code === locale.value)?.label ?? locale.value)
 const projectName = (project) => local(project.name)
 const projectTotal = (project) => project.daily * project.days
 const profit = (project) => live ? (project.returnPercent == null ? '—' : project.returnPercent + '%') : project.cost ? ((projectTotal(project) - project.cost) * 100 / project.cost).toFixed(0) + '%' : '—'
@@ -48,15 +46,20 @@ const remoteShowcase = useRemote(homeLanguage, async (language) => {
 const visibleRentals = computed(() => live ? [...(remoteHome.data.value ?? []), ...(remoteShowcase.data.value ?? [])] : rentals)
 const projectBusy = computed(() => remoteHome.busy.value || remoteShowcase.busy.value)
 const projectError = computed(() => remoteHome.error.value || remoteShowcase.error.value)
-const tagline = computed(() => remoteTagline.data.value || l('出租您的账号，获得超高额收益', 'Rent out your accounts and earn high returns'))
+const tagline = computed(() => {
+  const published = remoteTagline.data.value
+  return published && published !== '出租您的账号，获得超高额收益'
+    ? published
+    : l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns')
+})
 function reloadProjects() {
   remoteHome.reload()
   remoteShowcase.reload()
 }
 const metrics = computed(() => [
+  { id: 'total', label: t('total'), value: live && !server.home ? '—' : demo.money(live ? server.home.total_income_cents : totalEarned.value) },
   { id: 'active', label: l('出租中', 'Active rentals'), value: live ? server.home?.active_rental_count ?? '—' : activeRentals.value.length },
   { id: 'today', label: t('today'), value: live && !server.home ? '—' : '+' + demo.money(live ? server.home.today_income_cents : today.value) },
-  { id: 'total', label: t('total'), value: live && !server.home ? '—' : demo.money(live ? server.home.total_income_cents : totalEarned.value) },
 ])
 const routeComponents = {
   rent: RentalPages, 'rental-records': RentalPages, terms: RentalPages,
@@ -136,11 +139,11 @@ onUnmounted(() => clearInterval(poll))
         <span>{{ t('brand') }}</span>
       </button>
       <div class="topbar-actions">
-        <AppearanceButton />
-        <button class="language-button" type="button" :aria-label="t('language')" @click="languageOpen = true">
+        <button class="language-button home-toolbar-icon" type="button" :aria-label="t('language')" :title="t('language')" aria-haspopup="dialog" @click="languageOpen = true">
           <AppIcon name="globe" />
-          <span>{{ languageLabel }}</span>
-          <AppIcon name="down" class="language-chevron" />
+        </button>
+        <button class="home-toolbar-icon home-toolbar-support" type="button" :aria-label="t('support')" :title="t('support')" @click="guest ? go('login', 'support') : go('support')">
+          <AppIcon name="headset" />
         </button>
       </div>
     </div>
@@ -148,24 +151,23 @@ onUnmounted(() => clearInterval(poll))
 
   <main v-if="route.name === 'home'" class="main frame home-page">
     <section class="home-overview" aria-labelledby="home-tagline">
-      <div class="home-banner">
-        <h1 id="home-tagline">{{ tagline }}</h1>
-        <button class="button button-secondary home-support" type="button" @click="guest ? go('login', 'support') : go('support')">
-          <AppIcon name="headset" />{{ t('support') }}
-        </button>
-      </div>
+      <h1 id="home-tagline" class="home-tagline">{{ tagline }}</h1>
       <div v-if="guest" class="home-auth">
         <button class="text-button" type="button" @click="go('login')">{{ l('登录', 'Sign in') }}</button>
         <button class="text-button" type="button" @click="go('register')">{{ l('注册', 'Register') }}</button>
       </div>
       <dl v-else class="metrics" :aria-busy="remoteSummary.busy.value && !server.home">
-        <div v-for="metric in metrics" :key="metric.id" class="metric" :class="{ 'metric-today': metric.id === 'today' }">
+        <div v-for="metric in metrics" :key="metric.id" class="metric" :class="'metric-' + metric.id">
           <dt>{{ metric.label }}</dt>
           <dd>
             <button v-if="metric.id === 'active'" class="active-count" type="button" :aria-label="metric.label + ' ' + metric.value" @click="go('rental-records', 'active')">
               {{ metric.value }} <AppIcon name="chevron" />
             </button>
             <span v-else>{{ metric.value }}</span>
+          </dd>
+          <dd v-if="metric.id === 'total'" class="metric-actions">
+            <button class="button button-primary" type="button" @click="go('deposit')">{{ t('deposit') }}</button>
+            <button class="button button-secondary" type="button" @click="go('withdraw')">{{ t('withdraw') }}</button>
           </dd>
         </div>
       </dl>
@@ -248,3 +250,5 @@ onUnmounted(() => clearInterval(poll))
   </DialogSheet>
   <div v-if="notice" class="notice" role="status">{{ notice }}</div>
 </template>
+
+<style src="./home-neon.css"></style>
