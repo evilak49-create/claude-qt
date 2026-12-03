@@ -180,30 +180,30 @@ onUnmounted(() => clearInterval(poll))
           <header class="project-header">
             <span class="project-icon" :class="project.tone"><img v-if="project.iconUrl" class="app-icon" :src="project.iconUrl" alt="" /><AppIcon v-else :name="project.icon" /></span>
             <div class="project-details">
-              <div class="project-title">
-                <h3>{{ projectName(project) }}</h3>
-                <span v-if="project.open === false" class="project-preview">{{ l('仅展示', 'Preview only') }}</span>
-                <button v-else class="rent-button" type="button" :aria-label="l('申请出租', 'Apply to rent out') + ' · ' + projectName(project)" @click="go('rent', project.id)">
-                  <span>{{ l('申请出租', 'Apply') }}</span>
-                </button>
-              </div>
-              <dl class="project-highlights">
-                <div>
-                  <dt>{{ t('projectTotal') }}</dt>
-                  <dd>{{ money(projectTotal(project)) }} <small>USD</small></dd>
-                </div>
-                <div>
-                  <dt>{{ t('profit') }}</dt>
-                  <dd class="project-rate">{{ profit(project) }}</dd>
-                </div>
+              <h3>{{ projectName(project) }}</h3>
+              <dl class="project-facts">
+                <div><dt>{{ t('cost') }}<span aria-hidden="true">{{ l('：', ':') }}</span></dt><dd>{{ money(project.cost) }}</dd></div>
+                <div><dt>{{ t('daily') }}<span aria-hidden="true">{{ l('：', ':') }}</span></dt><dd>{{ money(project.daily) }}</dd></div>
+                <div><dt>{{ t('days') }}<span aria-hidden="true">{{ l('：', ':') }}</span></dt><dd>{{ project.days }} {{ t('unit') }}</dd></div>
               </dl>
             </div>
           </header>
-          <dl class="project-facts">
-            <div><dt>{{ t('cost') }}</dt><dd>{{ money(project.cost) }}</dd></div>
-            <div><dt>{{ t('daily') }}</dt><dd>{{ money(project.daily) }}</dd></div>
-            <div><dt>{{ t('days') }}</dt><dd>{{ project.days }} {{ t('unit') }}</dd></div>
-          </dl>
+          <footer class="project-footer">
+            <dl class="project-highlights">
+              <div>
+                <dt>{{ t('projectTotal') }}</dt>
+                <dd>{{ money(projectTotal(project)) }} <small>USD</small></dd>
+              </div>
+              <div>
+                <dt>{{ t('profit') }}</dt>
+                <dd class="project-rate">{{ profit(project) }}</dd>
+              </div>
+            </dl>
+            <span v-if="project.open === false" class="project-preview">{{ l('仅展示', 'Preview only') }}</span>
+            <button v-else class="button button-secondary rent-button" type="button" :aria-label="l('出租账号', 'Rent out account') + ' · ' + projectName(project)" @click="go('rent', project.id)">
+              {{ l('出租账号', 'Rent out') }}
+            </button>
+          </footer>
         </article>
       </div>
     </section>
