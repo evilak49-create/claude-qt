@@ -202,12 +202,20 @@
   .home-page .project-facts dt { grid-row: 2; }
   .home-page .project-facts dt span { display: none; }
   .home-page .project-footer {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     padding: 6px 13px 8px;
     border-top-color: var(--neon-card-line);
     border-radius: 0 0 16px 16px;
     background: var(--neon-project-footer);
   }
+  .home-page .project-highlights {
+    grid-column: span 2;
+    grid-template-columns: subgrid;
+    column-gap: normal;
+  }
+  .home-page .project-highlights > div:nth-child(2) { text-align: center; }
   .home-page .project-highlights dt { font-size: 11px; }
+  .home-page .project-footer :is(.rent-button, .project-preview) { justify-self: end; max-width: 100%; }
   .home-page .project-facts dd { grid-row: 1; font-size: 12px; }
   .home-page .project-highlights dd { font-size: clamp(19px, 5.3vw, 25px); }
   .home-page .rent-button {
@@ -252,8 +260,6 @@
     .home-page #projects-heading { font-size: 26px; }
     .home-page .project-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     .home-page .project-facts { font-size: 11px; }
-    .home-page .project-footer { grid-template-columns: minmax(0, 1fr); }
-    .home-page .rent-button { width: 100%; }
 
     > .bottom-bar .bottom-inner { max-width: 560px; margin-inline: auto; }
   }
