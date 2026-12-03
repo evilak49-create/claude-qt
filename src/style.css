@@ -55,13 +55,13 @@ button { border: 0; }
 
 .main { padding-bottom: calc(var(--tab-height) + var(--safe-bottom) + 16px); }
 .home-page { padding-top: 12px; }
-.balance-card {
+.balance-card, .welcome-card {
   border: 1px solid var(--line);
   border-radius: 15px;
   background: var(--surface);
   box-shadow: var(--card-shadow);
 }
-.balance-overview {
+.balance-overview, .welcome-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -70,6 +70,16 @@ button { border: 0; }
   border-radius: 14px 14px 0 0;
   background: radial-gradient(ellipse at 100% 0%, #a1cf552c, #3e644b45 35%, transparent 69%), var(--surface);
 }
+.welcome-card { padding: 14px 12px 10px; border-radius: 15px; }
+.welcome-card h1 { font-size: clamp(20px, 5.7vw, 26px); line-height: 1.18; font-weight: 800; overflow-wrap: anywhere; }
+.welcome-card p, .member-guide p { color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.welcome-card p { margin-top: 6px; }
+.home-guide { display: inline-flex; align-items: center; min-height: var(--touch-size); gap: 6px; padding: 0 2px; background: transparent; color: var(--accent-text); font-size: 13px; text-align: start; }
+.home-guide .app-icon { width: 16px; height: 16px; }
+.home-guide:hover { text-decoration: underline; }
+.member-guide { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 10px; margin-top: 10px; }
+.rental-guide-steps { display: grid; gap: 12px; margin-block: 6px 14px; padding-inline-start: 23px; font-size: 14px; line-height: 1.55; }
+.rental-guide-steps li::marker { color: var(--accent-text); font-weight: 700; }
 .balance-details { min-width: 0; }
 .balance-label { display: flex; gap: 9px; align-items: center; color: var(--muted); font-size: 14px; }
 .balance-label .app-icon { width: 18px; height: 18px; }
@@ -107,7 +117,6 @@ button { border: 0; }
 .amber { --tone: #f7cb83; --tone-bg: #3a3826; color: var(--tone); }
 .rose { --tone: #f5aac8; --tone-bg: #392b38; color: var(--tone); }
 
-.intro { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
 .shortcut-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 16px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); box-shadow: var(--card-shadow); }
 .shortcut { position: relative; display: flex; min-height: 51px; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; border-radius: 9px; background: transparent; font-size: 12px; line-height: 1.25; text-align: center; }
 .shortcut + .shortcut::before { position: absolute; inset: 22% auto 22% 0; width: 1px; background: var(--line); content: ""; }
@@ -116,14 +125,19 @@ button { border: 0; }
 .shortcut-icon { width: 30px; height: 30px; border: 1px solid color-mix(in srgb, var(--tone) 10%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--tone-bg) 42%, transparent); }
 .shortcut-icon .app-icon { width: 27px; height: 27px; }
 
-.projects { margin-top: 18px; }
-.projects h1 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 21px; font-weight: 800; line-height: 1.2; }
-.projects h1::before { content: ""; width: 3px; height: 17px; border-radius: 2px; background: var(--accent); }
+.projects { margin-top: 10px; }
+.projects-toolbar { display: flex; min-height: var(--touch-size); align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+#projects-heading { font-size: 21px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.project-order { flex: none; width: min(46%, 146px); min-height: var(--touch-size); padding: 4px 6px; border: 1px solid var(--line); border-radius: 9px; background: var(--chrome); color: inherit; font: inherit; font-size: 13px; }
+.project-order:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.projects > .inline-message { margin-bottom: 8px; }
 .project-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .project-card { padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--card-shadow); }
 .project-header { display: flex; align-items: center; gap: 13px; }
 .project-details { flex: 1; min-width: 0; }
-.project-header h2 { min-width: 0; font-size: 17px; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
+.project-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.project-title :is(h2, h3) { min-width: 0; margin: 0; font-size: 17px; font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; }
+.project-preview { width: fit-content; padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; color: var(--muted); font-size: 11px; line-height: 1.25; }
 .project-icon { width: 64px; height: 64px; border: 1px solid color-mix(in srgb, var(--tone) 23%, transparent); border-radius: 16px; background: radial-gradient(circle at 25% 18%, #ffffff17 0%, transparent 72%), var(--tone-bg); box-shadow: inset 0 1px #ffffff14; }
 .project-icon .app-icon { width: 54px; height: 54px; }
 .project-highlights { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 8px; margin-top: 5px; }
@@ -133,7 +147,7 @@ button { border: 0; }
 .project-highlights dd { margin-top: 3px; color: inherit; font-size: 25px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .project-highlights dd.project-rate { color: var(--positive); }
 .project-highlights small { color: var(--muted); font-size: 11px; letter-spacing: .01em; }
-.project-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.project-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 .project-facts > div { display: grid; grid-template-rows: subgrid; grid-row: span 2; gap: 3px; padding-inline: 8px; }
 .project-facts > div:first-child { padding-inline-start: 0; text-align: start; }
 .project-facts > div:nth-child(2) { text-align: center; }
@@ -141,7 +155,7 @@ button { border: 0; }
 .project-facts > div + div { border-left: 1px solid var(--line); }
 .project-facts dt { color: var(--muted); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
 .project-facts dd { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.rent-button { width: 100%; font-weight: 700; }
+.rent-button { width: 100%; margin-top: 10px; font-weight: 700; }
 
 .bottom-bar { position: fixed; z-index: 2; inset: auto 0 0; width: min(100%, var(--app-width)); margin-inline: auto; padding-bottom: var(--safe-bottom); border-top: 1px solid var(--line); background: var(--chrome); }
 .bottom-inner { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-inline: 4px; }
@@ -170,7 +184,7 @@ button { border: 0; }
 
 @media (max-height: 640px) {
   .balance-overview { padding-block: 5px; }
-  .projects { margin-top: 12px; }
+  .projects { margin-top: 2px; }
   .project-card { padding-block: 10px; }
 }
 
@@ -178,7 +192,8 @@ button { border: 0; }
   .metric { padding-inline: 6px; }
   .metric dt { font-size: 11px; }
   .balance-value { font-size: 28px; }
-  .project-header h2 { font-size: 15px; }
+  #projects-heading { font-size: 19px; }
+  .project-title :is(h2, h3) { font-size: 15px; }
   .project-header { gap: 9px; }
   .project-highlights { column-gap: 11px; }
   .project-highlights dt { font-size: 11px; }
