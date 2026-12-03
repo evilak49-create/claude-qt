@@ -166,17 +166,18 @@
   }
 
   .home-page .project-header {
+    --project-logo-size: clamp(64px, 18vw, 76px);
     display: grid;
-    grid-template-columns: clamp(44px, 12.4vw, 52px) minmax(0, 1fr);
+    grid-template-columns: var(--project-logo-size) minmax(0, 1fr);
     align-items: stretch;
-    gap: 5px;
-    padding: 10px 13px 7px 7px;
+    gap: 12px;
+    padding: 10px 13px 7px 9px;
   }
   .home-page .project-icon {
     position: relative;
     width: 100%;
     height: auto;
-    min-height: 0;
+    min-height: var(--project-logo-size);
     overflow: hidden;
     border: 0;
     border-radius: var(--neon-control-radius);
@@ -189,6 +190,7 @@
     padding: 2px;
     object-fit: contain;
   }
+  .home-page .project-details { align-self: center; margin-block: 6px; }
   .home-page .project-details h3 { font-size: 16px; font-weight: 680; }
   .home-page .project-icon:is(.violet, .blue, .rose) { background: var(--subtle); }
   .home-page .project-facts {
