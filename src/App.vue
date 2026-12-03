@@ -159,13 +159,13 @@ onUnmounted(() => clearInterval(poll))
         <button class="text-button" type="button" @click="go('register')">{{ l('注册', 'Register') }}</button>
       </div>
       <dl v-else class="metrics" :aria-busy="remoteSummary.busy.value && !server.home">
-        <div v-for="metric in metrics" :key="metric.id" class="metric">
+        <div v-for="metric in metrics" :key="metric.id" class="metric" :class="{ 'metric-today': metric.id === 'today' }">
           <dt>{{ metric.label }}</dt>
           <dd>
             <button v-if="metric.id === 'active'" class="active-count" type="button" :aria-label="metric.label + ' ' + metric.value" @click="go('rental-records', 'active')">
               {{ metric.value }} <AppIcon name="chevron" />
             </button>
-            <span v-else :class="{ positive: metric.id === 'today' }">{{ metric.value }}</span>
+            <span v-else>{{ metric.value }}</span>
           </dd>
         </div>
       </dl>
