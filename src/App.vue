@@ -201,7 +201,9 @@ onUnmounted(() => clearInterval(poll))
             <div><dt>{{ t('daily') }}</dt><dd>{{ money(project.daily) }}</dd></div>
             <div><dt>{{ t('days') }}</dt><dd>{{ project.days }} {{ t('unit') }}</dd></div>
           </dl>
-          <button v-if="project.open !== false" class="button button-primary rent-button" type="button" @click="go('rent', project.id)">{{ l('申请出租', 'Apply to rent out') }}</button>
+          <footer v-if="project.open !== false" class="project-actions">
+            <button class="button button-primary rent-button" type="button" @click="go('rent', project.id)">{{ l('申请出租', 'Apply to rent out') }}</button>
+          </footer>
         </article>
       </div>
     </section>
