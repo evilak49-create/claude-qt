@@ -1,6 +1,7 @@
 <script setup>
 import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import AppearanceButton from './AppearanceButton.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
 import { navigation, rentals } from './demo-home.js'
@@ -134,11 +135,14 @@ onUnmounted(() => clearInterval(poll))
         <span class="brand-mark"><AppIcon name="logo" /></span>
         <span>{{ t('brand') }}</span>
       </button>
-      <button class="language-button" type="button" :aria-label="t('language')" @click="languageOpen = true">
-        <AppIcon name="globe" />
-        <span>{{ languageLabel }}</span>
-        <AppIcon name="down" class="language-chevron" />
-      </button>
+      <div class="topbar-actions">
+        <AppearanceButton />
+        <button class="language-button" type="button" :aria-label="t('language')" @click="languageOpen = true">
+          <AppIcon name="globe" />
+          <span>{{ languageLabel }}</span>
+          <AppIcon name="down" class="language-chevron" />
+        </button>
+      </div>
     </div>
   </header>
 

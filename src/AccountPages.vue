@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import AppearanceButton from './AppearanceButton.vue'
 import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
@@ -139,6 +140,9 @@ async function clearCache() {
       </section>
       <section v-for="(group, number) in groups" :key="number" class="panel-card menu-list">
         <button v-for="[id, zh, en] in group" :key="id" class="menu-link" @click="go(id)">{{ l(zh, en) }}<AppIcon name="chevron" /></button>
+      </section>
+      <section class="panel-card menu-list">
+        <AppearanceButton menu />
       </section>
       <button class="button button-secondary full" @click="loggingOut = true">{{ l('退出账号', 'Sign out') }}</button>
       <DialogSheet v-if="loggingOut" :title="l('退出账号', 'Sign out')" @close="loggingOut = false">
