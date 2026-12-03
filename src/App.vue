@@ -204,7 +204,7 @@ onUnmounted(() => clearInterval(poll))
               </div>
             </dl>
             <span v-if="project.open === false" class="project-preview">{{ l('仅展示', 'Preview only') }}</span>
-            <button v-else class="button button-primary rent-button" type="button" :aria-label="l('出租账号', 'Rent out account') + ' · ' + projectName(project)" @click="go('rent', project.id)">
+            <button v-else class="button button-secondary rent-button" type="button" :aria-label="l('出租账号', 'Rent out account') + ' · ' + projectName(project)" @click="go('rent', project.id)">
               {{ l('出租账号', 'Rent out') }}
             </button>
           </footer>
