@@ -209,11 +209,10 @@ function moreRecent() {
 </script>
 
 <template>
-  <section class="page-stack">
+  <section class="page-stack" :class="{ 'events-page': route.name === 'events' }" :aria-label="route.name === 'events' ? t('events') : undefined">
     <LoadState v-if="live && route.name !== 'support'" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
     <p v-if="actionError && route.name !== 'support'" class="inline-message danger" role="alert">{{ actionError }}</p>
     <template v-if="route.name === 'events'">
-      <PageTitle :title="t('events')" root />
       <article v-for="task in taskCards" :key="task.id" class="panel-card">
         <div class="row-between"><h2>{{ local(task.name) }}</h2><span v-if="task.target" class="tag">{{ l('档位', 'Tier') }} {{ task.position }}</span></div>
         <p class="muted small record-subline">{{ local(task.rule) }}</p>
