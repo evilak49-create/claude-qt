@@ -34,27 +34,27 @@
 }
 
 :root:has(.home-page) {
-  color: #192b41;
-  background: #e4ebf4;
+  color: #132a31;
+  background: #deeee9;
   color-scheme: light;
-  --page: #f1f5fa;
-  --surface: #fcfdff;
-  --chrome: #f7fafe;
-  --muted: #526379;
-  --line: #d6e0ed;
-  --subtle: #e5effb;
-  --accent: #245598;
-  --accent-hover: #1b4580;
-  --accent-text: #233c65;
+  --page: #f3f9f6;
+  --surface: #fcfefd;
+  --chrome: #f9fdfa;
+  --muted: #4d6563;
+  --line: #d6e7e0;
+  --subtle: #e4f3ee;
+  --accent: #076b51;
+  --accent-hover: #045640;
+  --accent-text: #145e4b;
   --on-accent: #fff;
-  --positive: #27634c;
-  --card-shadow: 0 2px 8px #233c6510;
-  --banner-tint: linear-gradient(110deg, var(--subtle), var(--surface) 145%);
-  --secondary-line: #a2b4ce;
+  --positive: #087055;
+  --card-shadow: 0 2px 8px #153f3510;
+  --banner-tint: linear-gradient(112deg, #003336, #016146);
+  --secondary-line: #a1bfb4;
   --secondary-surface: var(--chrome);
   --selected-surface: var(--subtle);
   --nav-selected-surface: var(--selected-surface);
-  --sheet-overlay: #192b416e;
+  --sheet-overlay: #102c2c6e;
   --danger: #9d3227;
 }
 
@@ -102,9 +102,11 @@ button { border: 0; }
   border-radius: 14px 14px 0 0;
   background: var(--banner-tint), var(--surface);
 }
-.home-banner h1 { font-size: clamp(17px, 4.8vw, 23px); line-height: 1.3; font-weight: 800; overflow-wrap: anywhere; }
-.home-banner .home-support { max-width: 116px; gap: 5px; padding: 7px 9px; font-size: 13px; }
-.home-support .app-icon { width: 18px; height: 18px; }
+.home-banner h1 { color: var(--on-accent); font-size: clamp(17px, 4.8vw, 23px); line-height: 1.3; font-weight: 800; overflow-wrap: anywhere; }
+.home-banner .home-support { max-width: 116px; gap: 5px; padding: 7px 9px; border-color: #ffffff80; background: #ffffff14; color: var(--on-accent); font-size: 13px; }
+.home-banner .home-support:hover, .home-banner .home-support:active { background: #ffffff26; }
+.home-banner .home-support:focus-visible { outline-color: var(--on-accent); }
+.home-support .app-icon { width: 18px; height: 18px; filter: brightness(0) invert(1); }
 .home-auth { display: flex; justify-content: flex-end; gap: 10px; padding-inline: 12px; border-top: 1px solid var(--line); }
 .home-auth .text-button { min-width: var(--touch-size); text-align: center; }
 .home-guide { display: inline-flex; align-items: center; min-height: var(--touch-size); gap: 6px; padding: 0 2px; background: transparent; color: var(--accent-text); font-size: 13px; text-align: start; }
@@ -188,7 +190,7 @@ button { border: 0; }
 .language-options .app-icon { width: 20px; height: 20px; }
 .active-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
-:root:has(.home-page) :is(.language-button, .home-guide, .home-support, .active-count, .nav-icon, .sheet-close, .language-options) .app-icon {
+:root:has(.home-page) :is(.language-button, .home-guide, .active-count, .nav-icon, .sheet-close, .language-options) .app-icon {
   filter: brightness(.42);
 }
 @media (max-height: 640px) {
