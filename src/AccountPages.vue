@@ -22,6 +22,7 @@ const current = ref('')
 const newPassword = ref('')
 const confirmation = ref('')
 const invite = ref(new URLSearchParams(location.search).get('invite') || '')
+const afterAuth = computed(() => route.value.id === 'support' ? 'support' : 'home')
 const defaultPassword = 'RentDemo123!'
 const remote = useRemote(() => ['profile', 'about'].includes(route.value.name) ? locale.value : null, async (language) => {
   if (route.value.name === 'about') return (await api('content', { query: { language } })).about.body
@@ -50,7 +51,7 @@ async function login() {
       await authenticate(registering ? 'register' : 'login', registering
         ? { phone: account.value.trim(), password: current.value, password_confirmation: confirmation.value, invite_code: invite.value.trim() || undefined }
         : { phone: account.value.trim(), password: current.value })
-      go('home', '', true)
+      go(afterAuth.value, '', true)
       return
     }
     if (account.value.trim() !== member.account || !await matchesPassword(current.value)) {
@@ -185,7 +186,7 @@ async function clearCache() {
         <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
         <button class="button button-primary" :disabled="pending">{{ route.name === 'register' ? l('注册', 'Register') : l('登录', 'Sign in') }}</button>
       </form>
-      <button v-if="live" class="text-button" @click="go(route.name === 'register' ? 'login' : 'register')">{{ route.name === 'register' ? l('已有账号，去登录', 'Sign in to an existing account') : l('注册新账号', 'Create an account') }}</button>
+      <button v-if="live" class="text-button" @click="go(route.name === 'register' ? 'login' : 'register', afterAuth === 'support' ? 'support' : '')">{{ route.name === 'register' ? l('已有账号，去登录', 'Sign in to an existing account') : l('注册新账号', 'Create an account') }}</button>
     </template>
   </section>
 </template>

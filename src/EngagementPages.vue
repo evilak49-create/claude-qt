@@ -11,6 +11,10 @@ import { api, assetUrl, live, requestIdentity, server, useRemote } from './membe
 
 const { route, go, l, local, t, money, state, locale, dateTime, notify, clock, claimRank, claimTask, claimTeam, hitEgg, inviteUrl, copyText } = demo
 const panel = ref('')
+const activities = [
+  { id: 'agents', icon: 'trophy', tone: 'amber', description: ['邀请好友激活账号，参与排名', 'Invite friends to activate accounts and compete'] },
+  { id: 'egg', icon: 'egg', tone: 'rose', description: ['邀请好友，获得砸蛋机会', 'Invite friends to earn chances'] },
+]
 const level = ref(0)
 const teamPage = ref(1)
 const article = computed(() => articles.find((entry) => entry.id === route.value.id))
@@ -210,9 +214,17 @@ function moreRecent() {
 
 <template>
   <section class="page-stack" :class="{ 'events-page': route.name === 'events' }" :aria-label="route.name === 'events' ? t('events') : undefined">
+    <nav v-if="route.name === 'events'" class="activity-entries" :aria-label="l('活动入口', 'Promotions')">
+      <button v-for="activity in activities" :key="activity.id" class="activity-entry" :class="activity.tone" type="button" @click="go(activity.id)">
+        <span class="activity-icon"><AppIcon :name="activity.icon" /></span>
+        <strong>{{ t(activity.id) }}</strong>
+        <span class="activity-description">{{ local(activity.description) }}</span>
+      </button>
+    </nav>
     <LoadState v-if="live && route.name !== 'support'" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
     <p v-if="actionError && route.name !== 'support'" class="inline-message danger" role="alert">{{ actionError }}</p>
     <template v-if="route.name === 'events'">
+      <h2 class="activity-tasks-heading">{{ l('邀请任务', 'Invite tasks') }}</h2>
       <article v-for="task in taskCards" :key="task.id" class="panel-card">
         <div class="row-between"><h2>{{ local(task.name) }}</h2><span v-if="task.target" class="tag">{{ l('档位', 'Tier') }} {{ task.position }}</span></div>
         <p class="muted small record-subline">{{ local(task.rule) }}</p>
@@ -249,7 +261,7 @@ function moreRecent() {
       </DialogSheet>
     </template>
     <template v-else-if="route.name === 'agents'">
-      <PageTitle :title="t('agents')" />
+      <PageTitle :title="t('agents')" fallback="events" />
       <p v-if="live && payload && !contest" class="empty-state">{{ l('比赛暂未开放', 'No contest is available') }}</p>
       <template v-if="contest">
         <section class="panel-card">
@@ -280,7 +292,7 @@ function moreRecent() {
     </template>
 
     <template v-else-if="route.name === 'egg'">
-      <PageTitle :title="t('egg')" />
+      <PageTitle :title="t('egg')" fallback="events" />
       <p v-if="winner" class="inline-message">{{ winner[0] }} {{ l('获得', 'won') }} <span class="positive">{{ money(winner[1]) }}</span></p>
       <section v-if="egg" class="panel-card egg-center" :class="{ hitting }">
         <div class="egg-art"><AppIcon name="egg" class="egg-image" /><AppIcon name="hammer" class="egg-hammer" /></div>

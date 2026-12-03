@@ -3,7 +3,7 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, w
 import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
-import { navigation, rentals, shortcuts } from './demo-home.js'
+import { navigation, rentals } from './demo-home.js'
 import { demo } from './demo-platform.js'
 import { api, live, liveRental, server, signedIn, updateServerBalance, useRemote } from './member-api.js'
 
@@ -18,7 +18,7 @@ const builtInLanguages = [
   { code: 'en', label: 'English' },
 ]
 
-const { locale, l, t, route, go, balance, local, dollars: money, activeRentals, today, totalEarned, notice } = demo
+const { locale, l, t, route, go, local, dollars: money, activeRentals, today, totalEarned, notice } = demo
 const languages = computed(() => live && server.languages.length ? server.languages : builtInLanguages)
 const languageLabel = computed(() => languages.value.find(({ code }) => code === locale.value)?.label ?? locale.value)
 const projectName = (project) => local(project.name)
@@ -27,43 +27,35 @@ const profit = (project) => live ? (project.returnPercent == null ? '—' : proj
 
 const languageOpen = ref(false)
 const rentalGuideOpen = ref(false)
-const projectOrder = ref('default')
 provide('openLanguage', () => { languageOpen.value = true })
 const localePending = ref(false)
 const localeError = ref('')
 const rootPage = computed(() => navigation.some((item) => item.id === route.value.name))
 const guest = computed(() => live && !signedIn.value)
-const memberHomeLanguage = () => route.value.name === 'home' && signedIn.value ? locale.value : null
-const remoteBalance = useRemote(memberHomeLanguage, updateServerBalance)
+const homeLanguage = () => route.value.name === 'home' ? locale.value : null
+const memberHomeLanguage = () => signedIn.value ? homeLanguage() : null
+const remoteSummary = useRemote(memberHomeLanguage, updateServerBalance)
+const remoteTagline = useRemote(homeLanguage, async (language) => (await api('content', { query: { language } })).home.tagline.text)
 const remoteHome = useRemote(memberHomeLanguage, async (language) => {
   const projects = await api('rentals/projects', { query: { language } })
   return projects.map(liveRental)
 })
-const remoteShowcase = useRemote(() => route.value.name === 'home' ? locale.value : null, async (language) => {
+const remoteShowcase = useRemote(homeLanguage, async (language) => {
   const projects = await api('rentals/showcase', { query: { language } })
   return projects.map(liveRental)
 })
-const visibleRentals = computed(() => {
-  const projects = live ? [...(remoteHome.data.value ?? []), ...(remoteShowcase.data.value ?? [])] : [...rentals]
-  return projects.sort((a, b) => {
-    const availability = Number(a.open === false) - Number(b.open === false)
-    if (availability) return availability
-    if (projectOrder.value === 'daily') return b.daily - a.daily
-    if (projectOrder.value === 'period') return a.days - b.days
-    return 0
-  })
-})
+const visibleRentals = computed(() => live ? [...(remoteHome.data.value ?? []), ...(remoteShowcase.data.value ?? [])] : rentals)
 const projectBusy = computed(() => remoteHome.busy.value || remoteShowcase.busy.value)
 const projectError = computed(() => remoteHome.error.value || remoteShowcase.error.value)
-const tagline = computed(() => server.home?.tagline?.text || t('intro'))
+const tagline = computed(() => remoteTagline.data.value || l('出租您的账号，获得超高额收益', 'Rent out your accounts and earn high returns'))
 function reloadProjects() {
   remoteHome.reload()
   remoteShowcase.reload()
 }
 const metrics = computed(() => [
-  { id: 'active', icon: 'layers', tone: 'violet', value: live ? server.home?.active_rental_count ?? '—' : activeRentals.value.length },
-  { id: 'today', icon: 'trend', tone: 'mint', value: live && !server.home ? '—' : '+' + demo.money(live ? server.home.today_income_cents : today.value) },
-  { id: 'total', icon: 'coins', tone: 'blue', value: live && !server.home ? '—' : demo.money(live ? server.home.total_income_cents : totalEarned.value) },
+  { id: 'active', label: l('出租中', 'Active rentals'), value: live ? server.home?.active_rental_count ?? '—' : activeRentals.value.length },
+  { id: 'today', label: t('today'), value: live && !server.home ? '—' : '+' + demo.money(live ? server.home.today_income_cents : today.value) },
+  { id: 'total', label: t('total'), value: live && !server.home ? '—' : demo.money(live ? server.home.total_income_cents : totalEarned.value) },
 ])
 const routeComponents = {
   rent: RentalPages, 'rental-records': RentalPages, terms: RentalPages,
@@ -109,7 +101,7 @@ async function monitorDeposits() {
     if (amount) {
       demo.notify(l('充值已到账 ', 'Deposit credited ') + '+' + demo.money(amount) + ' USD')
       if (source.name === 'deposit' && route.value === source) demo.back()
-      if (route.value.name === 'home') remoteBalance.reload()
+      if (route.value.name === 'home') remoteSummary.reload()
     }
   } catch { /* Transient polling errors retry on the next cycle. */ }
   finally { pollingDeposits = false }
@@ -126,7 +118,8 @@ onMounted(async () => {
   poll = setInterval(() => {
     monitorDeposits()
     if (route.value.name === 'home' && locale.value !== 'zh-CN') {
-      remoteBalance.reload()
+      remoteSummary.reload()
+      remoteTagline.reload()
       reloadProjects()
     }
   }, 15000)
@@ -150,51 +143,35 @@ onUnmounted(() => clearInterval(poll))
   </header>
 
   <main v-if="route.name === 'home'" class="main frame home-page">
-    <section v-if="guest" class="welcome-card" aria-labelledby="welcome-heading">
-      <div>
-        <h1 id="welcome-heading">{{ l('出租闲置账号', 'Rent out your accounts') }}</h1>
-        <p>{{ tagline }}</p>
-        <button class="home-guide" type="button" @click="rentalGuideOpen = true"><AppIcon name="info" />{{ l('如何出租', 'How it works') }}</button>
+    <section class="home-overview" aria-labelledby="home-tagline">
+      <div class="home-banner">
+        <h1 id="home-tagline">{{ tagline }}</h1>
+        <button class="button button-secondary home-support" type="button" @click="guest ? go('login', 'support') : go('support')">
+          <AppIcon name="headset" />{{ t('support') }}
+        </button>
       </div>
-      <div class="balance-actions">
-        <button class="button button-primary" type="button" @click="go('register')">{{ l('注册', 'Register') }}</button>
-        <button class="button button-secondary" type="button" @click="go('login')">{{ l('登录', 'Sign in') }}</button>
+      <div v-if="guest" class="home-auth">
+        <button class="text-button" type="button" @click="go('login')">{{ l('登录', 'Sign in') }}</button>
+        <button class="text-button" type="button" @click="go('register')">{{ l('注册', 'Register') }}</button>
       </div>
-    </section>
-    <section v-else class="balance-card" :aria-label="t('balance')" :aria-busy="remoteBalance.busy.value && !server.home">
-      <div class="balance-overview">
-        <div class="balance-details">
-          <div class="balance-label"><AppIcon name="wallet" />{{ t('balance') }}</div>
-          <div class="balance-value">{{ live && !server.home ? '—' : demo.money(balance) }} <span>USD</span></div>
-        </div>
-        <div class="balance-actions">
-          <button class="button button-primary" type="button" @click="go('deposit')"><AppIcon name="deposit" />{{ t('deposit') }}</button>
-          <button class="button button-secondary" type="button" @click="go('withdraw')"><AppIcon name="withdraw" />{{ t('withdraw') }}</button>
-        </div>
-      </div>
-
-      <dl class="metrics">
+      <dl v-else class="metrics" :aria-busy="remoteSummary.busy.value && !server.home">
         <div v-for="metric in metrics" :key="metric.id" class="metric">
-          <dt><span class="metric-icon" :class="metric.tone"><AppIcon :name="metric.icon" /></span>{{ t(metric.id) }}</dt>
+          <dt>{{ metric.label }}</dt>
           <dd>
-            <button v-if="metric.id === 'active'" class="active-count" type="button" :aria-label="t('active') + ' ' + metric.value" @click="go('rental-records', 'active')">
+            <button v-if="metric.id === 'active'" class="active-count" type="button" :aria-label="metric.label + ' ' + metric.value" @click="go('rental-records', 'active')">
               {{ metric.value }} <AppIcon name="chevron" />
             </button>
             <span v-else :class="{ positive: metric.id === 'today' }">{{ metric.value }}</span>
           </dd>
         </div>
       </dl>
-      <LoadState v-if="remoteBalance.error.value" :error="remoteBalance.error.value" @retry="remoteBalance.reload" />
+      <LoadState v-if="remoteSummary.error.value" :error="remoteSummary.error.value" @retry="remoteSummary.reload" />
     </section>
 
     <section class="projects" aria-labelledby="projects-heading">
       <div class="projects-toolbar">
-        <component :is="guest ? 'h2' : 'h1'" id="projects-heading">{{ t('projects') }}</component>
-        <select v-if="visibleRentals.length > 1" v-model="projectOrder" class="project-order" :aria-label="l('出租项目排序', 'Sort rental projects')">
-          <option value="default">{{ l('默认排序', 'Default order') }}</option>
-          <option value="daily">{{ l('每日收益优先', 'Daily earnings') }}</option>
-          <option value="period">{{ l('短周期优先', 'Shortest period') }}</option>
-        </select>
+        <h2 id="projects-heading">{{ t('projects') }}</h2>
+        <button class="home-guide" type="button" @click="rentalGuideOpen = true"><AppIcon name="info" />{{ l('如何出租', 'How it works') }}</button>
       </div>
       <LoadState v-if="live" :busy="!visibleRentals.length && projectBusy" :error="projectError" @retry="reloadProjects" />
       <p v-if="live && remoteShowcase.data.value && !projectBusy && !visibleRentals.length && !projectError" class="empty-state">{{ l('暂无出租项目', 'No rental projects to display') }}</p>
@@ -204,7 +181,7 @@ onUnmounted(() => clearInterval(poll))
             <span class="project-icon" :class="project.tone"><img v-if="project.iconUrl" class="app-icon" :src="project.iconUrl" alt="" /><AppIcon v-else :name="project.icon" /></span>
             <div class="project-details">
               <div class="project-title">
-                <component :is="guest ? 'h3' : 'h2'">{{ projectName(project) }}</component>
+                <h3>{{ projectName(project) }}</h3>
                 <span v-if="project.open === false" class="project-preview">{{ l('仅展示', 'Preview only') }}</span>
               </div>
               <dl class="project-highlights">
@@ -229,17 +206,6 @@ onUnmounted(() => clearInterval(poll))
       </div>
     </section>
 
-    <div v-if="!guest" class="member-guide">
-      <p>{{ tagline }}</p>
-      <button class="home-guide" type="button" @click="rentalGuideOpen = true"><AppIcon name="info" />{{ l('如何出租', 'How it works') }}</button>
-    </div>
-
-    <nav class="shortcut-list" :aria-label="l('快捷入口', 'Quick links')">
-      <button v-for="shortcut in shortcuts" :key="shortcut.id" type="button" class="shortcut" @click="go(shortcut.id)">
-        <span class="shortcut-icon" :class="shortcut.tone"><AppIcon :name="shortcut.icon" /></span>
-        <span>{{ t(shortcut.id) }}</span>
-      </button>
-    </nav>
   </main>
 
   <main v-else class="main frame" :class="{ 'standalone-page': !rootPage }">

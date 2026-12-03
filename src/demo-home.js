@@ -4,13 +4,6 @@ export const rentals = [
   { id: 'collection', name: ['典藏游戏账号', 'Collector Game Account'], icon: 'gem', tone: 'rose', cost: 300, daily: 16, days: 30 },
 ]
 
-export const shortcuts = [
-  { id: 'agents', icon: 'trophy', tone: 'amber' },
-  { id: 'egg', icon: 'egg', tone: 'rose' },
-  { id: 'help', icon: 'book', tone: 'blue' },
-  { id: 'support', icon: 'headset', tone: 'violet' },
-]
-
 export const navigation = [
   { id: 'home', icon: 'home' },
   { id: 'events', icon: 'gift' },
@@ -25,10 +18,8 @@ export const copy = {
   balance: ['可用余额', 'Available balance'],
   deposit: ['充值', 'Deposit'],
   withdraw: ['提现', 'Withdraw'],
-  active: ['激活账号', 'Active accounts'],
   today: ['今日收益', 'Today’s earnings'],
   total: ['总收益', 'Total earnings'],
-  intro: ['按月签约，按天结算租金', 'Monthly contracts, daily payouts'],
   agents: ['代理争霸', 'Agent rankings'],
   egg: ['砸金蛋', 'Golden egg'],
   help: ['帮助中心', 'Help center'],
