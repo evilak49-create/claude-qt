@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
@@ -26,6 +26,7 @@ const projectTotal = (project) => project.daily * project.days
 const profit = (project) => live ? (project.returnPercent == null ? '—' : project.returnPercent + '%') : project.cost ? ((projectTotal(project) - project.cost) * 100 / project.cost).toFixed(0) + '%' : '—'
 
 const languageOpen = ref(false)
+provide('openLanguage', () => { languageOpen.value = true })
 const localePending = ref(false)
 const localeError = ref('')
 const rootPage = computed(() => navigation.some((item) => item.id === route.value.name))
@@ -114,7 +115,7 @@ onUnmounted(() => clearInterval(poll))
 </script>
 
 <template>
-  <header v-if="rootPage" class="topbar">
+  <header v-if="route.name === 'home'" class="topbar">
     <div class="topbar-inner frame">
       <button class="brand" type="button" @click="go('home')">
         <span class="brand-mark"><AppIcon name="logo" /></span>
@@ -128,7 +129,7 @@ onUnmounted(() => clearInterval(poll))
     </div>
   </header>
 
-  <main v-if="route.name === 'home'" class="main frame">
+  <main v-if="route.name === 'home'" class="main frame home-page">
     <section class="balance-card" :aria-label="t('balance')">
       <div class="balance-overview">
         <div class="balance-details">
@@ -157,15 +158,6 @@ onUnmounted(() => clearInterval(poll))
         </div>
       </dl>
     </section>
-
-    <p class="intro"><AppIcon name="info" />{{ server.home?.tagline?.text || t('intro') }}</p>
-
-    <div class="shortcut-list">
-      <button v-for="shortcut in shortcuts" :key="shortcut.id" type="button" class="shortcut" @click="go(shortcut.id)">
-        <span class="shortcut-icon" :class="shortcut.tone"><AppIcon :name="shortcut.icon" /></span>
-        <span>{{ t(shortcut.id) }}</span>
-      </button>
-    </div>
 
     <section class="projects" aria-labelledby="projects-heading">
       <h1 id="projects-heading">{{ t('projects') }}</h1>
@@ -197,17 +189,25 @@ onUnmounted(() => clearInterval(poll))
           <button class="button button-primary rent-button" type="button" :disabled="project.open === false" @click="go('rent', project.id)">{{ project.open === false ? l('仅展示', 'Preview only') : t('rent') }}</button>
         </article>
       </div>
+      <p class="intro">{{ server.home?.tagline?.text || t('intro') }}</p>
     </section>
+
+    <nav class="shortcut-list" :aria-label="l('快捷入口', 'Quick links')">
+      <button v-for="shortcut in shortcuts" :key="shortcut.id" type="button" class="shortcut" @click="go(shortcut.id)">
+        <span class="shortcut-icon" :class="shortcut.tone"><AppIcon :name="shortcut.icon" /></span>
+        <span>{{ t(shortcut.id) }}</span>
+      </button>
+    </nav>
   </main>
 
   <main v-else class="main frame" :class="{ 'standalone-page': !rootPage }">
     <component :is="routeComponents[route.name]" :key="route.name + '/' + route.id" />
   </main>
 
-  <nav v-if="rootPage" class="bottom-bar" :aria-label="t('brand')">
+  <nav v-if="rootPage" class="bottom-bar" :aria-label="l('主导航', 'Main navigation')">
     <div class="bottom-inner frame">
       <button v-for="item in navigation" :key="item.id" type="button" class="nav-item"
-        :class="{ current: item.id === route.name, 'nav-main': item.id === 'invest' }"
+        :class="{ current: item.id === route.name }"
         :aria-current="item.id === route.name ? 'page' : undefined" @click="go(item.id)">
         <span class="nav-icon"><AppIcon :name="item.icon" /></span>
         <span>{{ t(item.id) }}</span>
