@@ -31,6 +31,7 @@ const records = computed(() => {
   return state.rentalRecords
 })
 const status = { pending: ['待审核', 'Pending review'], active: ['出租中', 'Active'], ended: ['已到期', 'Expired'], rejected: ['审核未通过', 'Rejected'] }
+const statusTone = { pending: 'pending', active: 'positive', rejected: 'danger' }
 const snapshot = () => ({ daily: project.value.daily, days: project.value.days, terms: project.value.terms?.version ?? 0 })
 const draft = computed(() => drafts.rental[project.value.id] ??= { values: {}, agreed: false, quote: snapshot() })
 const result = ref(null)
@@ -132,7 +133,7 @@ onUnmounted(() => clearInterval(poll))
       <p v-if="route.id === 'active'" class="small muted">{{ l('仅显示出租中的账号', 'Showing active rentals') }}</p>
       <p v-if="(!live || remote.data.value) && !records.length" class="empty-state">{{ l('暂无出租记录', 'No rental records') }}</p>
       <article v-for="record in records" :id="record.id" :key="record.id" class="panel-card record-card" :class="{ focused: record.id === recordId }">
-        <div class="row-between"><h2>{{ local(record.name ?? findRental(record.project).name) }}</h2><span class="tag">{{ local(status[record.status]) }}</span></div>
+        <div class="row-between"><h2>{{ local(record.name ?? findRental(record.project).name) }}</h2><span class="tag" :data-tone="statusTone[record.status]">{{ local(status[record.status]) }}</span></div>
         <template v-if="record.status === 'pending'">
           <p class="small muted record-subline">{{ dateTime(record.time) }}</p>
           <div v-if="!live" class="action-row">

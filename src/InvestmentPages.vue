@@ -19,6 +19,7 @@ const quantity = computed(() => {
 })
 const quote = computed(() => selected.value && investmentQuote(selected.value, quantity.value))
 const status = { earning: ['收益中', 'Earning'], exception: ['异常', 'Exception'], completed: ['已完成', 'Completed'] }
+const statusTone = { earning: 'positive', exception: 'danger', completed: 'positive' }
 const statusFilter = ref('all')
 const dateFilter = ref('today')
 const start = ref('')
@@ -175,7 +176,7 @@ watch(remote.data, focusRecord)
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
       <p v-if="!results.length && (!live || (!remote.busy.value && !remote.error.value))" class="empty-state">{{ dateFilter === 'today' ? l('今天暂无投资记录', 'No investments today') : l('所选范围暂无投资记录', 'No records in the selected range') }}</p>
       <article v-for="record in results" :id="record.id" :key="record.id" class="panel-card record-card" :class="{ focused: record.id === route.id }">
-        <div class="row-between"><h2>{{ local(record.name ?? findInvestment(record.project).name) }}</h2><span class="tag">{{ local(status[record.status]) }}</span></div>
+        <div class="row-between"><h2>{{ local(record.name ?? findInvestment(record.project).name) }}</h2><span class="tag" :data-tone="statusTone[record.status]">{{ local(status[record.status]) }}</span></div>
         <p v-if="record.reason" class="small danger record-subline">{{ local(record.reason) }}</p>
         <dl class="stats-list">
           <div><dt>{{ l('投资份数', 'Units') }}</dt><dd>{{ record.shares }}</dd></div>

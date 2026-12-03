@@ -66,6 +66,7 @@ const types = {
   eventReward: ['活动奖励', 'Event reward'], rankReward: ['代理争霸奖金', 'Ranking prize'], eggReward: ['砸金蛋奖励', 'Golden egg reward'],
 }
 const statuses = { processing: ['处理中', 'Processing'], paid: ['已到账', 'Paid'], failed: ['失败', 'Failed'] }
+const statusTone = { processing: 'pending', paid: 'positive', failed: 'danger' }
 function walletEntry(row) {
   const translations = { withdrawal: 'withdraw', withdrawal_refund: 'refund', investment_purchase: 'invest', rental: 'rentalIncome', investment: 'investmentIncome', commission: 'teamReward' }
   const activities = { golden_egg: 'eggReward', agent_contest: 'rankReward', invite_task: 'eventReward' }
@@ -272,7 +273,7 @@ onUnmounted(() => clearInterval(poll))
       <p v-if="!items.length && (!live || remote.data.value)" class="empty-state">{{ l('暂无资金记录', 'No balance records') }}</p>
       <article v-for="item in items" :id="item.id" :key="item.id" class="panel-card record-card" :class="{ focused: item.id === route.id }">
         <div class="row-between"><h2>{{ demo.local(types[item.type] ?? [item.type, item.type]) }}</h2><strong :class="{ positive: item.amount > 0 }">{{ item.amount > 0 ? '+' : '−' }}{{ money(Math.abs(item.amount)) }} USD</strong></div>
-        <div class="row-between small muted record-subline"><time>{{ dateTime(item.time) }}</time><span v-if="statuses[item.status]" class="tag">{{ demo.local(statuses[item.status]) }}</span></div>
+        <div class="row-between small muted record-subline"><time>{{ dateTime(item.time) }}</time><span v-if="statuses[item.status]" class="tag" :data-tone="statusTone[item.status]">{{ demo.local(statuses[item.status]) }}</span></div>
         <div v-if="!live && item.status === 'processing'" class="action-row">
           <button class="text-button" @click="settleWithdrawal(item, true)">{{ l('模拟转账成功', 'Simulate payout success') }}</button>
           <button class="text-button" @click="settleWithdrawal(item, false)">{{ l('模拟失败退款', 'Simulate a refund') }}</button>

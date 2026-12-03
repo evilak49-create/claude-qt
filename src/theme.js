@@ -19,7 +19,7 @@ export const appearance = ref(readPreference())
 function applyAppearance() {
   const theme = appearance.value === 'system' ? (systemDark.matches ? 'dark' : 'light') : appearance.value
   document.documentElement.dataset.theme = theme
-  if (themeColor) themeColor.content = theme === 'dark' ? '#080d0e' : '#f9fdfa'
+  if (themeColor) themeColor.content = theme === 'dark' ? '#141f2b' : '#f7f9fc'
 }
 
 applyAppearance()
