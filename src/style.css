@@ -24,6 +24,38 @@
   --on-accent: #121e0d;
   --positive: #80df57;
   --card-shadow: 0 2px 8px #0004;
+  --banner-tint: radial-gradient(ellipse at 100% 0%, #a1cf552c, #3e644b45 35%, transparent 69%);
+  --secondary-line: #58764b;
+  --secondary-surface: #121b1580;
+  --selected-surface: #263b29;
+  --nav-selected-surface: #253b23;
+  --sheet-overlay: #060909bd;
+  --danger: #ffaca1;
+}
+
+:root:has(.home-page) {
+  color: #2d2620;
+  background: #ebe4d9;
+  color-scheme: light;
+  --page: #f6f1e9;
+  --surface: #fffcf7;
+  --chrome: #fbf7ef;
+  --muted: #64564d;
+  --line: #e1d5c8;
+  --subtle: #f2e8dd;
+  --accent: #ad4e34;
+  --accent-hover: #963e2a;
+  --accent-text: #95422c;
+  --on-accent: #fffaf3;
+  --positive: #41654c;
+  --card-shadow: 0 2px 8px #5a3a2110;
+  --banner-tint: radial-gradient(ellipse at 100% 0%, #e7aa9366, transparent 76%), linear-gradient(112deg, #f0ded0, #f7ebe1 72%);
+  --secondary-line: #c98f78;
+  --secondary-surface: #fffaf380;
+  --selected-surface: #f2ddd0;
+  --nav-selected-surface: var(--selected-surface);
+  --sheet-overlay: #33251d70;
+  --danger: #9d3227;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -68,7 +100,7 @@ button { border: 0; }
   gap: 10px;
   padding: 14px 12px;
   border-radius: 14px 14px 0 0;
-  background: radial-gradient(ellipse at 100% 0%, #a1cf552c, #3e644b45 35%, transparent 69%), var(--surface);
+  background: var(--banner-tint), var(--surface);
 }
 .home-banner h1 { font-size: clamp(17px, 4.8vw, 23px); line-height: 1.3; font-weight: 800; overflow-wrap: anywhere; }
 .home-banner .home-support { max-width: 116px; gap: 5px; padding: 7px 9px; font-size: 13px; }
@@ -85,7 +117,7 @@ button { border: 0; }
 .button-primary { color: var(--on-accent); background: var(--accent); }
 .button-primary .app-icon { filter: brightness(0); opacity: .83; }
 .button-primary:hover { background: var(--accent-hover); }
-.button-secondary { border: 1px solid #58764b; color: var(--accent-text); background: #121b1580; }
+.button-secondary { border: 1px solid var(--secondary-line); color: var(--accent-text); background: var(--secondary-surface); }
 .button-secondary:hover { background: var(--subtle); }
 
 .metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }
@@ -146,10 +178,10 @@ button { border: 0; }
 .nav-item.current .app-icon { opacity: 1; }
 .nav-item:hover, .nav-item.current { color: var(--accent-text); }
 .nav-item.current { font-weight: 720; }
-.nav-item.current .nav-icon { background: #253b23; }
+.nav-item.current .nav-icon { background: var(--nav-selected-surface); }
 
 .sheet { position: fixed; inset: auto 0 0; width: min(100%, var(--app-width)); max-width: none; margin: 0 auto; padding: 0; border: 1px solid var(--line); border-radius: 18px 18px 0 0; background: var(--surface); color: inherit; }
-.sheet::backdrop { background: #060909bd; }
+.sheet::backdrop { background: var(--sheet-overlay); }
 .sheet-body { padding: 0 var(--gutter) calc(16px + var(--safe-bottom)); }
 .sheet-header { position: sticky; z-index: 1; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 8px; background: var(--surface); }
 .sheet-header h2 { font-size: 20px; }
@@ -158,9 +190,18 @@ button { border: 0; }
 .sheet-message { padding: 6px 0; color: var(--muted); line-height: 1.6; }
 .language-options { display: grid; gap: 8px; }
 .language-options button, .active-list li { display: flex; min-height: var(--touch-size); align-items: center; justify-content: space-between; gap: 14px; padding: 12px; border-radius: 8px; background: var(--subtle); text-align: start; overflow-wrap: anywhere; }
-.language-options button[aria-pressed="true"] { color: var(--accent-text); background: #263b29; }
+.language-options button[aria-pressed="true"] { color: var(--accent-text); background: var(--selected-surface); }
 .language-options .app-icon { width: 20px; height: 20px; }
 .active-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+:root:has(.home-page) :is(.language-button, .home-guide, .home-support, .active-count, .nav-icon, .sheet-close, .language-options) .app-icon {
+  filter: brightness(.42);
+}
+:root:has(.home-page) .project-icon {
+  border-color: color-mix(in srgb, var(--tone) 22%, var(--line));
+  background: radial-gradient(circle at 25% 18%, #fffaf3, color-mix(in srgb, var(--tone) 15%, var(--subtle)) 90%);
+  box-shadow: inset 0 1px #fff;
+}
 
 @media (max-height: 640px) {
   .projects { margin-top: 2px; }
