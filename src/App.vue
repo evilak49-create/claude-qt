@@ -133,10 +133,10 @@ onUnmounted(() => clearInterval(poll))
 <template>
   <header v-if="route.name === 'home'" class="topbar">
     <div class="topbar-inner frame">
-      <button class="brand" type="button" @click="go('home')">
+      <button class="brand" type="button" :aria-label="t('home')" @click="go('home')">
         <span class="brand-mark"><AppIcon name="logo" /></span>
-        <span>{{ t('brand') }}</span>
       </button>
+      <span class="brand-title">{{ t('brand') }}</span>
       <div class="topbar-actions">
         <button class="language-button home-toolbar-icon" type="button" :aria-label="t('language')" :title="t('language')" aria-haspopup="dialog" @click="languageOpen = true">
           <AppIcon name="globe" />
@@ -197,7 +197,7 @@ onUnmounted(() => clearInterval(poll))
             <dl class="project-highlights">
               <div>
                 <dt>{{ t('projectTotal') }}</dt>
-                <dd>{{ money(projectTotal(project)) }} <small>USD</small></dd>
+                <dd>{{ money(projectTotal(project)) }}</dd>
               </div>
               <div>
                 <dt>{{ t('profit') }}</dt>

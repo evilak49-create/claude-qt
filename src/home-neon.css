@@ -11,10 +11,10 @@
     column-gap: 4px;
     min-height: 64px;
   }
-  .brand { grid-area: 1 / 2; min-width: 0; gap: 5px; font-size: clamp(16px, 5vw, 20px); font-weight: 760; }
+  .brand { grid-area: 1 / 1; justify-self: start; justify-content: flex-start; min-width: 44px; }
   .brand-mark { flex: none; width: 26px; }
   .brand-mark .app-icon { width: 24px; height: 24px; }
-  .brand > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+  .brand-title { grid-area: 1 / 2; min-width: 0; font-size: clamp(16px, 5vw, 20px); font-weight: 760; text-align: center; overflow-wrap: anywhere; }
   .topbar-actions { grid-area: 1 / 3; justify-self: end; gap: 8px; }
 
   .home-toolbar-icon {
@@ -143,6 +143,13 @@
     font-weight: 650;
     letter-spacing: 0;
   }
+  .home-page .metric-actions .button-secondary {
+    background: color-mix(in srgb, var(--neon-summary-tile) 90%, var(--secondary-text));
+    border-color: color-mix(in srgb, var(--neon-card-line) 75%, var(--secondary-text));
+  }
+  .home-page .metric-actions .button-secondary:is(:hover, :active) {
+    background: color-mix(in srgb, var(--neon-summary-tile) 82%, var(--secondary-text));
+  }
   .home-page .active-count { margin-inline: 0; }
   .home-page .active-count::after { border-radius: var(--neon-control-radius); }
   .home-page .home-overview button:focus-visible,
@@ -177,7 +184,7 @@
     position: relative;
     width: 100%;
     height: auto;
-    min-height: var(--project-logo-size);
+    min-height: 0;
     overflow: hidden;
     border: 0;
     border-radius: var(--neon-control-radius);
@@ -190,7 +197,6 @@
     padding: 2px;
     object-fit: contain;
   }
-  .home-page .project-details { align-self: center; margin-block: 6px; }
   .home-page .project-details h3 { font-size: 16px; font-weight: 680; }
   .home-page .project-icon:is(.violet, .blue, .rose) { background: var(--subtle); }
   .home-page .project-facts {
@@ -211,7 +217,6 @@
   .home-page .project-highlights dt { font-size: 11px; }
   .home-page .project-facts dd { grid-row: 1; font-size: 12px; }
   .home-page .project-highlights dd { font-size: clamp(19px, 5.3vw, 25px); }
-  .home-page .project-highlights dd.project-rate { font-size: 13px; }
   .home-page .rent-button {
     min-height: 44px;
     border-color: transparent;
