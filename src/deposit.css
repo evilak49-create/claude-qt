@@ -90,7 +90,43 @@ span.deposit-option-mark { background: #209d7a; color: #fff; }
 .deposit-check-message[data-status="credited"] { color: var(--positive); }
 .deposit-reminder, .deposit-confirming { color: var(--summary-muted); font-size: 11px; line-height: 1.35; }
 .deposit-confirming { color: var(--pending); }
-.deposit-record { display: grid; gap: 6px; }
+.ledger-filter.deposit-record-filter { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ledger-filter.deposit-record-filter button { font-size: 12px; overflow-wrap: anywhere; }
+.deposit-record {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.deposit-record-head {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) minmax(0, auto);
+  align-items: center;
+  gap: 8px;
+}
+.deposit-record-icon { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 12px; background: var(--positive-surface); }
+.deposit-record-icon .app-icon { width: 19px; height: 19px; filter: var(--control-icon-filter); }
+.deposit-record:is([data-status="confirming"], [data-status="processing"]) .deposit-record-icon { background: var(--pending-surface); }
+.deposit-record:is([data-status="below_precision"], [data-status="failed"]) .deposit-record-icon { background: var(--danger-surface); }
+.deposit-record-details { display: grid; min-width: 0; gap: 2px; }
+.deposit-record-details h2 { font-size: 15px; line-height: 1.25; }
+.deposit-record-details :is(time, small) { color: var(--muted); font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+.deposit-record-value { display: grid; min-width: 0; justify-items: end; gap: 4px; text-align: end; }
+.deposit-record-value strong { font-size: 15px; font-variant-numeric: tabular-nums; word-break: break-all; }
+.deposit-record[data-status="credited"] .deposit-record-value strong { color: var(--positive); }
+.deposit-record[data-status="below_precision"] .deposit-record-value strong { color: var(--muted); text-decoration: line-through; }
+.deposit-record-value .tag { padding: 3px 6px; border-radius: 999px; font-size: 11px; }
+.deposit-record-progress { display: grid; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.deposit-record-progress > div, .deposit-record-help { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.deposit-record-progress progress { width: 100%; height: 6px; appearance: none; accent-color: var(--pending); border: 0; border-radius: 999px; background: var(--subtle); }
+.deposit-record-progress progress::-webkit-progress-bar { border-radius: 999px; background: var(--subtle); }
+.deposit-record-progress progress::-webkit-progress-value { border-radius: 999px; background: var(--pending); }
+.deposit-record-progress progress::-moz-progress-bar { border-radius: 999px; background: var(--pending); }
+.deposit-record-help .text-button { flex: none; min-height: 34px; font-size: 12px; }
+.withdrawal-record-totals { flex-wrap: wrap; }
 
 @media (max-height: 650px) {
   .deposit-page { --deposit-qr-size: clamp(128px, calc(100dvh - 400px), 190px); gap: 12px; }

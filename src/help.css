@@ -1,0 +1,73 @@
+.page-title.help-toolbar { border-bottom: 0; }
+
+.detail-banner.help-hero {
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 12px;
+  padding: 15px;
+  border-radius: 20px;
+}
+.help-hero-icon.menu-icon-tile {
+  --menu-icon-size: 24px;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+
+.help-search { position: relative; display: block; }
+.help-search .menu-glyph {
+  --menu-icon-size: 19px;
+  position: absolute;
+  inset: 50% auto auto 13px;
+  color: var(--muted);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.help-search input {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px 8px 40px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+.help-search input::placeholder { color: var(--muted); font-size: 13px; }
+
+.help-faq { display: grid; min-width: 0; gap: 8px; }
+.help-faq h2 { padding-inline: 3px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.help-topic-list { margin: 0; padding: 0 12px; list-style: none; }
+.help-topic-list li + li { border-top: 1px solid var(--line); }
+.help-topic {
+  display: grid;
+  min-height: 58px;
+  grid-template-columns: minmax(0, 1fr) 15px;
+  align-items: center;
+  gap: 10px;
+  padding-block: 8px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.help-topic:is(:hover, :active) { color: var(--accent-text); }
+.help-topic small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.help-topic-arrow { filter: var(--control-icon-filter); }
+.help-topic-arrow { width: 15px; height: 15px; opacity: .7; }
+.help-empty { padding: 20px 8px; color: var(--muted); font-size: 13px; text-align: center; }
+
+.help-contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--neon-card-line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.help-contact strong { font-size: 14px; }
+.help-contact p { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.help-contact .button { font-size: 13px; text-decoration: none; }

@@ -71,9 +71,9 @@
   align-items: center;
   gap: 5px;
   padding-bottom: 7px;
-  border-bottom: 1px solid var(--neon-card-line);
+  border-bottom: 2px solid var(--accent-text);
 }
-.withdraw-amount-input:focus-within { border-color: var(--accent-text); }
+.withdraw-amount-input:focus-within { border-color: var(--accent-hover); box-shadow: 0 2px 0 color-mix(in srgb, var(--accent-text) 20%, transparent); }
 .withdraw-amount-input:has([aria-invalid="true"]) { border-color: var(--danger); }
 .withdraw-amount-input > input {
   width: 100%;

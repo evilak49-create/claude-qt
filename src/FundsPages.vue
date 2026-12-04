@@ -41,13 +41,24 @@ const page = ref(1)
 const ledgerRange = ref({ key: 'all', from: '', to: '' })
 const ledgerRangeOpen = ref(false)
 const ledgerQueryKey = () => [direction.value, page.value, ledgerRange.value.from, ledgerRange.value.to].join(':')
+const paymentRecordStatus = ref('')
+const paymentRecordRange = ref({ key: 'all', from: '', to: '' })
+const paymentRecordRangeOpen = ref(false)
+const paymentRecordsKey = () => [paymentRecordStatus.value, page.value, paymentRecordRange.value.from, paymentRecordRange.value.to].join(':')
+const isWithdrawalRecords = computed(() => route.value.name === 'withdrawal-records')
+const isPaymentRecords = computed(() => isWithdrawalRecords.value || route.value.name === 'deposit-records')
 const submitting = ref(false)
 const identity = requestIdentity()
-const remote = useRemote(() => route.value.name + ':' + ledgerQueryKey(), async () => {
+const remote = useRemote(() => route.value.name + ':' + (isPaymentRecords.value ? paymentRecordsKey() : ledgerQueryKey()), async () => {
   if (route.value.name === 'deposit') return api('deposits/methods')
-  if (route.value.name === 'deposit-records') {
-    const { data, meta } = await api('deposits/records', { envelope: true, query: { page: page.value } })
-    return { records: data, meta }
+  if (isPaymentRecords.value) {
+    const queryKey = paymentRecordsKey()
+    const { from, to } = paymentRecordRange.value
+    const endpoint = isWithdrawalRecords.value ? 'withdrawals/records' : 'deposits/records'
+    const { data, meta } = await api(endpoint, { envelope: true, query: {
+      page: page.value, status: paymentRecordStatus.value, date_from: from, date_to: to,
+    } })
+    return { records: data, meta, queryKey }
   }
   if (route.value.name === 'withdraw') {
     const result = await api('withdrawals/settings')
@@ -165,11 +176,70 @@ const ledgerRangeLabel = computed(() => {
   const labels = { all: '', today: l('今天', 'Today'), yesterday: l('昨天', 'Yesterday'), 7: l('近 7 天', 'Last 7 days'), 30: l('近 30 天', 'Last 30 days'), month: l('本月', 'This month') }
   return key === 'custom' ? [from.slice(5), to.slice(5)].filter((date, index, all) => all.indexOf(date) === index).join('–') : labels[key]
 })
-const depositHistory = computed(() => live ? remote.data.value?.records ?? [] : [
-  ...state.pendingDeposits.map((item) => ({ ...item, status: 'confirming', detected_at: item.due - 6000 })),
-  ...state.ledger.filter((item) => item.type === 'deposit').map((item) => ({ ...item, status: 'credited', amount_cents: item.amount, detected_at: item.time })),
-])
+const paymentRecordsResponse = computed(() => remote.data.value?.queryKey === paymentRecordsKey() ? remote.data.value : null)
+const demoPaymentRecords = computed(() => {
+  const records = isWithdrawalRecords.value
+    ? state.ledger.filter((item) => item.type === 'withdraw').map((item) => ({
+      id: item.id, status: item.status === 'paid' ? 'completed' : item.status ?? 'processing',
+      token: 'USDT', network: 'BEP20', created_at: item.time, total_debit_cents: -item.amount,
+      fee_cents: item.fee ?? 0, amount_cents: -item.amount - (item.fee ?? 0), refunded: item.status === 'failed',
+    }))
+    : [
+      ...state.pendingDeposits.map((item) => ({ ...item, status: 'confirming', detected_at: item.due - 6000 })),
+      ...state.ledger.filter((item) => item.type === 'deposit').map((item) => ({ ...item, status: 'credited', amount_cents: item.amount, detected_at: item.time })),
+    ]
+  const { from, to } = paymentRecordRange.value
+  return records.filter((record) => {
+    if (!from && !to) return true
+    const day = singaporeDate(new Date(record.detected_at ?? record.created_at))
+    return day >= from && day <= to
+  }).sort((a, b) => (b.detected_at ?? b.created_at) - (a.detected_at ?? a.created_at))
+})
+const paymentHistory = computed(() => live ? paymentRecordsResponse.value?.records ?? [] : demoPaymentRecords.value
+  .filter((record) => !paymentRecordStatus.value || paymentRecordStatus.value === record.status))
+const completedStatus = computed(() => isWithdrawalRecords.value ? 'completed' : 'credited')
+const pendingStatus = computed(() => isWithdrawalRecords.value ? 'processing' : 'confirming')
+const paymentSummary = computed(() => {
+  if (live) {
+    const meta = paymentRecordsResponse.value?.meta
+    if (!meta) return null
+    return isWithdrawalRecords.value ? { completed: meta.completed_cents, pending: meta.processing_cents }
+      : { completed: meta.credited_cents, pending: meta.confirming_cents }
+  }
+  return demoPaymentRecords.value.reduce((totals, record) => {
+    if (record.status === completedStatus.value) totals.completed += record.amount_cents
+    if (record.status === pendingStatus.value) totals.pending += record.amount_cents ?? record.amount ?? 0
+    return totals
+  }, { completed: 0, pending: 0 })
+})
 const depositStatuses = { confirming: ['确认中', 'Confirming'], credited: ['已到账', 'Credited'], below_precision: ['未入账', 'Not credited'] }
+const withdrawalStatuses = { processing: ['处理中', 'Processing'], completed: ['已到账', 'Paid'], failed: ['失败', 'Failed'] }
+const paymentStatusLabels = computed(() => isWithdrawalRecords.value ? withdrawalStatuses : depositStatuses)
+const paymentStatusTabs = computed(() => [['', ['全部', 'All']], ...Object.entries(paymentStatusLabels.value)])
+const paymentRecordsTitle = computed(() => isWithdrawalRecords.value ? l('提现记录', 'Withdrawal history') : l('充值记录', 'Deposit history'))
+const paymentRangeLabel = computed(() => ({
+  all: '', today: l('今天', 'Today'), 7: l('近 7 天', 'Last 7 days'), 30: l('近 30 天', 'Last 30 days'),
+  month: l('本月', 'This month'), last: l('上月', 'Last month'),
+})[paymentRecordRange.value.key])
+
+function paymentRecordAmount(record) {
+  if (isWithdrawalRecords.value) return money(record.amount_cents) + ' USDT'
+  if (record.amount_cents != null) return '+' + money(record.amount_cents)
+  if (!record.transfer_amount) return record.amount != null ? '+' + money(record.amount) : '—'
+  const fraction = record.transfer_amount.split('.')[1] ?? ''
+  return fraction.length > 2 ? '+$' + record.transfer_amount : '+' + money(Math.round(Number(record.transfer_amount) * 100))
+}
+
+function changePaymentRecordsPage(value) {
+  page.value = value
+  window.scrollTo(0, 0)
+}
+
+function applyPaymentRange(range) {
+  paymentRecordRange.value = range
+  paymentRecordRangeOpen.value = false
+  changePaymentRecordsPage(1)
+}
 const types = {
   deposit: ['充值', 'Deposit'], withdraw: ['提现', 'Withdrawal'], refund: ['提现退款', 'Withdrawal refund'], invest: ['投资扣款', 'Investment purchase'],
   rentalIncome: ['出租租金', 'Rent credited'], investmentIncome: ['投资到账', 'Investment payout'], teamReward: ['团队返佣', 'Team commission'],
@@ -392,7 +462,7 @@ onMounted(() => {
     refreshDepositCheck()
     checkPoll = setInterval(refreshDepositCheck, 3000)
   }
-  if (live && ['ledger', 'deposit-records'].includes(route.value.name)) poll = setInterval(remote.reload, 12000)
+  if (live && (route.value.name === 'ledger' || isPaymentRecords.value)) poll = setInterval(remote.reload, 12000)
   focusRecord()
 })
 onUnmounted(() => {
@@ -472,31 +542,72 @@ onUnmounted(() => {
       </section>
     </template>
 
-    <template v-else-if="route.name === 'deposit-records'">
-      <PageTitle :title="l('充值记录', 'Deposit history')" fallback="deposit" />
-      <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <EmptyState v-if="!depositHistory.length && (!live || (remote.data.value && !remote.busy.value && !remote.error.value))"
-        :message="l('暂无充值记录', 'No deposits yet')" :action-label="l('去充值', 'Go to deposit')" @action="back('deposit')" />
-      <article v-for="record in depositHistory" :key="record.id" class="detail-record record-card deposit-record">
-        <header class="row-between">
-          <h2>{{ record.token ? [record.token, record.network].filter(Boolean).join(' · ') : t('deposit') }}</h2>
-          <span class="tag" :data-tone="record.status === 'credited' ? 'positive' : record.status === 'confirming' ? 'pending' : undefined">
-            {{ local(depositStatuses[record.status] ?? depositStatuses.below_precision) }}
-          </span>
+    <template v-else-if="isPaymentRecords">
+      <div class="ledger-head">
+        <PageTitle :title="paymentRecordsTitle" :fallback="isWithdrawalRecords ? 'withdraw' : 'deposit'">
+          <button class="ledger-range-trigger" :class="{ 'is-active': paymentRangeLabel }" type="button"
+            :aria-label="l('时间筛选', 'Filter by date') + (paymentRangeLabel ? ' · ' + paymentRangeLabel : '')"
+            aria-haspopup="dialog" @click="paymentRecordRangeOpen = true">
+            <span v-if="paymentRangeLabel" class="ledger-range-label">{{ paymentRangeLabel }}</span>
+            <span class="ledger-calendar-icon" aria-hidden="true"></span>
+          </button>
+        </PageTitle>
+        <div class="ledger-filter deposit-record-filter" role="group" :aria-label="l('按状态筛选', 'Filter by status')">
+          <button v-for="[status, label] in paymentStatusTabs" :key="status" type="button" :aria-pressed="paymentRecordStatus === status"
+            @click="paymentRecordStatus = status; changePaymentRecordsPage(1)">{{ local(label) }}</button>
+        </div>
+      </div>
+      <LedgerRangeSheet v-if="paymentRecordRangeOpen" :range="paymentRecordRange" month-presets @close="paymentRecordRangeOpen = false" @apply="applyPaymentRange" />
+      <dl v-if="paymentSummary" class="ledger-summary">
+        <div><dt>{{ local(paymentStatusLabels[completedStatus]) }}</dt><dd class="is-credit">{{ money(paymentSummary.completed ?? 0) }}</dd></div>
+        <div><dt>{{ local(paymentStatusLabels[pendingStatus]) }}</dt><dd>{{ money(paymentSummary.pending ?? 0) }}</dd></div>
+      </dl>
+      <LoadState v-if="live" :busy="remote.busy.value && !paymentRecordsResponse" :error="remote.error.value" @retry="remote.reload" />
+      <EmptyState v-if="!paymentHistory.length && (!live || (paymentRecordsResponse && !remote.busy.value && !remote.error.value))"
+        :message="isWithdrawalRecords ? l('暂无提现记录', 'No withdrawals yet') : l('暂无充值记录', 'No deposits yet')"
+        :action-label="isWithdrawalRecords ? l('去提现', 'Go to withdrawal') : l('去充值', 'Go to deposit')"
+        @action="go(isWithdrawalRecords ? 'withdraw' : 'deposit')" />
+      <article v-for="record in paymentHistory" :key="record.id" class="deposit-record" :data-status="record.status">
+        <header class="deposit-record-head">
+          <span class="deposit-record-icon"><AppIcon :name="isWithdrawalRecords ? 'withdraw' : 'deposit'" /></span>
+          <div class="deposit-record-details">
+            <h2>{{ t(isWithdrawalRecords ? 'withdraw' : 'deposit') }}</h2>
+            <time v-if="record.detected_at || record.created_at">{{ dateTime(new Date(record.detected_at ?? record.created_at)) }}</time>
+            <small v-if="record.token || record.network">{{ [record.token, record.network].filter(Boolean).join(' · ') }}</small>
+          </div>
+          <div class="deposit-record-value">
+            <strong dir="ltr">{{ paymentRecordAmount(record) }}</strong>
+            <span class="tag" :data-tone="record.status === completedStatus ? 'positive' : record.status === pendingStatus ? 'pending' : 'danger'">
+              {{ local(paymentStatusLabels[record.status] ?? [record.status, record.status]) }}
+            </span>
+          </div>
         </header>
-        <div class="row-between">
-          <time v-if="record.detected_at" class="small muted">{{ dateTime(new Date(record.detected_at)) }}</time>
-          <strong v-if="record.amount_cents != null" class="positive">+{{ money(record.amount_cents) }} USD</strong>
-          <small v-else-if="record.status === 'confirming' && record.required_confirmations" class="muted">
-            {{ l('确认进度', 'Confirmations') }} {{ record.confirmations }}/{{ record.required_confirmations }}
-          </small>
+        <div v-if="isWithdrawalRecords" class="deposit-record-progress">
+          <div class="withdrawal-record-totals">
+            <span>{{ l('手续费', 'Fee') }} <strong>{{ money(record.fee_cents) }} USD</strong></span>
+            <span>{{ l('总扣款', 'Total debit') }} <strong>{{ money(record.total_debit_cents) }} USD</strong></span>
+          </div>
+          <div v-if="record.status === 'failed'" class="deposit-record-help">
+            <span>{{ record.refunded || record.refund_wallet_entry_id ? l('扣款已退回余额。', 'The debit was refunded to your balance.') : l('提现失败，请联系客服。', 'Withdrawal failed. Contact support.') }}</span>
+            <button class="text-button" type="button" @click="go('support')">{{ l('联系客服', 'Contact support') }}</button>
+          </div>
+        </div>
+        <div v-if="record.status === 'confirming' && record.required_confirmations" class="deposit-record-progress">
+          <div><span>{{ l('区块确认', 'Block confirmations') }}</span><span>{{ record.confirmations }} / {{ record.required_confirmations }}</span></div>
+          <progress :value="record.confirmations" :max="record.required_confirmations" :aria-label="l('区块确认', 'Block confirmations')" />
+        </div>
+        <div v-else-if="record.status === 'below_precision'" class="deposit-record-progress deposit-record-help">
+          <span>{{ l('金额低于 0.01 USD，未入账。', 'Below 0.01 USD, so it was not credited.') }}</span>
+          <button class="text-button" type="button" @click="go('support')">{{ l('联系客服', 'Contact support') }}</button>
         </div>
       </article>
-      <RecordPager v-if="live && remote.data.value?.meta" :page="page" :total-pages="remote.data.value.meta.last_page" :busy="remote.busy.value" @change="page = $event" />
+      <RecordPager v-if="live && paymentRecordsResponse?.meta" :page="page" :total-pages="paymentRecordsResponse.meta.last_page" :busy="remote.busy.value" @change="changePaymentRecordsPage" />
     </template>
 
     <template v-else-if="route.name === 'withdraw'">
-      <PageTitle :title="t('withdraw')" />
+      <PageTitle :title="t('withdraw')" class="deposit-toolbar">
+        <button class="text-button" type="button" @click="go('withdrawal-records')">{{ l('提现记录', 'Withdrawal history') }}</button>
+      </PageTitle>
       <p v-if="!live" class="withdraw-demo-note"><AppIcon name="info" />{{ l('仅本地测试 · 此操作只更新本地记录。', 'Local testing only. This action updates local records.') }}</p>
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
       <p v-if="live && settings && !settings.enabled" class="inline-message">{{ l('提现暂未开放', 'Withdrawals are currently unavailable') }}</p>
@@ -623,7 +734,7 @@ onUnmounted(() => {
         <div class="payout-address-field">
           <div class="payout-field-heading">
             <label for="payout-address">{{ l('BEP20 收款地址', 'BEP20 payout address') }}</label>
-            <button type="button" class="payout-address-help" @click="drafts.payout = addressText; go('article', 'bep20')">
+            <button type="button" class="payout-address-help" @click="drafts.payout = addressText; go('payout-guide')">
               <AppIcon name="info" />{{ l('如何获得地址', 'Find my address') }}
             </button>
           </div>

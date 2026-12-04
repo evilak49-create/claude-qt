@@ -77,7 +77,7 @@ export function assetUrl(url) {
   try {
     const asset = new URL(url)
     if (asset.protocol === 'https:' || asset.origin === location.origin) return asset.href
-  } catch { /* Missing or malformed artwork falls back to the project icon. */ }
+  } catch { /* Ignore malformed asset URLs. */ }
   return ''
 }
 
@@ -131,9 +131,10 @@ export function requestIdentity() {
 
 const textPair = (value) => [value?.text ?? '', value?.text ?? '']
 export const liveRental = (project) => ({
-  id: String(project.id), name: textPair(project.name), icon: 'game', tone: 'violet', iconUrl: assetUrl(project.icon_url),
+  id: String(project.id), name: textPair(project.name), tone: 'violet', iconUrl: assetUrl(project.icon_url),
   cost: project.cost_cents / 100, daily: project.daily_cents / 100, days: project.days, open: project.is_open,
   returnPercent: project.return_percent, terms: project.terms, fields: project.application_fields ?? [],
+  tutorialSlug: project.registration_tutorial_slug,
 })
 export const liveInvestment = (project) => ({
   id: String(project.id), name: textPair(project.name), icon: 'shield', tone: 'blue', iconUrl: assetUrl(project.icon_url),

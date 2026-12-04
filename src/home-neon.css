@@ -168,11 +168,12 @@
   .home-page .project-header {
     --project-logo-size: clamp(64px, 18vw, 76px);
     display: grid;
-    grid-template-columns: var(--project-logo-size) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: stretch;
     gap: 12px;
     padding: 10px 13px 7px 9px;
   }
+  .home-page .project-header:has(> .project-icon) { grid-template-columns: var(--project-logo-size) minmax(0, 1fr); }
   .home-page .project-icon {
     position: relative;
     width: 100%;
@@ -227,17 +228,6 @@
   }
   .home-page .rent-button:is(:hover, :active) { background: var(--accent-hover); }
 
-  > .bottom-bar {
-    border-top: 1px solid var(--line);
-    border-radius: 0;
-    background: var(--neon-header);
-    box-shadow: 0 -5px 16px #03060b5c;
-  }
-  > .bottom-bar .nav-item { color: var(--muted); }
-  > .bottom-bar .nav-item.current { color: var(--neon-lime); }
-  > .bottom-bar .nav-item.current .nav-icon { background: var(--selected-surface); }
-  > .bottom-bar .nav-icon .app-icon { filter: var(--control-icon-filter); }
-  > .bottom-bar .nav-item:focus-visible { outline-color: var(--neon-lime); }
 }
 
 @media (min-width: 800px) {

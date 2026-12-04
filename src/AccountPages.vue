@@ -5,21 +5,27 @@ import AppearanceButton from './AppearanceButton.vue'
 import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
+import MenuIcon from './MenuIcon.vue'
 import { member } from './demo-data.js'
 import { demo } from './demo-platform.js'
 import { api, assetUrl, endSession, live, server, useRemote } from './member-api.js'
 
 const { route, go, l, local, t, money, state, balance, locale, inviteUrl, copyText, notify, passwordDigest, signOut } = demo
 const accountLinks = [
-  { id: 'payout-account', icon: 'wallet', tone: 'lime', label: ['收款账户', 'Payout account'] },
-  { id: 'ledger', icon: 'book', tone: 'blue', label: ['资金明细', 'Balance history'] },
+  { id: 'payout-account', icon: 'card', tone: 'lime', label: ['收款账户', 'Payout account'] },
+  { id: 'ledger', icon: 'receipt', tone: 'blue', label: ['资金明细', 'Balance history'] },
   { id: 'rental-records', icon: 'game', tone: 'gold', label: ['出租记录', 'Rental records'] },
   { id: 'investment-records', icon: 'trend', tone: 'purple', label: ['投资记录', 'Investment records'] },
 ]
 const settingsLinks = [
   { id: 'security', icon: 'shield', tone: 'green', label: ['安全中心', 'Security center'] },
-  { id: 'help', icon: 'info', tone: 'blue', label: ['帮助中心', 'Help center'] },
-  { id: 'about', icon: 'info', tone: 'purple', label: ['关于我们', 'About us'] },
+  { id: 'help', icon: 'help', tone: 'blue', label: ['帮助中心', 'Help center'] },
+  { id: 'about', icon: 'info', tone: 'lime', label: ['关于我们', 'About us'] },
+]
+const aboutLinks = [
+  { id: 'help', icon: 'help', tone: 'blue', label: ['帮助中心', 'Help center'], summary: ['出租、投资和资金常见问题', 'Rental, investment and payment FAQs'] },
+  { id: 'terms', icon: 'terms', tone: 'purple', label: ['租赁条款', 'Rental terms'], summary: ['出租前请仔细阅读', 'Read before renting out an account'] },
+  { id: 'support', icon: 'headset', tone: 'green', label: ['在线客服', 'Online support'], summary: ['有问题随时咨询', 'Contact us with your questions'] },
 ]
 const loggingOut = ref(false)
 const error = ref('')
@@ -35,7 +41,7 @@ const remote = useRemote(() => ['profile', 'about'].includes(route.value.name) ?
   return server.profile
 })
 const photo = computed(() => live ? assetUrl(server.profile?.avatar_url) : state.avatarUrl)
-const profileAccount = computed(() => live ? server.profile?.phone ?? '—' : member.account)
+const profileAccount = computed(() => live ? server.profile?.phone ?? '—' : state.demoPhone || member.account)
 const profileInitial = computed(() => profileAccount.value.match(/[\p{L}\p{N}]/u)?.[0].toLocaleUpperCase() ?? '')
 const balanceHidden = ref(sessionStorage.getItem('rental-balance-hidden') === '1')
 const balanceParts = computed(() => money(balance.value).split('.'))
@@ -286,7 +292,7 @@ async function clearCache() {
         <h2 id="profile-records-heading">{{ l('资金与记录', 'Funds and records') }}</h2>
         <div class="profile-shortcuts">
           <button v-for="item in accountLinks" :key="item.id" class="profile-shortcut" type="button" @click="go(item.id)">
-            <span class="profile-menu-icon" :data-tone="item.tone"><AppIcon :name="item.icon" /></span>
+            <span class="profile-menu-icon menu-icon-tile" :data-tone="item.tone"><MenuIcon :name="item.icon" /></span>
             <span>{{ local(item.label) }}</span>
           </button>
         </div>
@@ -296,7 +302,7 @@ async function clearCache() {
         <h2 id="profile-settings-heading">{{ l('账户与支持', 'Account and support') }}</h2>
         <div class="profile-settings">
           <button v-for="item in settingsLinks" :key="item.id" class="profile-setting" type="button" @click="go(item.id)">
-            <span class="profile-menu-icon" :data-tone="item.tone"><AppIcon :name="item.icon" /></span>
+            <span class="profile-menu-icon menu-icon-tile" :data-tone="item.tone"><MenuIcon :name="item.icon" /></span>
             <span>{{ local(item.label) }}</span>
             <AppIcon name="chevron" class="profile-menu-arrow" />
           </button>
@@ -316,26 +322,74 @@ async function clearCache() {
       </DialogSheet>
     </template>
     <template v-else-if="route.name === 'about'">
-      <PageTitle :title="l('关于我们', 'About us')" fallback="profile" />
-      <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <section v-if="!live || remote.data.value" class="detail-document">
-        <header class="detail-banner">
-          <span class="detail-icon"><AppIcon name="logo" /></span>
-          <h2>{{ t('brand') }}</h2>
-        </header>
-        <p class="content-copy detail-article-copy">{{ live ? remote.data.value.text : l('租赁网为会员提供账号出租、投资和收益明细。出租项目按月签约，审核通过后按天结算租金。', 'RentHub gives members an overview of account rentals, investments and earnings. Rental projects use monthly contracts with daily payouts after approval.') }}</p>
+      <PageTitle class="about-toolbar" :title="l('关于我们', 'About us')" fallback="profile" />
+      <section class="about-hero" aria-labelledby="about-brand">
+        <span class="about-brand-icon menu-icon-tile" data-tone="lime"><MenuIcon name="brand-home" /></span>
+        <div>
+          <h2 id="about-brand">{{ t('brand') }}</h2>
+          <p>{{ l('账号出租 · 投资 · 收益明细', 'Account rentals · Investments · Earnings') }}</p>
+        </div>
       </section>
+      <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
+      <p v-if="!live || remote.data.value" class="content-copy about-description">{{ live ? remote.data.value.text : l('租赁网为会员提供账号出租、投资和收益明细。出租项目按月签约，审核通过后按天结算租金。', 'RentHub offers account rentals, investments and earnings records. Rental projects use monthly contracts with daily payouts after approval.') }}</p>
+      <dl class="about-facts">
+        <div><dt>{{ l('常见收益周期', 'Typical term') }}</dt><dd>{{ l('30 天', '30 days') }}</dd></div>
+        <div><dt>{{ l('每日发放（新加坡时间）', 'Daily payout (Singapore time)') }}</dt><dd><time datetime="12:00">12:00</time></dd></div>
+        <div><dt>{{ l('USDT 提现网络', 'USDT withdrawal network') }}</dt><dd>BEP20</dd></div>
+      </dl>
+      <nav class="profile-section" aria-labelledby="about-more">
+        <h2 id="about-more">{{ l('更多', 'More') }}</h2>
+        <div class="profile-settings">
+          <a v-for="item in aboutLinks" :key="item.id" class="profile-setting profile-setting-detailed about-link" :href="'#/' + item.id" @click.exact.prevent="go(item.id)">
+            <span class="profile-menu-icon menu-icon-tile" :data-tone="item.tone"><MenuIcon :name="item.icon" /></span>
+            <span>{{ local(item.label) }}<small>{{ local(item.summary) }}</small></span>
+            <AppIcon name="chevron" class="profile-menu-arrow" />
+          </a>
+        </div>
+      </nav>
+      <footer class="about-footer">© 2026 {{ t('brand') }}</footer>
     </template>
     <template v-else-if="route.name === 'security'">
-      <PageTitle :title="l('安全中心', 'Security center')" fallback="profile" />
-      <section class="detail-panel detail-link-list">
-        <button class="menu-link" type="button" @click="go('password')">
-          <span class="detail-icon"><AppIcon name="shield" /></span><span>{{ l('修改密码', 'Change password') }}</span><AppIcon name="chevron" />
-        </button>
-        <button class="menu-link" type="button" @click="clearCache">
-          <span class="detail-icon"><AppIcon name="layers" /></span><span>{{ l('清理缓存', 'Clear cache') }}</span><AppIcon name="chevron" />
-        </button>
+      <PageTitle class="security-toolbar" :title="l('安全中心', 'Security center')" fallback="profile" />
+      <section class="detail-banner security-hero" aria-labelledby="security-hero-title">
+        <span class="profile-menu-icon menu-icon-tile" data-tone="green"><MenuIcon name="shield" /></span>
+        <div>
+          <h2 id="security-hero-title">{{ l('账号保护中', 'Account protection') }}</h2>
+          <p>{{ l('定期修改密码，不要把账号密码告诉他人。', 'Change your password regularly and keep it private.') }}</p>
+        </div>
       </section>
+      <section class="profile-section" aria-labelledby="security-account-title">
+        <h2 id="security-account-title">{{ l('账号安全', 'Account security') }}</h2>
+        <div class="profile-settings">
+          <a class="profile-setting profile-setting-detailed" href="#/password" @click.exact.prevent="go('password')">
+            <span class="profile-menu-icon menu-icon-tile" data-tone="lime"><MenuIcon name="lock" /></span>
+            <span>{{ l('修改密码', 'Change password') }}<small>{{ l('修改后需要重新登录', 'Sign in again after changing your password') }}</small></span>
+            <AppIcon name="chevron" class="profile-menu-arrow" />
+          </a>
+          <a class="profile-setting profile-setting-detailed" href="#/payout-account" @click.exact.prevent="go('payout-account')">
+            <span class="profile-menu-icon menu-icon-tile" data-tone="blue"><MenuIcon name="card" /></span>
+            <span>{{ l('收款账户', 'Payout account') }}<small>{{ l('管理提现使用的 BEP20 地址', 'Manage your BEP20 withdrawal address') }}</small></span>
+            <AppIcon name="chevron" class="profile-menu-arrow" />
+          </a>
+        </div>
+      </section>
+      <section class="profile-section" aria-labelledby="security-device-title">
+        <h2 id="security-device-title">{{ l('本机', 'This device') }}</h2>
+        <div class="profile-settings">
+          <button class="profile-setting profile-setting-detailed security-clear-cache" type="button" @click="clearCache">
+            <span class="profile-menu-icon menu-icon-tile" data-tone="gold"><MenuIcon name="trash" /></span>
+            <span>{{ l('清理缓存', 'Clear cache') }}<small>{{ l('清除本机保存的临时缓存', 'Remove temporary files on this device') }}</small></span>
+            <AppIcon name="chevron" class="profile-menu-arrow" />
+          </button>
+        </div>
+      </section>
+      <div class="security-support">
+        <div>
+          <strong>{{ l('发现账号异常？', 'Notice unusual activity?') }}</strong>
+          <p>{{ l('立即修改密码，并联系在线客服', 'Change your password and contact support') }}</p>
+        </div>
+        <a class="button button-primary" href="#/support" @click.exact.prevent="go('support')">{{ l('联系客服', 'Contact support') }}</a>
+      </div>
     </template>
     <template v-else-if="route.name === 'password'">
       <PageTitle :title="l('修改密码', 'Change password')" fallback="security" />
@@ -352,3 +406,5 @@ async function clearCache() {
 </template>
 
 <style src="./profile.css"></style>
+<style src="./about.css"></style>
+<style src="./security.css"></style>

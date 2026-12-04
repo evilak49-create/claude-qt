@@ -1,8 +1,8 @@
 .ledger-page { gap: 12px; }
 .ledger-head { position: sticky; z-index: 2; top: 0; padding-bottom: 8px; background: var(--page); }
 .page-title:has(.ledger-range-trigger) { --page-title-rail: clamp(75px, 24vw, 100px); }
-.ledger-page .page-title { position: static; border-bottom: 0; background: var(--page); }
-.ledger-page .back-button { border-color: transparent; background: transparent; }
+.ledger-head .page-title { position: static; border-bottom: 0; background: var(--page); }
+.ledger-head .back-button { border-color: transparent; background: transparent; }
 .ledger-range-trigger {
   display: flex;
   align-items: center;

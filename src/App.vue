@@ -3,6 +3,8 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } fr
 import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
+import MenuIcon from './MenuIcon.vue'
+import PageTitle from './PageTitle.vue'
 import { languageForCountry } from './auth-region.js'
 import EmptyState from './EmptyState.vue'
 import { navigation, rentals } from './demo-home.js'
@@ -28,7 +30,6 @@ const projectTotal = (project) => project.daily * project.days
 const profit = (project) => live ? (project.returnPercent == null ? '—' : project.returnPercent + '%') : project.cost ? ((projectTotal(project) - project.cost) * 100 / project.cost).toFixed(0) + '%' : '—'
 
 const languageOpen = ref(false)
-const rentalGuideOpen = ref(false)
 const localePending = ref(false)
 const localeError = ref('')
 const authPage = computed(() => ['login', 'register'].includes(route.value.name))
@@ -68,11 +69,12 @@ const metrics = computed(() => [
   { id: 'today', label: t('today'), value: live && !server.home ? '—' : '+' + demo.money(live ? server.home.today_income_cents : today.value) },
 ])
 const routeComponents = {
-  rent: RentalPages, 'rental-records': RentalPages, terms: RentalPages,
+  rent: RentalPages, 'rental-records': RentalPages, 'registration-guide': RentalPages, terms: RentalPages,
   invest: InvestmentPages, 'investment-records': InvestmentPages,
   events: EngagementPages, team: EngagementPages, agents: EngagementPages, egg: EngagementPages,
-  help: EngagementPages, article: EngagementPages, support: EngagementPages,
-  deposit: FundsPages, 'deposit-records': FundsPages, withdraw: FundsPages, 'payout-account': FundsPages, 'payout-edit': FundsPages, ledger: FundsPages,
+  'team-guide': EngagementPages, 'agent-rules': EngagementPages, 'egg-rules': EngagementPages,
+  help: EngagementPages, article: EngagementPages, 'payout-guide': EngagementPages, support: EngagementPages,
+  deposit: FundsPages, 'deposit-records': FundsPages, withdraw: FundsPages, 'withdrawal-records': FundsPages, 'payout-account': FundsPages, 'payout-edit': FundsPages, ledger: FundsPages,
   profile: AccountPages, about: AccountPages, security: AccountPages, password: AccountPages,
 }
 
@@ -204,7 +206,7 @@ onUnmounted(() => clearInterval(poll))
     <section class="projects" aria-labelledby="projects-heading">
       <div class="projects-toolbar">
         <h2 id="projects-heading">{{ t('projects') }}</h2>
-        <button class="home-guide" type="button" @click="rentalGuideOpen = true"><AppIcon name="info" />{{ l('如何出租', 'How it works') }}</button>
+        <button class="home-guide" type="button" @click="go('rental-guide')"><AppIcon name="info" />{{ l('如何出租', 'How it works') }}</button>
       </div>
       <LoadState v-if="live" :busy="!visibleRentals.length && projectBusy" :error="projectError" @retry="reloadProjects" />
       <EmptyState v-if="live && remoteShowcase.data.value && !projectBusy && !visibleRentals.length && !projectError"
@@ -212,7 +214,7 @@ onUnmounted(() => clearInterval(poll))
       <div class="project-list">
         <article v-for="project in visibleRentals" :key="project.id" class="project-card">
           <header class="project-header">
-            <span class="project-icon" :class="project.tone"><img v-if="project.iconUrl" class="app-icon" :src="project.iconUrl" alt="" /><AppIcon v-else :name="project.icon" /></span>
+            <span v-if="project.iconUrl" class="project-icon" :class="project.tone"><img class="app-icon" :src="project.iconUrl" alt="" /></span>
             <div class="project-details">
               <h3>{{ projectName(project) }}</h3>
               <dl class="project-facts">
@@ -246,6 +248,17 @@ onUnmounted(() => clearInterval(poll))
 
   <main v-else class="main frame" :class="{ 'standalone-page': !rootPage }">
     <AuthPages v-if="authPage" :key="route.name + '/' + route.id" :country-hint="authCountry" @language="languageOpen = true" />
+    <section v-else-if="route.name === 'rental-guide'" class="page-stack">
+      <PageTitle :title="l('如何出租', 'How it works')" />
+      <article class="detail-document">
+        <ol class="rental-guide-steps">
+          <li>{{ l('选择开放的项目，核对每日收益和收益周期。', 'Choose an open project and check its daily earnings and rental period.') }}</li>
+          <li>{{ l('填写账号资料，阅读租赁条款并提交申请。', 'Enter your account details, read the rental terms, and submit an application.') }}</li>
+          <li>{{ l('审核通过后，于次日 12:00（新加坡时间）发放首笔租金。', 'After approval, the first payout arrives at noon the next day (Singapore time).') }}</li>
+        </ol>
+        <p class="inline-message">{{ l('项目卡中的账号成本是参考值，申请时无需支付这笔金额。', 'The account cost is a reference value. You do not pay this amount to apply.') }}</p>
+      </article>
+    </section>
     <component v-else :is="routeComponents[route.name]" :key="route.name + '/' + route.id" />
   </main>
 
@@ -254,20 +267,12 @@ onUnmounted(() => clearInterval(poll))
       <button v-for="item in navigation" :key="item.id" type="button" class="nav-item"
         :class="{ current: item.id === route.name }"
         :aria-current="item.id === route.name ? 'page' : undefined" @click="go(item.id)">
-        <span class="nav-icon"><AppIcon :name="item.icon" /></span>
+        <span class="nav-icon"><MenuIcon :name="item.icon" /></span>
         <span>{{ t(item.id) }}</span>
       </button>
     </div>
   </nav>
 
-  <DialogSheet v-if="rentalGuideOpen" :title="l('如何出租', 'How it works')" @close="rentalGuideOpen = false">
-    <ol class="rental-guide-steps">
-      <li>{{ l('选择开放的项目，核对每日收益和收益周期。', 'Choose an open project and check its daily earnings and rental period.') }}</li>
-      <li>{{ l('填写账号资料，阅读租赁条款并提交申请。', 'Enter your account details, read the rental terms, and submit an application.') }}</li>
-      <li>{{ l('审核通过后，于次日 12:00（新加坡时间）发放首笔租金。', 'After approval, the first payout arrives at noon the next day (Singapore time).') }}</li>
-    </ol>
-    <p class="inline-message">{{ l('项目卡中的账号成本是参考值，申请时无需支付这笔金额。', 'The account cost is a reference value. You do not pay this amount to apply.') }}</p>
-  </DialogSheet>
   <DialogSheet v-if="languageOpen" :title="t('language')" @close="languageOpen = false">
     <p v-if="localeError" class="inline-message danger" role="alert">{{ localeError }}</p>
     <div class="language-options">

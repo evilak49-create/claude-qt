@@ -3,17 +3,7 @@
   gap: 9px;
 }
 
-.investment-page .page-title { --page-title-rail: clamp(90px, 26vw, 115px); border-bottom: 0; background: var(--page); }
-.investment-page .page-title .investment-records-link {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.2;
-}
-.investment-records-link .app-icon { flex: none; width: 14px; height: 14px; filter: var(--control-icon-filter); }
-.investment-records-link span { min-width: 0; }
+.investment-page .page-title { border-bottom: 0; background: var(--page); }
 
 .investment-offers, .investment-grid {
   display: grid;

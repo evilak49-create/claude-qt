@@ -31,17 +31,14 @@ const offerStyles = [
 const offerStyle = (index) => offerStyles[Math.max(0, index) % offerStyles.length]
 const status = { earning: ['收益中', 'Earning'], exception: ['异常', 'Exception'], completed: ['已完成', 'Completed'] }
 const statusFilter = ref('all')
-function todayRange() {
-  const day = singaporeDate()
-  return { key: 'today', from: day, to: day }
-}
-const recordRange = ref(todayRange())
+const defaultRecordRange = { key: 'all', from: '', to: '' }
+const recordRange = ref(defaultRecordRange)
 const rangeOpen = ref(false)
 const page = ref(1)
 const error = ref('')
 const busy = ref(false)
 const identity = requestIdentity()
-const filteredRecords = computed(() => recordRange.value.key !== 'today' || statusFilter.value !== 'all')
+const filteredRecords = computed(() => recordRange.value.key !== 'all' || statusFilter.value !== 'all')
 
 function handleEmptyRecords() {
   if (!filteredRecords.value) {
@@ -49,7 +46,7 @@ function handleEmptyRecords() {
     return
   }
   statusFilter.value = 'all'
-  applyRange(todayRange())
+  applyRange(defaultRecordRange)
 }
 
 function changeRecordPage(value) {
@@ -121,7 +118,7 @@ const filters = computed(() => [
 ])
 const rangeLabel = computed(() => {
   const { key, from, to } = recordRange.value
-  const labels = { all: '', today: l('今天', 'Today'), yesterday: l('昨天', 'Yesterday'), 7: l('近 7 天', 'Last 7 days'), 30: l('近 30 天', 'Last 30 days'), month: l('本月', 'This month') }
+  const labels = { all: l('全部时间', 'All time'), today: l('今天', 'Today'), yesterday: l('昨天', 'Yesterday'), 7: l('近 7 天', 'Last 7 days'), 30: l('近 30 天', 'Last 30 days'), month: l('本月', 'This month') }
   return key === 'custom' ? [...new Set([from.slice(5), to.slice(5)])].join('–') : labels[key]
 })
 const endFormat = computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: 'Asia/Singapore', month: 'short', day: 'numeric' }))
@@ -201,7 +198,7 @@ watch(remote.data, focusRecord)
   <section class="page-stack" :class="{ 'investment-page': route.name === 'invest', 'investment-records-page': route.name === 'investment-records' }">
     <template v-if="route.name === 'invest'">
       <PageTitle :title="t('invest')" root>
-        <button class="text-button investment-records-link" type="button" @click="go('investment-records')">
+        <button class="text-button page-title-action-link investment-records-link" type="button" @click="go('investment-records')">
           <AppIcon name="book" /><span>{{ l('投资记录', 'Investment records') }}</span>
         </button>
       </PageTitle>
@@ -281,10 +278,10 @@ watch(remote.data, focusRecord)
     <template v-else>
       <div class="rental-records-head">
         <PageTitle :title="l('投资记录', 'Investment records')" fallback="invest">
-          <button type="button" class="ledger-range-trigger" :class="{ 'is-active': rangeLabel }"
-            :aria-label="l('时间筛选', 'Filter by date') + (rangeLabel ? ' · ' + rangeLabel : '')"
+          <button type="button" class="ledger-range-trigger" :class="{ 'is-active': recordRange.key !== 'all' }"
+            :aria-label="l('时间筛选', 'Filter by date') + ' · ' + rangeLabel"
             aria-haspopup="dialog" @click="rangeOpen = true">
-            <span v-if="rangeLabel" class="ledger-range-label">{{ rangeLabel }}</span>
+            <span v-if="recordRange.key !== 'all'" class="ledger-range-label">{{ rangeLabel }}</span>
             <span class="ledger-calendar-icon" aria-hidden="true"></span>
           </button>
         </PageTitle>
@@ -304,7 +301,7 @@ watch(remote.data, focusRecord)
       </dl>
       <LoadState v-if="live" :busy="remote.busy.value && !recordResponse" :error="remote.error.value" @retry="remote.reload" />
       <EmptyState v-if="!results.length && (!live || (recordResponse && !remote.busy.value && !remote.error.value))"
-        :message="filteredRecords ? l('所选范围暂无投资记录', 'No records in the selected range') : l('今天暂无投资记录', 'No investments today')"
+        :message="filteredRecords ? l('所选范围暂无投资记录', 'No records in the selected range') : l('暂无投资记录', 'No investment records yet')"
         :action-label="filteredRecords ? l('清除筛选', 'Clear filters') : l('查看投资项目', 'Browse investment projects')" @action="handleEmptyRecords" />
       <article v-for="record in results" :id="record.id" :key="record.id" class="rental-record-card" :class="{ 'is-focused': record.id === route.id }">
         <header class="rental-record-card-head">

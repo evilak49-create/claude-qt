@@ -5,12 +5,12 @@ import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
 import MenuIcon from './MenuIcon.vue'
-import { singaporeDate } from './business-rules.js'
 import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
 import AgentContest from './AgentContest.vue'
 import EggGame, { eggImpactMs } from './EggGame.vue'
 import { articles, rank, team, tiers } from './demo-data.js'
+import { singaporeDate } from './business-rules.js'
 import { demo } from './demo-platform.js'
 import { api, assetUrl, live, requestIdentity, server, useRemote } from './member-api.js'
 
@@ -23,8 +23,21 @@ const activities = [
 ]
 const level = ref(0)
 const teamPage = ref(1)
-const article = computed(() => articles.find((entry) => entry.id === route.value.id))
-const remote = useRemote(() => route.value.name === 'support' && guestSupport.value ? null : [route.value.name, route.value.id, locale.value, level.value, teamPage.value].join('|'), async () => {
+const helpSearch = ref('')
+const helpTopics = {
+  rental: { summary: ['出租流程与首笔租金发放时间', 'Rental steps and the first payout'], keywords: ['出租 审核 租金 账号', 'rent approval rental account'] },
+  bep20: { summary: ['在钱包中找到并复制收款地址', 'Find and copy your wallet address'], keywords: ['地址 钱包 收款 BEP20', 'address wallet payout BEP20'] },
+  funds: { summary: ['代币、网络与手续费说明', 'Tokens, networks and fees'], keywords: ['充值 提现 手续费 资金', 'deposit withdrawal fees funds'] },
+  investment: { summary: ['周期到账与发放时间', 'Investment term and payout schedule'], keywords: ['投资 本金 到账 收益', 'investment principal earnings payout'] },
+}
+const article = computed(() => articles.find((entry) => entry.id === (route.value.name === 'payout-guide' ? 'bep20' : route.value.id)))
+const remotePages = ['events', 'team', 'agents', 'egg', 'help', 'article', 'payout-guide']
+const remoteKey = () => {
+  const { name, id } = route.value
+  if (!remotePages.includes(name) && !(name === 'support' && !guestSupport.value)) return null
+  return [name, id, locale.value, level.value, teamPage.value].join('|')
+}
+const remote = useRemote(remoteKey, async () => {
   const query = { language: locale.value }
   switch (route.value.name) {
     case 'events': return api('activities/invite-tasks')
@@ -32,7 +45,16 @@ const remote = useRemote(() => route.value.name === 'support' && guestSupport.va
     case 'agents': return api('activities/agent-contest')
     case 'egg': return api('activities/golden-egg')
     case 'help': return api('help/articles', { query })
-    case 'article': return api(route.value.id === 'bep20' ? 'help/payout-address' : 'help/articles/' + encodeURIComponent(route.value.id), { query })
+    case 'payout-guide': return api('help/payout-address', { query })
+    case 'article': {
+      const id = route.value.id
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) throw new Error(l('文章不存在', 'Article not found'))
+      try { return await api('help/articles/' + id, { query }) }
+      catch (failure) {
+        if (id === 'bep20' && failure.status === 404) return api('help/payout-address', { query })
+        throw failure
+      }
+    }
     default: return api('support/conversation', { query })
   }
 })
@@ -106,7 +128,21 @@ const recentPrizes = [
   { phone: '136****7788', credited_cents: 1000 },
 ]
 const eggWinners = computed(() => live ? (payload.value?.recent_winners ?? []).filter((row) => row.phone) : recentPrizes)
-const visibleArticles = computed(() => live ? (payload.value ?? []).map((entry) => ({ id: entry.slug, title: entry.title.text })) : articles.map((entry) => ({ id: entry.id, title: local(entry.title) })))
+const helpArticles = computed(() => live
+  ? (payload.value ?? []).map((entry) => ({ id: entry.slug, title: entry.title.text }))
+  : articles.map((entry) => ({ id: entry.id, title: local(entry.title) })))
+const normalizedSearch = (value) => value.normalize('NFKC').toLocaleLowerCase(locale.value)
+const visibleArticles = computed(() => {
+  const terms = normalizedSearch(helpSearch.value.trim()).split(/\s+/).filter(Boolean)
+  return helpArticles.value.flatMap((entry) => {
+    const topic = Object.hasOwn(helpTopics, entry.id) ? helpTopics[entry.id] : null
+    const summary = topic ? local(topic.summary) : ''
+    const searchable = normalizedSearch([entry.title, entry.id, summary, ...(topic?.keywords ?? [])].join(' '))
+    return terms.every((term) => searchable.includes(term))
+      ? [{ ...entry, summary }]
+      : []
+  })
+})
 const articleTitle = computed(() => live ? payload.value?.title?.text : article.value && local(article.value.title))
 const articleBody = computed(() => live ? payload.value?.body?.text : article.value && local(article.value.body))
 const supportName = computed(() => live ? payload.value?.name?.text || t('support') : t('support'))
@@ -287,7 +323,7 @@ watch(messages, (value) => {
 })
 
 onMounted(() => {
-  if (live && !(route.value.name === 'support' && guestSupport.value) && ['agents', 'egg', 'support', 'article', 'payout-guide', 'help'].includes(route.value.name)) poll = setInterval(() => moreRecent(), 12000)
+  if (live && remoteKey() && ['agents', 'egg', 'support', 'article', 'payout-guide', 'help'].includes(route.value.name)) poll = setInterval(() => moreRecent(), 12000)
   if (route.value.name !== 'support') return
   updateHeight()
   window.visualViewport?.addEventListener('resize', updateHeight)
@@ -305,7 +341,7 @@ function moreRecent() {
 
 <template>
   <section class="page-stack" :class="{ 'events-hub': route.name === 'events', 'team-page': route.name === 'team', 'egg-page': route.name === 'egg' }">
-    <LoadState v-if="live && !['events', 'team', 'support'].includes(route.name)" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
+    <LoadState v-if="live && ['agents', 'egg', 'article', 'payout-guide'].includes(route.name)" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
     <p v-if="actionError && !['events', 'team', 'support'].includes(route.name)" class="inline-message danger" role="alert">{{ actionError }}</p>
     <DialogSheet v-if="panel === 'invite' || panel === 'eggNoChances'" class="activity-invite-sheet" :class="{ 'egg-sheet egg-invite-sheet': route.name === 'egg' }"
       :title="panel === 'eggNoChances' ? l('暂无砸蛋机会', 'No chances left') : l('邀请好友', 'Invite friends')" @close="panel = ''">
@@ -389,7 +425,9 @@ function moreRecent() {
     </template>
     <template v-else-if="route.name === 'team'">
       <PageTitle :title="t('team')" root>
-        <button class="text-button" type="button" @click="panel = 'team'">{{ l('团队说明', 'About commissions') }}</button>
+        <button class="text-button page-title-action-link" type="button" @click="go('team-guide')">
+          <AppIcon name="info" /><span>{{ l('团队说明', 'About commissions') }}</span>
+        </button>
       </PageTitle>
 
       <article class="team-summary">
@@ -445,13 +483,16 @@ function moreRecent() {
         <RecordPager v-if="live && payload?.level === level + 1 && payload.pagination" :page="teamPage" :total-pages="payload.pagination.last_page" :busy="remote.busy.value" @change="teamPage = $event" />
       </section>
 
-      <DialogSheet v-if="panel === 'team'" :title="l('团队说明', 'About commissions')" @close="panel = ''">
+    </template>
+    <template v-else-if="route.name === 'team-guide'">
+      <PageTitle :title="l('团队说明', 'About commissions')" fallback="team" />
+      <article class="detail-document">
         <p>{{ l('返佣以各级下级实际到账的出租租金和投资发放金额为基数，投资发放含本金。一次领取三个层级的可领取返佣。', 'Commission is based on rental payments and investment payouts received by members across the three levels. Investment payouts include principal. One claim collects all available levels.') }}</p>
-      </DialogSheet>
+      </article>
     </template>
     <template v-else-if="route.name === 'agents'">
       <PageTitle :title="t('agents')" fallback="events">
-        <button class="text-button contest-rules-trigger" type="button" aria-haspopup="dialog" @click="panel = 'contestRules'">
+        <button class="text-button contest-rules-trigger" type="button" @click="go('agent-rules')">
           {{ l('规则', 'Rules') }}
         </button>
       </PageTitle>
@@ -460,41 +501,73 @@ function moreRecent() {
       <AgentContest v-if="contest" :contest="contest" :status="rankStatus" :my-rank="myRank"
         :podium="scoreboard.podium" :rankings="scoreboard.rankings" :busy="actionBusy" :local-demo="!live"
         @claim="claim('contest')" @close-demo="state.rankEnds = Date.now()" @empty-action="rankStatus === 'active' ? openMemberInvite() : go('events')" />
-      <DialogSheet v-if="panel === 'contestRules'" :title="l('代理争霸规则', 'Agent contest rules')" class="activity-rules-sheet" @close="panel = ''">
+    </template>
+    <template v-else-if="route.name === 'agent-rules'">
+      <PageTitle :title="l('代理争霸规则', 'Agent contest rules')" fallback="agents" />
+      <article class="detail-document">
         <ul class="contest-rules-list">
           <li>{{ l('按本期邀请的有效激活人数排名。', 'Ranking is based on eligible activations from your referrals this period.') }}</li>
           <li>{{ l('前三名按 50% / 30% / 20% 分配奖金。', 'The top three receive 50%, 30% and 20% of the pool.') }}</li>
         </ul>
-      </DialogSheet>
+      </article>
     </template>
 
     <template v-else-if="route.name === 'egg'">
       <PageTitle :title="t('egg')" fallback="events">
-        <button class="text-button contest-rules-trigger" type="button" aria-haspopup="dialog" @click="panel = 'eggRules'">{{ l('规则', 'Rules') }}</button>
+        <button class="text-button contest-rules-trigger" type="button" @click="go('egg-rules')">{{ l('规则', 'Rules') }}</button>
       </PageTitle>
       <EggGame v-if="egg" ref="eggGame" :round="egg" :winners="eggWinners" :hitting="hitting" :can-invite="!!shareUrl"
         :credited-cents="eggCredit" :last-award="lastEggAward" @smash="crush" @invite="openInvite()" @withdraw="go('withdraw')" />
-      <DialogSheet v-if="panel === 'eggRules'" :title="l('砸金蛋规则', 'Golden egg rules')" class="activity-rules-sheet egg-sheet" @close="panel = ''">
+    </template>
+    <template v-else-if="route.name === 'egg-rules'">
+      <PageTitle :title="l('砸金蛋规则', 'Golden egg rules')" fallback="egg" />
+      <article class="detail-document">
         <ul class="contest-rules-list">
           <li>{{ l('每邀请一位好友注册，可获得一次砸金蛋机会。', 'Each friend who signs up through your invite earns you one smash.') }}</li>
           <li>{{ l('每次砸中的金额计入本轮累计，达到活动门槛后转入可用余额，可前往提现页面办理。', 'Each smash adds to your round total. At the activity threshold, the reward goes to your available balance. Withdraw from the Withdraw page.') }}</li>
           <li>{{ l('奖励入账后自动开启下一轮，本轮未用机会清零。', 'A new round starts after payout, and unused chances from the previous round expire.') }}</li>
         </ul>
-      </DialogSheet>
-
+      </article>
     </template>
 
     <template v-else-if="route.name === 'help'">
-      <PageTitle :title="t('help')" :fallback="authenticated ? 'profile' : 'home'" />
-      <EmptyState v-if="live && payload && !visibleArticles.length && !remote.busy.value && !remote.error.value"
-        :message="l('暂无帮助文章', 'No help articles')" :action-label="t('support')" @action="go('support')" />
-      <section v-if="visibleArticles.length" class="detail-panel detail-link-list">
-        <button v-for="entry in visibleArticles" :key="entry.id" class="menu-link" type="button" @click="go('article', entry.id)">
-          <span class="detail-icon"><AppIcon name="book" /></span><span>{{ entry.title }}</span><AppIcon name="chevron" />
-        </button>
+      <PageTitle class="help-toolbar" :title="t('help')" :fallback="authenticated ? 'profile' : 'home'" />
+      <section class="detail-banner help-hero" aria-labelledby="help-hero-title">
+        <span class="detail-icon help-hero-icon menu-icon-tile" data-tone="blue"><MenuIcon name="help" /></span>
+        <div>
+          <h2 id="help-hero-title">{{ l('有什么可以帮你？', 'How can we help?') }}</h2>
+          <p>{{ l('出租、投资和资金操作的常见问题', 'Common questions about rentals, investments and payments') }}</p>
+        </div>
       </section>
+      <label class="help-search">
+        <MenuIcon name="search" />
+        <input v-model="helpSearch" type="search" :aria-label="l('搜索帮助文章', 'Search help articles')"
+          :placeholder="l('搜索问题，如：提现、地址', 'Search, e.g. withdrawals or address')" />
+      </label>
+      <section class="help-faq" aria-labelledby="help-faq-title">
+        <h2 id="help-faq-title">{{ l('常见问题', 'Frequently asked questions') }}</h2>
+        <LoadState v-if="live" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
+        <ul v-if="visibleArticles.length" class="detail-panel help-topic-list">
+          <li v-for="entry in visibleArticles" :key="entry.id">
+            <a class="help-topic" :href="'#/article/' + encodeURIComponent(entry.id)" @click.exact.prevent="go('article', encodeURIComponent(entry.id))">
+              <span>{{ entry.title }}<small v-if="entry.summary">{{ entry.summary }}</small></span>
+              <AppIcon name="chevron" class="help-topic-arrow" />
+            </a>
+          </li>
+        </ul>
+        <p v-else-if="!live || (payload && !remote.busy.value && !remote.error.value)" class="help-empty" role="status">
+          {{ helpArticles.length ? l('没有找到相关问题，试试在线客服', 'No matching questions. Try online support.') : l('暂无帮助文章', 'No help articles yet') }}
+        </p>
+      </section>
+      <div class="help-contact">
+        <div>
+          <strong>{{ l('没找到答案？', 'Still need help?') }}</strong>
+          <p>{{ l('在线客服帮你解答', 'Online support can help') }}</p>
+        </div>
+        <a class="button button-primary" href="#/support" @click.exact.prevent="go('support')">{{ t('support') }}</a>
+      </div>
     </template>
-    <template v-else-if="route.name === 'article'">
+    <template v-else-if="route.name === 'article' || route.name === 'payout-guide'">
       <PageTitle :title="articleTitle || t('help')" fallback="help" />
       <article v-if="articleBody" class="detail-document"><p class="content-copy">{{ articleBody }}</p></article>
       <EmptyState v-else-if="!live" :message="l('文章不存在', 'Article not found')" :action-label="t('help')" @action="go('help')" />
@@ -548,6 +621,7 @@ function moreRecent() {
 <style src="./events.css"></style>
 
 <style src="./team.css"></style>
+<style src="./help.css"></style>
 <style src="./support.css"></style>
 
 <style scoped>
@@ -584,8 +658,4 @@ function moreRecent() {
 .activity-invite-actions { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
 .contest-rules-trigger { min-inline-size: var(--touch-size); font-weight: 650; }
 .contest-rules-list { display: grid; gap: 8px; margin: 0; padding-inline-start: 1.25em; color: var(--muted); line-height: 1.65; }
-@media (prefers-reduced-motion: no-preference) {
-  .activity-rules-sheet[open] { animation: activity-rules-enter 240ms ease-out both; }
-  @keyframes activity-rules-enter { from { transform: translateY(100%); } to { transform: translateY(0); } }
-}
 </style>

@@ -1,7 +1,7 @@
 export const rentals = [
-  { id: 'arena', name: ['竞技游戏账号', 'Competitive Game Account'], icon: 'game', tone: 'violet', cost: 100, daily: 6, days: 30 },
-  { id: 'elite', name: ['精英段位账号', 'Elite Rank Account'], icon: 'shield', tone: 'blue', cost: 200, daily: 10, days: 30 },
-  { id: 'collection', name: ['典藏游戏账号', 'Collector Game Account'], icon: 'gem', tone: 'rose', cost: 300, daily: 16, days: 30 },
+  { id: 'arena', name: ['竞技游戏账号', 'Competitive Game Account'], cost: 100, daily: 6, days: 30 },
+  { id: 'elite', name: ['精英段位账号', 'Elite Rank Account'], cost: 200, daily: 10, days: 30 },
+  { id: 'collection', name: ['典藏游戏账号', 'Collector Game Account'], cost: 300, daily: 16, days: 30 },
 ]
 
 export const navigation = [

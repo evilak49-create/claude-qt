@@ -40,7 +40,8 @@
   background: var(--surface);
 }
 .rental-record-card.is-focused { border-color: var(--accent-text); }
-.rental-record-card-head { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+.rental-record-card-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+.rental-record-card-head:has(> .rental-record-icon) { grid-template-columns: 38px minmax(0, 1fr) auto; }
 .rental-record-card-head h2 { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
 .rental-record-card-head p { margin-block-start: 3px; color: var(--muted); font-size: 11px; line-height: 1.35; }
 .rental-record-icon { display: grid; width: 38px; height: 38px; place-items: center; overflow: hidden; border-radius: 12px; background: var(--secondary-surface); }

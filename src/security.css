@@ -1,0 +1,26 @@
+.page-title.security-toolbar { border-bottom: 0; }
+
+.detail-banner.security-hero {
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 12px;
+  padding: 15px;
+  border-radius: 20px;
+}
+
+.security-hero .profile-menu-icon { --menu-icon-size: 27px; width: 46px; height: 46px; border-radius: 14px; }
+
+.security-support {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px dashed var(--neon-card-line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.security-support strong { font-size: 14px; }
+.security-support p { margin-top: 2px; color: var(--muted); font-size: 12px; }
+.security-support .button { max-width: 122px; font-size: 13px; text-decoration: none; }

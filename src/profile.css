@@ -124,6 +124,7 @@
 .profile-wallet-actions .button-secondary { background: var(--secondary-surface); color: var(--secondary-text); }
 .profile-wallet-actions .button-secondary:is(:hover, :active) { background: var(--subtle); }
 .profile-wallet-actions .button-secondary .app-icon { filter: var(--control-icon-filter); }
+:root[data-appearance="light"] .profile-wallet-actions .button-primary .app-icon { filter: brightness(0) invert(1); }
 
 .profile-section { display: grid; min-width: 0; gap: 8px; }
 .profile-section h2 { padding-inline: 3px; color: var(--muted); font-size: 13px; font-weight: 650; }
@@ -150,6 +151,12 @@
 :root[data-appearance="light"] .profile-setting .profile-menu-icon[data-tone="blue"] .app-icon { filter: var(--control-icon-filter); }
 .profile-shortcut .profile-menu-icon { width: 40px; height: 40px; border-radius: 12px; }
 .profile-shortcut .profile-menu-icon .app-icon { width: 20px; height: 20px; }
+.profile-page .profile-shortcut .profile-menu-icon {
+  --menu-icon-size: 21px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
 .profile-menu-arrow { width: 13px; height: 13px; filter: var(--control-icon-filter); opacity: .72; }
 .profile-settings { padding-inline: 10px; }
 .profile-setting {
@@ -166,4 +173,7 @@
 .profile-setting + .profile-setting { border-top: 1px solid var(--line); }
 button.profile-setting:is(:hover, :active) { color: var(--accent-text); }
 .profile-setting:focus-visible { outline-offset: -2px; }
+.profile-setting-detailed { min-height: 58px; color: inherit; text-decoration: none; }
+.profile-setting-detailed small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.profile-setting-detailed:is(:hover, :active) { color: var(--accent-text); }
 .profile-sign-out { min-height: 48px; border-radius: 14px; color: var(--danger); }
