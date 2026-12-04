@@ -134,7 +134,7 @@ async function clearCache() {
 <template>
   <section class="page-stack" :class="{ 'profile-page': route.name === 'profile' }">
     <template v-if="route.name === 'profile'">
-      <h1 class="visually-hidden">{{ t('profile') }}</h1>
+      <PageTitle :title="t('profile')" root />
       <LoadState v-if="live" :busy="remote.busy.value && !server.profile" :error="remote.error.value" @retry="remote.reload" />
 
       <section class="profile-overview" :aria-label="l('账户概览', 'Account overview')">

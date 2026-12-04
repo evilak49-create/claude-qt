@@ -127,7 +127,7 @@ watch(remote.data, focusRecord)
 <template>
   <section class="page-stack" :class="{ 'investment-page': route.name === 'invest' }">
     <template v-if="route.name === 'invest'">
-      <h1 class="visually-hidden">{{ t('invest') }}</h1>
+      <PageTitle :title="t('invest')" root><button class="text-button" type="button" @click="go('investment-records')">{{ l('投资记录', 'Investment records') }}</button></PageTitle>
 
       <div class="investment-balance">
         <dl>
@@ -138,10 +138,7 @@ watch(remote.data, focusRecord)
       </div>
 
       <section class="investment-offers" aria-labelledby="investment-offers-heading">
-        <header class="investment-offers-header">
-          <h2 id="investment-offers-heading">{{ l('投资项目', 'Investment plans') }}</h2>
-          <button class="text-button" type="button" @click="go('investment-records')">{{ l('投资记录', 'Investment records') }}</button>
-        </header>
+        <h2 id="investment-offers-heading">{{ l('投资项目', 'Investment plans') }}</h2>
         <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
         <p v-if="live && remote.data.value && !projects.length" class="empty-state">{{ l('暂无投资项目', 'No investment projects') }}</p>
         <div v-if="projects.length" class="investment-grid">

@@ -1,5 +1,4 @@
 .page-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.main.tab-page { padding-top: calc(16px + var(--safe-top)); }
 .main.standalone-page { padding-bottom: calc(16px + var(--safe-bottom)); }
 .page-title { position: sticky; z-index: 1; top: 0; display: grid; grid-template-columns: minmax(var(--touch-size), 1fr) minmax(0, 2.5fr) minmax(var(--touch-size), 1fr); align-items: center; gap: 8px; min-height: calc(var(--toolbar-height) + var(--safe-top)); margin-inline: calc(-1 * var(--gutter)); padding: calc(4px + var(--safe-top)) var(--gutter) 4px; border-bottom: 1px solid var(--line); background: var(--chrome); }
 .page-title > .back-button { grid-area: 1 / 1; justify-self: start; }

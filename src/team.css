@@ -47,8 +47,7 @@
   background: var(--neon-summary-tile);
 }
 
-.team-summary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.team-claim { flex: 1; min-height: 44px; font-size: 14px; }
+.team-claim { min-height: 44px; font-size: 14px; }
 .team-claim:disabled { background: var(--secondary-surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); opacity: 1; }
 .team-directory { display: grid; min-width: 0; gap: 10px; }
 .team-directory h2 { font-size: 19px; }
