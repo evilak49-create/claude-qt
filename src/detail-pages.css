@@ -104,34 +104,12 @@
 .detail-stat-grid dt { color: var(--muted); font-size: 11px; line-height: 1.3; }
 .detail-stat-grid dd { font-size: 15px; font-weight: 690; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
-.detail-filter { padding: 7px; border: 1px solid var(--line); border-radius: 13px; background: var(--detail-inset); }
-.detail-filter button[aria-pressed="false"] { background: transparent; border-color: transparent; }
-.detail-filter button[aria-pressed="true"] { border-color: transparent; }
-.detail-payment { display: grid; gap: 8px; padding: 13px; }
-.detail-payment h2 { margin: 0; font-size: 16px; }
-.detail-payment .qr { margin-block: 2px 5px; }
-.detail-payment .address {
-  display: block;
-  margin: 0;
-  padding: 9px 10px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--detail-inset);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.detail-payment .button { min-height: 44px; }
-
 @media (min-width: 800px) {
   .standalone-page :is(.detail-form, .detail-record, .detail-document) { padding: 17px; }
-  .detail-payment { padding: 17px; }
 }
 
 
 .detail-article-copy { margin-top: 12px; }
-.detail-ledger-label { display: flex; min-width: 0; align-items: center; gap: 8px; }
-.detail-ledger-label .detail-icon { width: 32px; height: 32px; }
-.detail-ledger-label .detail-icon .app-icon { width: 17px; height: 17px; }
 .detail-record .row-between > strong { text-align: end; overflow-wrap: anywhere; }
 
 .standalone-page .detail-contest {

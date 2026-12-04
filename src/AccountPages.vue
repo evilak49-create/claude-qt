@@ -11,15 +11,15 @@ import { api, assetUrl, authenticate, endSession, live, server, useRemote } from
 
 const { route, go, l, local, t, money, state, balance, locale, inviteUrl, copyText, notify, passwordDigest, signOut } = demo
 const accountLinks = [
-  { id: 'payout-account', icon: 'wallet', label: ['收款账户', 'Payout account'] },
-  { id: 'ledger', icon: 'coins', label: ['资金明细', 'Balance history'] },
-  { id: 'rental-records', icon: 'layers', label: ['出租记录', 'Rental records'] },
-  { id: 'investment-records', icon: 'trend', label: ['投资记录', 'Investment records'] },
+  { id: 'payout-account', icon: 'wallet', tone: 'lime', label: ['收款账户', 'Payout account'] },
+  { id: 'ledger', icon: 'book', tone: 'blue', label: ['资金明细', 'Balance history'] },
+  { id: 'rental-records', icon: 'game', tone: 'gold', label: ['出租记录', 'Rental records'] },
+  { id: 'investment-records', icon: 'trend', tone: 'purple', label: ['投资记录', 'Investment records'] },
 ]
 const settingsLinks = [
-  { id: 'security', icon: 'shield', label: ['安全中心', 'Security center'] },
-  { id: 'help', icon: 'book', label: ['帮助中心', 'Help center'] },
-  { id: 'about', icon: 'info', label: ['关于我们', 'About us'] },
+  { id: 'security', icon: 'shield', tone: 'green', label: ['安全中心', 'Security center'] },
+  { id: 'help', icon: 'info', tone: 'blue', label: ['帮助中心', 'Help center'] },
+  { id: 'about', icon: 'info', tone: 'purple', label: ['关于我们', 'About us'] },
 ]
 const loggingOut = ref(false)
 const error = ref('')
@@ -38,6 +38,14 @@ const remote = useRemote(() => ['profile', 'about'].includes(route.value.name) ?
   return server.profile
 })
 const photo = computed(() => live ? assetUrl(server.profile?.avatar_url) : state.avatarUrl)
+const profileAccount = computed(() => live ? server.profile?.phone ?? '—' : member.account)
+const profileInitial = computed(() => profileAccount.value.match(/[\p{L}\p{N}]/u)?.[0].toLocaleUpperCase() ?? '')
+const balanceHidden = ref(sessionStorage.getItem('rental-balance-hidden') === '1')
+const balanceParts = computed(() => money(balance.value).split('.'))
+function toggleBalance() {
+  balanceHidden.value = !balanceHidden.value
+  sessionStorage.setItem('rental-balance-hidden', balanceHidden.value ? '1' : '0')
+}
 const avatarOpen = ref(false)
 const avatarInput = ref(null)
 const avatarDraft = ref(null)
@@ -234,12 +242,13 @@ async function clearCache() {
         <div class="profile-member">
           <button class="profile-avatar" type="button" :disabled="live && !server.profile" aria-haspopup="dialog" :aria-label="l('更换头像', 'Change avatar')" @click="avatarOpen = true">
             <img v-if="photo" class="app-icon profile-avatar-photo" :src="photo" alt="" />
+            <span v-else-if="profileInitial" class="profile-avatar-initial" aria-hidden="true">{{ profileInitial }}</span>
             <AppIcon v-else name="user" />
             <span class="profile-avatar-edit" aria-hidden="true"><AppIcon name="avatar-edit" /></span>
           </button>
           <div class="profile-member-info">
             <p>{{ l('会员账号', 'Member account') }}</p>
-            <strong>{{ live ? server.profile?.phone ?? '—' : member.account }}</strong>
+            <strong>{{ profileAccount }}</strong>
           </div>
           <button
             class="profile-invite"
@@ -248,7 +257,7 @@ async function clearCache() {
             :aria-label="l('复制邀请链接', 'Copy invite link')"
             @click="copyText(inviteUrl, l('邀请链接已复制', 'Invite link copied'))"
           >
-            <AppIcon name="layers" />
+            <AppIcon name="copy-address" />
             {{ l('复制邀请', 'Copy invite') }}
           </button>
         </div>
@@ -256,10 +265,23 @@ async function clearCache() {
         <section class="profile-wallet" :aria-labelledby="profile-wallet-heading">
           <div class="profile-wallet-header">
             <dl>
-              <dt id="profile-wallet-heading">{{ t('balance') }}</dt>
-              <dd><span>{{ live && !server.profile ? '—' : money(balance) }}</span><small v-if="!live || server.profile">USD</small></dd>
+              <dt>
+                <span id="profile-wallet-heading">{{ t('balance') }}</span>
+                <button class="profile-balance-toggle" type="button" :aria-pressed="balanceHidden"
+                  :aria-label="balanceHidden ? l('显示余额', 'Show balance') : l('隐藏余额', 'Hide balance')" @click="toggleBalance">
+                  <AppIcon :name="balanceHidden ? 'balance-hidden' : 'balance-visible'" />
+                </button>
+              </dt>
+              <dd v-if="balanceHidden" class="profile-balance-masked">
+                <span aria-hidden="true">••••••</span>
+                <span class="visually-hidden">{{ l('余额已隐藏', 'Balance hidden') }}</span>
+              </dd>
+              <dd v-else-if="!live || server.profile">
+                <bdi class="profile-balance-figure" dir="ltr"><span class="profile-balance-currency">$</span><span>{{ balanceParts[0].slice(1) }}</span><span class="profile-balance-fraction">.{{ balanceParts[1] }}</span></bdi>
+                <small>USD</small>
+              </dd>
+              <dd v-else>—</dd>
             </dl>
-            <span class="profile-wallet-mark" aria-hidden="true"><AppIcon name="wallet" /></span>
           </div>
           <div class="profile-wallet-actions">
             <button class="button button-primary" type="button" @click="go('deposit')"><AppIcon name="deposit" />{{ t('deposit') }}</button>
@@ -268,9 +290,10 @@ async function clearCache() {
         </section>
       </section>
 
-      <DialogSheet v-if="avatarOpen" class="profile-avatar-sheet" :title="l('更换头像', 'Change avatar')" @close="closeAvatar">
+      <DialogSheet v-if="avatarOpen" class="profile-avatar-sheet" :title="l('更换头像', 'Change avatar')" :dismissible="!savingAvatar" @close="closeAvatar">
         <div class="profile-avatar-preview">
           <img v-if="avatarPreview || photo" :src="avatarPreview || photo" :alt="l('头像预览', 'Avatar preview')" />
+          <span v-else-if="profileInitial" class="profile-avatar-initial" aria-hidden="true">{{ profileInitial }}</span>
           <AppIcon v-else name="user" />
         </div>
         <input ref="avatarInput" type="file" :accept="avatarFormats.join(',')" hidden @change="prepareAvatar" />
@@ -290,9 +313,8 @@ async function clearCache() {
         <h2 id="profile-records-heading">{{ l('资金与记录', 'Funds and records') }}</h2>
         <div class="profile-shortcuts">
           <button v-for="item in accountLinks" :key="item.id" class="profile-shortcut" type="button" @click="go(item.id)">
-            <span class="profile-menu-icon"><AppIcon :name="item.icon" /></span>
+            <span class="profile-menu-icon" :data-tone="item.tone"><AppIcon :name="item.icon" /></span>
             <span>{{ local(item.label) }}</span>
-            <AppIcon name="chevron" class="profile-menu-arrow" />
           </button>
         </div>
       </section>
@@ -301,19 +323,21 @@ async function clearCache() {
         <h2 id="profile-settings-heading">{{ l('账户与支持', 'Account and support') }}</h2>
         <div class="profile-settings">
           <button v-for="item in settingsLinks" :key="item.id" class="profile-setting" type="button" @click="go(item.id)">
-            <span class="profile-menu-icon"><AppIcon :name="item.icon" /></span>
+            <span class="profile-menu-icon" :data-tone="item.tone"><AppIcon :name="item.icon" /></span>
             <span>{{ local(item.label) }}</span>
             <AppIcon name="chevron" class="profile-menu-arrow" />
           </button>
         </div>
       </section>
 
-      <button class="button button-secondary full profile-sign-out" type="button" @click="loggingOut = true">{{ l('退出账号', 'Sign out') }}</button>
-      <DialogSheet v-if="loggingOut" :title="l('退出账号', 'Sign out')" @close="loggingOut = false">
+      <button class="button button-secondary full profile-sign-out" type="button" @click="error = ''; loggingOut = true">
+        {{ l('退出账号', 'Sign out') }}
+      </button>
+      <DialogSheet v-if="loggingOut" :title="l('退出账号', 'Sign out')" :dismissible="!pending" @close="loggingOut = false">
         <p>{{ l('确定要退出当前账号吗？', 'Sign out of this account?') }}</p>
         <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
         <div class="action-row">
-          <button class="button button-secondary" type="button" @click="loggingOut = false">{{ l('取消', 'Cancel') }}</button>
+          <button class="button button-secondary" type="button" :disabled="pending" @click="loggingOut = false">{{ l('取消', 'Cancel') }}</button>
           <button class="button button-primary" type="button" :disabled="pending" @click="logout">{{ l('确认退出', 'Sign out') }}</button>
         </div>
       </DialogSheet>

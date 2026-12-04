@@ -7,11 +7,13 @@ import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
 import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
+import LedgerRangeSheet from './LedgerRangeSheet.vue'
 import { demo } from './demo-platform.js'
-import { moneyCents, withdrawalQuote } from './business-rules.js'
+import { moneyCents, singaporeDate, withdrawalQuote } from './business-rules.js'
 import { withdrawal } from './demo-data.js'
 import { api, live, requestIdentity, server, useRemote } from './member-api.js'
 import './deposit.css'
+import './ledger.css'
 
 const { route, go, back, l, local, t, money, state, balance, drafts, dateTime, notify, copyText, submitWithdrawal, settleWithdrawal } = demo
 const localPending = computed(() => state.pendingDeposits[0])
@@ -36,9 +38,12 @@ const error = ref('')
 const confirmation = ref(null)
 const direction = ref('all')
 const page = ref(1)
+const ledgerRange = ref({ key: 'all', from: '', to: '' })
+const ledgerRangeOpen = ref(false)
+const ledgerQueryKey = () => [direction.value, page.value, ledgerRange.value.from, ledgerRange.value.to].join(':')
 const submitting = ref(false)
 const identity = requestIdentity()
-const remote = useRemote(() => route.value.name + ':' + direction.value + ':' + page.value, async () => {
+const remote = useRemote(() => route.value.name + ':' + ledgerQueryKey(), async () => {
   if (route.value.name === 'deposit') return api('deposits/methods')
   if (route.value.name === 'deposit-records') {
     const { data, meta } = await api('deposits/records', { envelope: true, query: { page: page.value } })
@@ -50,9 +55,15 @@ const remote = useRemote(() => route.value.name + ':' + direction.value + ':' + 
     return result
   }
   if (route.value.name === 'ledger') {
-    const { data, meta } = await api('wallet/entries', { envelope: true, query: { direction: direction.value === 'outgo' ? 'expense' : direction.value, page: page.value, per_page: 25 } })
-    if (page.value === 1 && direction.value === 'all' && route.value.id && !data.some((row) => String(row.id) === route.value.id)) data.unshift(await api('wallet/entries/' + route.value.id))
-    return { records: data.map(walletEntry), meta }
+    const queryKey = ledgerQueryKey()
+    const filter = direction.value
+    const requestedPage = page.value
+    const { key, from, to } = ledgerRange.value
+    const { data, meta } = await api('wallet/entries', { envelope: true, query: {
+      direction: filter === 'outgo' ? 'expense' : filter, page: requestedPage, per_page: 25, from, to,
+      include_entry: key === 'all' && filter === 'all' && requestedPage === 1 ? route.value.id : undefined,
+    } })
+    return { records: data.map(walletEntry), meta, queryKey }
   }
   return api('payout-address')
 })
@@ -99,7 +110,61 @@ watch([settings, payout], ([loadedSettings, payoutAddress]) => {
   if (route.value.name === 'withdraw' && loadedSettings && !payoutAddress) go('payout-edit', 'withdraw', true)
 }, { immediate: true })
 const quote = computed(() => amount.value === null || !settings.value ? null : withdrawalQuote(amount.value, settings.value.fee))
-const items = computed(() => live ? remote.data.value?.records ?? [] : state.ledger.filter((item) => direction.value === 'all' || (direction.value === 'income' ? item.amount > 0 : item.amount < 0)))
+// Match the single-withdrawal limit in the member payments API.
+const withdrawalLimitCents = 999_999_999_999
+const withdrawalMaximum = computed(() => settings.value
+  ? Math.max(0, Math.min(withdrawalLimitCents, balance.value - settings.value.fee)) : 0)
+const ledgerResponse = computed(() => {
+  const result = remote.data.value
+  return result?.queryKey === ledgerQueryKey() ? result : null
+})
+const ledgerDemoRange = computed(() => {
+  const { from, to } = ledgerRange.value
+  return state.ledger.filter((item) => {
+    const day = singaporeDate(new Date(item.time))
+    return (!from || day >= from) && (!to || day <= to)
+  })
+})
+const items = computed(() => live ? ledgerResponse.value?.records ?? [] : ledgerDemoRange.value
+  .filter((item) => direction.value === 'all' || (direction.value === 'income' ? item.amount > 0 : item.amount < 0)))
+const ledgerSummary = computed(() => live ? ledgerResponse.value?.meta?.summary ?? null : ledgerDemoRange.value
+  .reduce((totals, item) => {
+    totals.income_cents += Math.max(item.amount, 0)
+    totals.expense_cents += Math.max(-item.amount, 0)
+    return totals
+  }, { income_cents: 0, expense_cents: 0 }))
+const ledgerGroups = computed(() => {
+  const groups = new Map()
+  for (const item of [...items.value].sort((a, b) => b.time - a.time)) {
+    const day = singaporeDate(new Date(item.time))
+    if (!groups.has(day)) groups.set(day, { day, entries: [], net: 0 })
+    const group = groups.get(day)
+    group.entries.push(item)
+    group.net += item.amount
+  }
+  const totals = ledgerResponse.value?.meta?.days
+  return [...groups.values()].map(({ day, entries, net }) => ({
+    day, entries, count: totals?.[day]?.count ?? entries.length, net: totals?.[day]?.net_cents ?? net,
+  }))
+})
+const ledgerTime = computed(() => new Intl.DateTimeFormat(demo.locale.value, {
+  timeZone: 'Asia/Singapore', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+}))
+function ledgerDayLabel(day) {
+  const today = singaporeDate(new Date(demo.clock.value))
+  const previous = new Date(Date.parse(today + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10)
+  const date = new Intl.DateTimeFormat(demo.locale.value, {
+    timeZone: 'UTC', month: 'short', day: 'numeric', year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+  }).format(new Date(day + 'T00:00:00Z'))
+  if (day === today) return l('今天', 'Today') + ' · ' + date
+  if (day === previous) return l('昨天', 'Yesterday') + ' · ' + date
+  return date
+}
+const ledgerRangeLabel = computed(() => {
+  const { key, from, to } = ledgerRange.value
+  const labels = { all: '', today: l('今天', 'Today'), yesterday: l('昨天', 'Yesterday'), 7: l('近 7 天', 'Last 7 days'), 30: l('近 30 天', 'Last 30 days'), month: l('本月', 'This month') }
+  return key === 'custom' ? [from.slice(5), to.slice(5)].filter((date, index, all) => all.indexOf(date) === index).join('–') : labels[key]
+})
 const depositHistory = computed(() => live ? remote.data.value?.records ?? [] : [
   ...state.pendingDeposits.map((item) => ({ ...item, status: 'confirming', detected_at: item.due - 6000 })),
   ...state.ledger.filter((item) => item.type === 'deposit').map((item) => ({ ...item, status: 'credited', amount_cents: item.amount, detected_at: item.time })),
@@ -112,6 +177,11 @@ const types = {
 }
 const statuses = { processing: ['处理中', 'Processing'], paid: ['已到账', 'Paid'], failed: ['失败', 'Failed'] }
 const statusTone = { processing: 'pending', paid: 'positive', failed: 'danger' }
+const ledgerIcons = {
+  deposit: 'deposit', withdraw: 'withdraw', refund: 'wallet', invest: 'trend',
+  rentalIncome: 'wallet', investmentIncome: 'trend', teamReward: 'users',
+  eventReward: 'gift', rankReward: 'trophy', eggReward: 'egg',
+}
 function walletEntry(row) {
   const translations = { withdrawal: 'withdraw', withdrawal_refund: 'refund', investment_purchase: 'invest', rental: 'rentalIncome', investment: 'investmentIncome', commission: 'teamReward' }
   const activities = { golden_egg: 'eggReward', agent_contest: 'rankReward', invite_task: 'eventReward' }
@@ -122,6 +192,7 @@ const amountError = computed(() => {
   if (!drafts.withdrawal || !settings.value) return ''
   if (amount.value === null) return l('请输入最多两位小数的金额', 'Enter an amount with at most two decimals')
   if (amount.value < settings.value.minimum) return l('低于最低提现金额', 'Below the minimum withdrawal')
+  if (amount.value > withdrawalLimitCents) return l('超出单笔提现上限', 'Above the single-withdrawal limit')
   if (amount.value + settings.value.fee > balance.value) return l('可用余额不足以支付金额和手续费', 'Balance cannot cover the amount and the fee')
   return ''
 })
@@ -253,6 +324,11 @@ async function previewWithdrawal() {
   confirmation.value = { address: state.address, fee: withdrawal.fee }
 }
 
+function fillWithdrawalMaximum() {
+  if (!settings.value?.enabled || withdrawalMaximum.value <= 0 || submitting.value) return
+  drafts.withdrawal = (withdrawalMaximum.value / 100).toFixed(2)
+}
+
 async function withdraw() {
   if (submitting.value || !confirmation.value || !quote.value || (live ? !confirmation.value.canSubmit : amountError.value)) return
   if (live) {
@@ -289,11 +365,25 @@ async function withdraw() {
 
 let poll
 let checkPoll
+let focusedLedgerEntry = false
 async function focusRecord() {
-  if (route.value.name === 'ledger' && route.value.id) {
-    await nextTick()
-    document.getElementById(route.value.id)?.scrollIntoView({ block: 'nearest' })
-  }
+  if (focusedLedgerEntry || route.value.name !== 'ledger' || !route.value.id) return
+  await nextTick()
+  const entry = document.getElementById(route.value.id)
+  if (focusedLedgerEntry || !entry) return
+  focusedLedgerEntry = true
+  entry.scrollIntoView({ block: 'nearest' })
+}
+
+function changeLedgerPage(value) {
+  page.value = value
+  window.scrollTo(0, 0)
+}
+
+function applyLedgerRange(range) {
+  ledgerRange.value = range
+  ledgerRangeOpen.value = false
+  changeLedgerPage(1)
 }
 watch(remote.data, focusRecord)
 onMounted(() => {
@@ -313,7 +403,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="page-stack" :class="{ 'deposit-page': route.name === 'deposit', 'payout-edit-page': route.name === 'payout-edit' }">
+  <section class="page-stack" :class="{ 'deposit-page': route.name === 'deposit', 'withdraw-page': route.name === 'withdraw', 'payout-edit-page': route.name === 'payout-edit', 'payout-account-page': route.name === 'payout-account', 'ledger-page': route.name === 'ledger' }">
     <template v-if="route.name === 'deposit'">
       <PageTitle :title="t('deposit')" class="deposit-toolbar">
         <button class="text-button" type="button" @click="go('deposit-records')">{{ l('充值记录', 'Deposit history') }}</button>
@@ -407,30 +497,29 @@ onUnmounted(() => {
 
     <template v-else-if="route.name === 'withdraw'">
       <PageTitle :title="t('withdraw')" />
-      <p v-if="!live" class="inline-message">{{ l('仅本地测试 · 此操作只更新本地记录。', 'Local testing only. This action updates local records.') }}</p>
+      <p v-if="!live" class="withdraw-demo-note"><AppIcon name="info" />{{ l('仅本地测试 · 此操作只更新本地记录。', 'Local testing only. This action updates local records.') }}</p>
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
       <p v-if="live && settings && !settings.enabled" class="inline-message">{{ l('提现暂未开放', 'Withdrawals are currently unavailable') }}</p>
 
       <form v-if="settings && payout" class="withdraw-flow" @submit.prevent="previewWithdrawal">
-        <div class="withdraw-balance">
-          <dl>
-            <dt>{{ t('balance') }}</dt>
-            <dd>{{ money(balance) }} <small>USD</small></dd>
-          </dl>
-          <span class="tag">USDT · BEP20</span>
+        <div class="withdraw-section">
+          <h2 class="withdraw-label">{{ l('提现至', 'Withdraw to') }}</h2>
+          <button class="withdraw-recipient" type="button" :disabled="submitting"
+            :aria-label="l('收款账户', 'Payout account') + ' · BEP20 · ' + payout" @click="go('payout-account')">
+            <span class="payout-network-icon"><AppIcon name="network-bsc" /></span>
+            <span class="withdraw-recipient-details">
+              <strong>USDT <span class="tag">BEP20</span></strong>
+              <bdi class="address" dir="ltr" :title="payout">{{ payout.slice(0, 6) }}…{{ payout.slice(-6) }}</bdi>
+            </span>
+            <AppIcon name="chevron" class="withdraw-recipient-arrow" />
+          </button>
         </div>
 
-        <section class="withdraw-recipient" aria-labelledby="withdraw-recipient-heading">
-          <span class="withdraw-recipient-icon"><AppIcon name="wallet" /></span>
-          <div class="withdraw-recipient-details">
-            <h2 id="withdraw-recipient-heading">{{ l('收款地址', 'Payout address') }}</h2>
-            <p class="address">{{ payout }}</p>
-          </div>
-        </section>
-
-        <div class="withdraw-amount-card">
-          <label for="withdrawal-amount">{{ l('提现金额', 'Withdrawal amount') }}</label>
+        <div class="withdraw-section">
+          <label class="withdraw-label" for="withdrawal-amount">{{ l('提现金额', 'Withdrawal amount') }}</label>
+          <div class="withdraw-amount-card">
           <div class="withdraw-amount-input">
+            <span class="withdraw-amount-symbol" aria-hidden="true">$</span>
             <input
               id="withdrawal-amount"
               v-model="drafts.withdrawal"
@@ -439,20 +528,36 @@ onUnmounted(() => {
               placeholder="0.00"
               :aria-invalid="Boolean(amountError)"
               :aria-describedby="amountError ? 'withdraw-minimum withdraw-amount-error' : 'withdraw-minimum'"
+              :disabled="submitting"
+              dir="ltr"
+              @input="error = ''"
             />
-            <span>USDT</span>
+            <span class="withdraw-amount-unit">USDT</span>
+            <button class="withdraw-max" type="button" :disabled="submitting || !settings.enabled || !withdrawalMaximum"
+              @click="fillWithdrawalMaximum">{{ l('全部', 'All') }}</button>
           </div>
-          <dl class="withdraw-amount-limits">
-            <div id="withdraw-minimum"><dt>{{ l('最低提现金额', 'Minimum withdrawal') }}</dt><dd>{{ money(settings.minimum) }} USDT</dd></div>
-            <div><dt>{{ l('单笔手续费', 'Fee') }}</dt><dd>{{ money(settings.fee) }} USD</dd></div>
+          <div class="withdraw-balance-line">
+            <p>{{ t('balance') }} <strong>{{ money(balance) }}</strong> USD</p>
+            <p v-if="amountError" id="withdraw-amount-error" class="danger" role="alert">{{ amountError }}</p>
+          </div>
+          <dl class="withdraw-amount-breakdown">
+            <div><dt>{{ l('提现金额', 'Withdrawal amount') }}</dt><dd>{{ money(quote?.amount ?? 0) }}</dd></div>
+            <div><dt>{{ l('手续费', 'Fee') }}</dt><dd>{{ money(settings.fee) }} USD</dd></div>
+            <div class="withdraw-amount-net"><dt>{{ l('实际到账', 'Amount received') }}</dt><dd>{{ money(quote?.amount ?? 0) }} <small>USDT</small></dd></div>
           </dl>
-          <p v-if="amountError" id="withdraw-amount-error" class="inline-message danger" role="alert">{{ amountError }}</p>
+          </div>
+          <ul class="withdraw-amount-limits">
+            <li id="withdraw-minimum">{{ l('最低提现', 'Minimum withdrawal') }} <strong>{{ money(settings.minimum) }}</strong> USDT</li>
+            <li>{{ l('单笔手续费', 'Fee per withdrawal') }} <strong>{{ money(settings.fee) }}</strong> USD</li>
+          </ul>
         </div>
 
         <p v-if="!confirmation && error" class="inline-message danger" role="alert">{{ error }}</p>
-        <button class="button button-primary full" type="submit" :disabled="!payout || !amount || !!amountError || submitting || !settings.enabled">
-          {{ submitting ? l('正在核对…', 'Checking…') : l('下一步', 'Continue') }}
-        </button>
+        <div class="withdraw-footer">
+          <button class="button button-primary full" type="submit" :disabled="!amount || !!amountError || submitting || !settings.enabled">
+            {{ submitting ? l('正在核对…', 'Checking…') : l('下一步', 'Continue') }}
+          </button>
+        </div>
       </form>
 
       <DialogSheet v-if="confirmation" class="withdraw-confirmation" :title="l('确认提现', 'Confirm withdrawal')" @close="confirmation = null">
@@ -477,14 +582,31 @@ onUnmounted(() => {
     <template v-else-if="route.name === 'payout-account'">
       <PageTitle :title="l('收款账户', 'Payout account')" fallback="profile" />
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
-      <section v-if="payout" class="detail-panel detail-payment">
-        <header class="detail-banner">
-          <span class="detail-icon"><AppIcon name="wallet" /></span>
-          <h2>BEP20</h2>
-        </header>
-        <p class="address">{{ payout }}</p>
-        <button class="button button-primary full" :disabled="live && remote.busy.value" @click="drafts.payout = payout; go('payout-edit', 'change')">{{ l('修改收款地址', 'Edit payout address') }}</button>
-      </section>
+      <template v-if="payout">
+        <section class="payout-account-card" aria-labelledby="payout-account-network">
+          <header class="payout-account-network">
+            <span class="payout-network-icon"><AppIcon name="network-bsc" /></span>
+            <div>
+              <h2 id="payout-account-network">BEP20</h2>
+              <p>BNB Smart Chain</p>
+            </div>
+            <span class="payout-bound-badge"><AppIcon name="check" />{{ l('已绑定', 'Linked') }}</span>
+          </header>
+          <p class="payout-account-label">{{ l('收款地址', 'Payout address') }}</p>
+          <div class="payout-account-address-row">
+            <bdi class="payout-account-address" dir="ltr"><strong>{{ payout.slice(0, 6) }}</strong>{{ payout.slice(6, -6) }}<strong>{{ payout.slice(-6) }}</strong></bdi>
+            <button type="button" class="payout-account-copy" :aria-label="l('复制地址', 'Copy address')"
+              @click="copyText(payout, l('地址已复制', 'Address copied'))">
+              <AppIcon name="copy-address" />
+            </button>
+          </div>
+        </section>
+        <p class="payout-account-note"><AppIcon name="info" />{{ l('提现将转入此地址，请确认地址正确。', 'Withdrawals go to this address. Check that it is correct.') }}</p>
+        <button class="button button-secondary full payout-account-edit" type="button" :disabled="live && remote.busy.value"
+          @click="drafts.payout = payout; go('payout-edit', 'change')">
+          <AppIcon name="avatar-edit" />{{ l('修改收款地址', 'Edit payout address') }}
+        </button>
+      </template>
       <EmptyState v-else-if="!live || (remote.data.value && !remote.busy.value && !remote.error.value)"
         :message="l('尚未绑定收款地址', 'No payout address has been saved')" :action-label="l('添加收款账户', 'Add payout account')"
         @action="drafts.payout = ''; go('payout-edit')" />
@@ -533,22 +655,62 @@ onUnmounted(() => {
     </template>
 
     <template v-else>
-      <PageTitle :title="l('资金明细', 'Balance history')" fallback="profile" />
-      <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
-      <div class="choice-row detail-filter"><button v-for="[id, zh, en] in [['all', '全部', 'All'], ['income', '收入', 'Income'], ['outgo', '支出', 'Outgo']]" :key="id" :aria-pressed="direction === id" @click="direction = id; page = 1">{{ l(zh, en) }}</button></div>
-      <EmptyState v-if="!items.length && (!live || (remote.data.value && !remote.busy.value && !remote.error.value))"
+      <div class="ledger-head">
+        <PageTitle :title="l('资金明细', 'Balance history')" fallback="profile">
+          <button class="ledger-range-trigger" type="button" :class="{ 'is-active': ledgerRangeLabel }"
+            :aria-label="l('时间筛选', 'Filter by date') + (ledgerRangeLabel ? ' · ' + ledgerRangeLabel : '')"
+            aria-haspopup="dialog" @click="ledgerRangeOpen = true">
+            <span v-if="ledgerRangeLabel" class="ledger-range-label">{{ ledgerRangeLabel }}</span>
+            <span class="ledger-calendar-icon" aria-hidden="true"></span>
+          </button>
+        </PageTitle>
+        <div class="ledger-filter" role="group" :aria-label="l('按收支筛选', 'Filter transactions')">
+          <button v-for="[id, zh, en] in [['all', '全部', 'All'], ['income', '收入', 'Income'], ['outgo', '支出', 'Outgo']]" :key="id"
+            type="button" :aria-pressed="direction === id" @click="direction = id; changeLedgerPage(1)">{{ l(zh, en) }}</button>
+        </div>
+      </div>
+      <LedgerRangeSheet v-if="ledgerRangeOpen" :range="ledgerRange" @close="ledgerRangeOpen = false" @apply="applyLedgerRange" />
+      <dl v-if="ledgerSummary" class="ledger-summary">
+        <div>
+          <dt>{{ l('收入合计', 'Total income') }}</dt>
+          <dd class="is-credit" dir="ltr">{{ ledgerSummary.income_cents ? '+' : '' }}{{ money(ledgerSummary.income_cents) }} <small>USD</small></dd>
+        </div>
+        <div>
+          <dt>{{ l('支出合计', 'Total expenses') }}</dt>
+          <dd dir="ltr">{{ ledgerSummary.expense_cents ? '−' : '' }}{{ money(ledgerSummary.expense_cents) }} <small>USD</small></dd>
+        </div>
+      </dl>
+      <LoadState v-if="live" :busy="remote.busy.value && !ledgerResponse" :error="remote.error.value" @retry="remote.reload" />
+      <EmptyState v-if="!items.length && (!live || (ledgerResponse && !remote.busy.value && !remote.error.value))"
         :message="l('暂无资金记录', 'No balance records')"
         :action-label="direction === 'all' ? l('返回个人中心', 'Back to profile') : l('查看全部记录', 'View all records')"
         @action="direction === 'all' ? go('profile') : (direction = 'all', page = 1)" />
-      <article v-for="item in items" :id="item.id" :key="item.id" class="detail-record record-card" :class="{ focused: item.id === route.id }">
-        <div class="row-between"><div class="detail-ledger-label"><span class="detail-icon"><AppIcon :name="item.amount > 0 ? 'deposit' : 'withdraw'" /></span><h2>{{ demo.local(types[item.type] ?? [item.type, item.type]) }}</h2></div><strong :class="{ positive: item.amount > 0 }">{{ item.amount > 0 ? '+' : '−' }}{{ money(Math.abs(item.amount)) }} USD</strong></div>
-        <div class="row-between small muted record-subline"><time>{{ dateTime(item.time) }}</time><span v-if="statuses[item.status]" class="tag" :data-tone="statusTone[item.status]">{{ demo.local(statuses[item.status]) }}</span></div>
-        <div v-if="!live && item.status === 'processing'" class="action-row">
-          <button class="text-button" @click="settleWithdrawal(item, true)">{{ l('测试转账成功', 'Mark test payout successful') }}</button>
-          <button class="text-button" @click="settleWithdrawal(item, false)">{{ l('测试失败退款', 'Refund test payout') }}</button>
-        </div>
-      </article>
-      <RecordPager v-if="live && remote.data.value?.meta" :page="page" :total-pages="remote.data.value.meta.last_page" :busy="remote.busy.value" @change="page = $event" />
+      <section v-for="group in ledgerGroups" :key="group.day" class="ledger-day">
+        <header class="ledger-day-heading">
+          <h2>{{ ledgerDayLabel(group.day) }}</h2>
+          <span>{{ group.count }} {{ l('笔', 'transactions') }} · <bdi>{{ group.net > 0 ? '+' : group.net < 0 ? '−' : '' }}{{ money(Math.abs(group.net)) }}</bdi></span>
+        </header>
+        <ul class="ledger-list">
+        <li v-for="item in group.entries" :id="item.id" :key="item.id" class="ledger-entry" :class="{ 'is-focused': item.id === route.id }">
+          <span class="ledger-icon" :data-kind="ledgerIcons[item.type] ?? 'wallet'"><AppIcon :name="ledgerIcons[item.type] ?? 'wallet'" /></span>
+          <div class="ledger-entry-copy">
+            <h3>{{ local(types[item.type] ?? [item.type, item.type]) }}</h3>
+            <time>{{ ledgerTime.format(item.time) }}</time>
+          </div>
+          <div class="ledger-entry-value">
+            <strong class="ledger-amount" :class="{ 'is-credit': item.amount > 0 }" dir="ltr">
+              {{ item.amount > 0 ? '+' : item.amount < 0 ? '−' : '' }}{{ money(Math.abs(item.amount)) }} <small>USD</small>
+            </strong>
+            <span v-if="statuses[item.status]" class="tag" :data-tone="statusTone[item.status]">{{ local(statuses[item.status]) }}</span>
+          </div>
+          <div v-if="!live && item.status === 'processing'" class="action-row ledger-demo-actions">
+            <button type="button" class="text-button" @click="settleWithdrawal(item, true)">{{ l('测试转账成功', 'Mark test payout successful') }}</button>
+            <button type="button" class="text-button" @click="settleWithdrawal(item, false)">{{ l('测试失败退款', 'Refund test payout') }}</button>
+          </div>
+        </li>
+        </ul>
+      </section>
+      <RecordPager v-if="live && ledgerResponse?.meta" :page="page" :total-pages="ledgerResponse.meta.last_page" :busy="remote.busy.value" @change="changeLedgerPage" />
     </template>
   </section>
 </template>

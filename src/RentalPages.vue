@@ -6,33 +6,100 @@ import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
 import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
+import DateRangeSheet from './LedgerRangeSheet.vue'
 import { rentalFields, terms } from './demo-data.js'
 import { demo } from './demo-platform.js'
+import { singaporeDate } from './business-rules.js'
 import { api, live, liveRental, liveRentalRecord, requestIdentity, useRemote } from './member-api.js'
+import './ledger.css'
+import './rental-records.css'
 
-const { route, go, back, l, local, t, dollars, dateTime, state, drafts, locale, findRental, submitRental } = demo
+const { route, go, back, l, local, t, dollars, money, dateTime, state, drafts, locale, findRental, submitRental } = demo
 const recordId = computed(() => route.value.id === 'active' ? '' : route.value.id)
 const page = ref(1)
-const remote = useRemote(() => locale.value + ':' + page.value, async () => {
+const recordFilter = ref(route.value.id === 'active' ? 'active' : '')
+const recordRange = ref({ key: 'all', from: '', to: '' })
+const rangeOpen = ref(false)
+const recordsKey = () => [locale.value, page.value, recordFilter.value, recordRange.value.from, recordRange.value.to].join(':')
+const remote = useRemote(recordsKey, async (queryKey) => {
   const query = { language: locale.value }
   if (route.value.name === 'rent') return liveRental(await api('rentals/projects/' + route.value.id, { query }))
   if (route.value.name === 'terms') return (await api('content', { query })).rental.terms
-  const { data, meta } = await api('rentals/applications', { envelope: true, query: { ...query, status: route.value.id === 'active' ? 'active' : '', page: page.value, per_page: 25 } })
-  if (page.value === 1 && recordId.value && !data.some((entry) => String(entry.id) === recordId.value)) {
-    data.unshift(await api('rentals/applications/' + recordId.value, { query }))
+  const requestedPage = page.value
+  const status = recordFilter.value
+  const focus = recordId.value
+  const { from, to } = recordRange.value
+  const { data, meta } = await api('rentals/applications', { envelope: true, query: {
+    ...query, status: status === 'ended' ? 'expired' : status, date_from: from, date_to: to, page: requestedPage, per_page: 25,
+  } })
+  if (requestedPage === 1 && focus && !status && !from && !to && !data.some((entry) => String(entry.id) === focus)) {
+    data.unshift(await api('rentals/applications/' + focus, { query }))
   }
-  return { records: data.map(liveRentalRecord), meta }
+  return { records: data.map(liveRentalRecord), meta, queryKey }
 })
 const project = computed(() => live ? remote.data.value : findRental(route.value.id))
 const fields = computed(() => live ? project.value.fields : rentalFields[project.value.id].map(([key, zh, en, required]) => ({ key, label: l(zh, en), required, type: 'text' })))
-const records = computed(() => {
-  if (live) return (remote.data.value?.records ?? []).filter((record) => !recordId.value || record.status !== 'ended' || record.id === recordId.value)
-  if (route.value.id === 'active') return demo.activeRentals.value
-  if (recordId.value) return state.rentalRecords.filter((record) => record.status !== 'ended' || record.id === recordId.value)
-  return state.rentalRecords
+const recordResponse = computed(() => remote.data.value?.queryKey === recordsKey() ? remote.data.value : null)
+const localRangeRecords = computed(() => {
+  const { from, to } = recordRange.value
+  if (!from && !to) return state.rentalRecords
+  return state.rentalRecords.filter((record) => {
+    const day = singaporeDate(new Date(record.time))
+    return day >= from && day <= to
+  })
 })
-const status = { pending: ['待审核', 'Pending review'], active: ['出租中', 'Active'], ended: ['已到期', 'Expired'], rejected: ['审核未通过', 'Rejected'] }
-const statusTone = { pending: 'pending', active: 'positive', rejected: 'danger' }
+const records = computed(() => live ? recordResponse.value?.records ?? [] : localRangeRecords.value
+  .filter((record) => !recordFilter.value || record.status === recordFilter.value))
+const status = { pending: ['审核中', 'In review'], active: ['出租中', 'Active'], ended: ['已到期', 'Expired'], rejected: ['审核未通过', 'Rejected'] }
+const filters = [
+  ['', '全部', 'All'], ['active', '出租中', 'Active'], ['pending', '审核中', 'In review'],
+  ['ended', '已到期', 'Expired'], ['rejected', '未通过', 'Rejected'],
+]
+const settledDays = (record) => Math.min(record.days, Math.max(0, record.elapsed ?? (record.status === 'ended' ? record.days : 0)))
+const received = (record) => record.received ?? settledDays(record) * Math.round(record.daily * 100)
+const summary = computed(() => {
+  if (live) {
+    const meta = recordResponse.value?.meta
+    if (!meta?.status_counts) return null
+    const { expired, ...counts } = meta.status_counts
+    return { counts: { ...counts, ended: expired, '': Object.values(meta.status_counts).reduce((sum, count) => sum + count, 0) },
+      active_daily_cents: meta.active_daily_cents, received_cents: meta.received_cents }
+  }
+  const totals = { counts: { '': localRangeRecords.value.length }, active_daily_cents: 0, received_cents: 0 }
+  for (const record of localRangeRecords.value) {
+    totals.counts[record.status] = (totals.counts[record.status] ?? 0) + 1
+    if (record.status === 'active') totals.active_daily_cents += Math.round(record.daily * 100)
+    if (['active', 'ended'].includes(record.status)) totals.received_cents += received(record)
+  }
+  return totals
+})
+const rangeLabel = computed(() => {
+  const { key, from, to } = recordRange.value
+  const labels = { all: '', today: l('今天', 'Today'), yesterday: l('昨天', 'Yesterday'), 7: l('近 7 天', 'Last 7 days'), 30: l('近 30 天', 'Last 30 days'), month: l('本月', 'This month') }
+  return key === 'custom' ? [...new Set([from.slice(5), to.slice(5)])].join('–') : labels[key]
+})
+const expiryFormat = computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: 'Asia/Singapore', month: 'short', day: 'numeric' }))
+function expiry(record) {
+  if (record.expiresAt) return record.expiresAt
+  if (!live && record.approvedAt) return Date.parse(singaporeDate(new Date(record.approvedAt)) + 'T12:00:00+08:00') + record.days * 86_400_000
+  return null
+}
+
+function changePage(value) {
+  page.value = value
+  window.scrollTo(0, 0)
+}
+
+function applyRange(range) {
+  recordRange.value = range
+  rangeOpen.value = false
+  changePage(1)
+}
+
+function resetRecords() {
+  recordFilter.value = ''
+  applyRange({ key: 'all', from: '', to: '' })
+}
 const snapshot = () => ({ daily: project.value.daily, days: project.value.days, terms: project.value.terms?.version ?? 0 })
 const draft = computed(() => drafts.rental[project.value.id] ??= { values: {}, agreed: false, quote: snapshot() })
 const result = ref(null)
@@ -75,10 +142,14 @@ async function submit() {
 }
 
 let poll
+let focusedRecord = false
 async function focusRecord() {
-  if (route.value.name !== 'rental-records' || !recordId.value) return
+  if (focusedRecord || route.value.name !== 'rental-records' || !recordId.value) return
   await nextTick()
-  document.getElementById(recordId.value)?.scrollIntoView({ block: 'nearest' })
+  const entry = document.getElementById(recordId.value)
+  if (focusedRecord || !entry) return
+  focusedRecord = true
+  entry.scrollIntoView({ block: 'nearest' })
 }
 watch(remote.data, focusRecord)
 onMounted(() => {
@@ -89,7 +160,7 @@ onUnmounted(() => clearInterval(poll))
 </script>
 
 <template>
-  <section class="page-stack">
+  <section class="page-stack" :class="{ 'rental-records-page': route.name === 'rental-records' }">
     <template v-if="route.name === 'rent'">
       <PageTitle :title="l('出租申请', 'Rental application')" />
       <LoadState v-if="live" :busy="remote.busy.value && !project" :error="remote.error.value" @retry="remote.reload" />
@@ -143,29 +214,70 @@ onUnmounted(() => clearInterval(poll))
       </article>
     </template>
     <template v-else>
-      <PageTitle :title="l('出租记录', 'Rental records')" fallback="profile" />
-      <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <p v-if="route.id === 'active' && records.length" class="inline-message">{{ l('仅显示出租中的账号', 'Showing active rentals') }}</p>
-      <EmptyState v-if="!records.length && (!live || (remote.data.value && !remote.busy.value && !remote.error.value))"
-        :message="route.id === 'active' ? l('暂无出租中的账号', 'No active rental accounts') : l('暂无出租记录', 'No rental records')"
-        :action-label="route.id === 'active' ? l('查看全部记录', 'View all records') : l('查看出租项目', 'Browse rental projects')"
-        @action="go(route.id === 'active' ? 'rental-records' : 'home')" />
-      <article v-for="record in records" :id="record.id" :key="record.id" class="detail-record record-card" :class="{ focused: record.id === recordId }">
-        <div class="row-between"><h2>{{ local(record.name ?? findRental(record.project).name) }}</h2><span class="tag" :data-tone="statusTone[record.status]">{{ local(status[record.status]) }}</span></div>
-        <template v-if="record.status === 'pending'">
-          <p class="small muted record-subline">{{ dateTime(record.time) }}</p>
+      <div class="rental-records-head">
+        <PageTitle :title="l('出租记录', 'Rental records')" fallback="profile">
+          <button type="button" class="ledger-range-trigger" :class="{ 'is-active': rangeLabel }"
+            :aria-label="l('时间筛选', 'Filter by date') + (rangeLabel ? ' · ' + rangeLabel : '')"
+            aria-haspopup="dialog" @click="rangeOpen = true">
+            <span v-if="rangeLabel" class="ledger-range-label">{{ rangeLabel }}</span>
+            <span class="ledger-calendar-icon" aria-hidden="true"></span>
+          </button>
+        </PageTitle>
+        <div class="rental-record-tabs" role="group" :aria-label="l('按状态筛选', 'Filter by status')">
+          <button v-for="[key, zh, en] in filters" :key="key" :data-status="key" type="button"
+            :aria-pressed="recordFilter === key" @click="recordFilter = key; changePage(1)">
+            {{ l(zh, en) }}<span v-if="summary">{{ summary.counts[key] ?? 0 }}</span>
+          </button>
+        </div>
+      </div>
+      <DateRangeSheet v-if="rangeOpen" :range="recordRange" :custom-label="l('自定义日期（按提交时间）', 'Custom submission dates')"
+        @close="rangeOpen = false" @apply="applyRange" />
+      <dl v-if="summary" class="ledger-summary rental-record-summary">
+        <div><dt>{{ l('出租中 · 每日收益', 'Active daily earnings') }}</dt><dd>{{ money(summary.active_daily_cents) }} <small>USD</small></dd></div>
+        <div><dt>{{ l('累计已获收益', 'Total earnings received') }}</dt><dd>{{ money(summary.received_cents) }} <small>USD</small></dd></div>
+      </dl>
+      <LoadState v-if="live" :busy="remote.busy.value && !recordResponse" :error="remote.error.value" @retry="remote.reload" />
+      <EmptyState v-if="!records.length && (!live || (recordResponse && !remote.busy.value && !remote.error.value))"
+        :message="l('暂无出租记录', 'No rental records')"
+        :action-label="recordFilter || recordRange.key !== 'all' ? l('查看全部记录', 'View all records') : l('查看出租项目', 'Browse rental projects')"
+        @action="recordFilter || recordRange.key !== 'all' ? resetRecords() : go('home')" />
+      <article v-for="record in records" :id="record.id" :key="record.id" class="rental-record-card" :class="{ 'is-focused': record.id === recordId }">
+        <header class="rental-record-card-head">
+          <span class="rental-record-icon">
+            <img v-if="record.iconUrl" :src="record.iconUrl" alt="" />
+            <AppIcon v-else :name="findRental(record.project)?.icon ?? 'game'" />
+          </span>
+          <div>
+            <h2>{{ local(record.name ?? findRental(record.project)?.name ?? ['出租账号', 'Rental account']) }}</h2>
+            <p>{{ l('提交于', 'Submitted') }} <time>{{ dateTime(record.time) }}</time></p>
+          </div>
+          <span class="rental-record-status" :data-status="record.status">{{ local(status[record.status] ?? [record.status, record.status]) }}</span>
+        </header>
+        <dl class="rental-record-stats">
+          <div><dt>{{ t('daily') }}</dt><dd>{{ dollars(record.daily) }}</dd></div>
+          <div><dt>{{ t('days') }}</dt><dd>{{ record.days }} <small>{{ t('unit') }}</small></dd></div>
+          <div><dt>{{ l('已获收益', 'Earnings received') }}</dt><dd :class="{ 'is-earned': received(record) > 0 }">{{ ['active', 'ended'].includes(record.status) ? money(received(record)) : '—' }}</dd></div>
+        </dl>
+        <div v-if="record.status === 'active' || record.status === 'ended'" class="rental-record-progress" :class="{ 'is-ended': record.status === 'ended' }">
+          <progress :value="settledDays(record)" :max="record.days" :aria-label="l('已结算天数', 'Days settled')"></progress>
+          <div>
+            <span>{{ l('已结算', 'Settled') }} <strong>{{ settledDays(record) }} / {{ record.days }}</strong> {{ t('unit') }}</span>
+            <span v-if="expiry(record)">{{ expiryFormat.format(expiry(record)) }} {{ record.status === 'ended' ? l('已到期', 'expired') : l('预计到期', 'expected expiry') }}</span>
+          </div>
+        </div>
+        <p v-else-if="record.status === 'rejected' && record.reason?.[0]" class="rental-record-reason">
+          <AppIcon name="info" /><span><strong>{{ l('未通过原因', 'Rejection reason') }}</strong>{{ local(record.reason) }}</span>
+        </p>
+        <template v-else-if="record.status === 'pending'">
+          <p class="rental-record-wait"><AppIcon name="info" />{{ l('资料审核中，通过后开始计算收益', 'Under review. Earnings start after approval.') }}</p>
           <div v-if="!live" class="action-row">
-            <button class="text-button" @click="demo.reviewRental(record, true)">{{ l('测试审核通过', 'Approve test application') }}</button>
-            <button class="text-button" @click="demo.reviewRental(record, false)">{{ l('测试审核驳回', 'Reject test application') }}</button>
+            <button type="button" class="text-button" @click="demo.reviewRental(record, true)">{{ l('测试审核通过', 'Approve test application') }}</button>
+            <button type="button" class="text-button" @click="demo.reviewRental(record, false)">{{ l('测试审核驳回', 'Reject test application') }}</button>
           </div>
         </template>
-        <p v-else-if="record.status === 'rejected'" class="small danger record-subline">{{ local(record.reason) }}</p>
-        <dl v-else class="stats-list">
-          <div><dt>{{ t('daily') }}</dt><dd>{{ dollars(record.daily) }}</dd></div>
-          <div><dt>{{ t('days') }}</dt><dd>{{ record.days }} {{ t('unit') }}</dd></div>
-        </dl>
       </article>
-      <RecordPager v-if="live && remote.data.value?.meta" :page="page" :total-pages="remote.data.value.meta.last_page" :busy="remote.busy.value" @change="page = $event" />
+      <RecordPager v-if="live && recordResponse?.meta" :page="page" :total-pages="recordResponse.meta.last_page" :busy="remote.busy.value" @change="changePage" />
+      <p v-if="records.length && (!live || page >= recordResponse?.meta?.last_page)" class="rental-record-end">{{ l('没有更多了', 'No more records') }}</p>
     </template>
   </section>
 </template>

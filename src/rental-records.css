@@ -1,0 +1,94 @@
+.rental-records-page { gap: 10px; }
+.rental-records-head { position: sticky; z-index: 2; top: 0; padding-bottom: 8px; background: var(--page); }
+.rental-records-head .page-title { position: static; border-bottom: 0; background: var(--page); }
+.rental-records-head .back-button { border-color: transparent; background: transparent; }
+
+.rental-record-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+.rental-record-tabs button {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0 3px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: clamp(11px, 3.05vw, 13px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.rental-record-tabs button span { font-size: 10px; font-variant-numeric: tabular-nums; }
+.rental-record-tabs button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.rental-record-summary dd { text-align: start; }
+.rental-record-summary > div:first-child dd { color: var(--accent-text); }
+
+.rental-record-card {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.rental-record-card.is-focused { border-color: var(--accent-text); }
+.rental-record-card-head { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+.rental-record-card-head h2 { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.rental-record-card-head p { margin-block-start: 3px; color: var(--muted); font-size: 11px; line-height: 1.35; }
+.rental-record-icon { display: grid; width: 38px; height: 38px; place-items: center; overflow: hidden; border-radius: 12px; background: var(--secondary-surface); }
+.rental-record-icon img { width: 100%; height: 100%; object-fit: cover; }
+.rental-record-icon .app-icon { width: 20px; height: 20px; filter: var(--control-icon-filter); }
+.rental-record-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 94px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.rental-record-status::before { flex: 0 0 5px; height: 5px; border-radius: 50%; background: currentColor; content: ""; }
+.rental-record-status[data-status="active"] { background: var(--positive-surface); color: var(--positive); }
+.rental-record-status[data-status="pending"] { background: var(--secondary-surface); color: var(--rental-review, #9ec6ff); }
+:root[data-appearance="light"] .rental-record-status[data-status="pending"] { --rental-review: #27549e; }
+.rental-record-status[data-status="rejected"] { background: var(--danger-surface); color: var(--danger); }
+
+.rental-record-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-block: 9px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--page) 70%, var(--surface));
+}
+.rental-record-stats > div { padding-inline: 8px; }
+.rental-record-stats > div + div { border-inline-start: 1px solid var(--line); }
+.rental-record-stats dt { color: var(--muted); font-size: 11px; }
+.rental-record-stats dd { margin-block-start: 3px; font-size: 14px; font-weight: 720; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.rental-record-stats dd small { color: var(--muted); font-size: 11px; font-weight: 500; }
+.rental-record-stats .is-earned { color: var(--accent-text); }
+
+.rental-record-progress { display: grid; gap: 6px; }
+.rental-record-progress progress { display: block; width: 100%; height: 6px; appearance: none; border: 0; border-radius: 999px; background: var(--subtle); color: var(--accent); }
+.rental-record-progress progress::-webkit-progress-bar { border-radius: inherit; background: var(--subtle); }
+.rental-record-progress progress::-webkit-progress-value { border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--accent-hover)); }
+.rental-record-progress progress::-moz-progress-bar { border-radius: inherit; background: var(--accent); }
+.rental-record-progress.is-ended progress::-webkit-progress-value { background: var(--muted); }
+.rental-record-progress.is-ended progress::-moz-progress-bar { background: var(--muted); }
+.rental-record-progress > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; color: var(--muted); font-size: 12px; }
+.rental-record-progress strong { color: var(--neon-ink); }
+.rental-record-reason, .rental-record-wait { display: flex; align-items: flex-start; gap: 7px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.rental-record-reason { padding: 9px 10px; border-radius: 11px; background: var(--danger-surface); color: var(--danger); }
+.rental-record-reason strong { display: block; margin-block-end: 2px; }
+.rental-record-reason .app-icon, .rental-record-wait .app-icon { flex: none; width: 15px; height: 15px; margin-block-start: 1px; filter: var(--control-icon-filter); }
+.rental-record-end { margin-block-start: 8px; color: var(--muted); font-size: 12px; text-align: center; }
