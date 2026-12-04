@@ -116,8 +116,13 @@ onUnmounted(() => clearInterval(poll))
           </dl>
         </section>
         <section class="detail-form form-stack">
-          <label class="checkbox-row"><input v-model="draft.agreed" type="checkbox" required />{{ l('我已阅读并同意租赁条款', 'I have read and agree to the rental terms') }}</label>
-          <button type="button" class="text-button" @click="go('terms')">{{ l('查看《租赁条款》', 'Read the rental terms') }}</button>
+          <div class="rental-terms-row">
+            <label class="checkbox-row">
+              <input v-model="draft.agreed" type="checkbox" required />
+              <span>{{ l('我已阅读并同意租赁条款', 'I have read and agree to the rental terms') }}</span>
+            </label>
+            <button type="button" class="text-button" @click="go('terms')">{{ l('查看《租赁条款》', 'Read the rental terms') }}</button>
+          </div>
           <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
           <button class="button button-primary full" type="submit" :disabled="!draft.agreed || !!result || busy || (live && !project.open)">{{ l('确认出租', 'Confirm rental') }}</button>
         </section>

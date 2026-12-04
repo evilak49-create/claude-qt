@@ -80,6 +80,16 @@
   gap: 6px;
   margin-top: 9px;
 }
+.rental-terms-row {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) fit-content(45%);
+  align-items: center;
+  gap: 8px;
+}
+.rental-terms-row input { flex: none; }
+.rental-terms-row :is(span, button) { overflow-wrap: anywhere; }
+.rental-terms-row .text-button { padding-inline: 0; }
+
 .detail-rental-quote { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
 .detail-stat-grid > div {
   display: flex;
