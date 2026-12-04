@@ -136,7 +136,6 @@ onUnmounted(() => clearInterval(poll))
       <button class="brand" type="button" :aria-label="t('home')" @click="go('home')">
         <span class="brand-mark"><AppIcon name="logo" /></span>
       </button>
-      <span class="brand-title">{{ t('brand') }}</span>
       <div class="topbar-actions">
         <button class="language-button home-toolbar-icon" type="button" :aria-label="t('language')" :title="t('language')" aria-haspopup="dialog" @click="languageOpen = true">
           <AppIcon name="globe" />
@@ -215,7 +214,7 @@ onUnmounted(() => clearInterval(poll))
 
   </main>
 
-  <main v-else class="main frame" :class="{ 'standalone-page': !rootPage }">
+  <main v-else class="main frame" :class="rootPage ? 'tab-page' : 'standalone-page'">
     <component :is="routeComponents[route.name]" :key="route.name + '/' + route.id" />
   </main>
 

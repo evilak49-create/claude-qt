@@ -218,7 +218,7 @@ function moreRecent() {
     <LoadState v-if="live && !['events', 'team', 'support'].includes(route.name)" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
     <p v-if="actionError && !['events', 'team', 'support'].includes(route.name)" class="inline-message danger" role="alert">{{ actionError }}</p>
     <template v-if="route.name === 'events'">
-      <PageTitle :title="t('events')" root />
+      <h1 class="visually-hidden">{{ t('events') }}</h1>
       <nav class="events-promotions" :aria-label="l('活动入口', 'Promotions')">
         <button
           v-for="activity in activities"
@@ -280,9 +280,7 @@ function moreRecent() {
       </section>
     </template>
     <template v-else-if="route.name === 'team'">
-      <PageTitle :title="t('team')" root>
-        <button class="text-button" type="button" @click="panel = 'team'">{{ l('团队说明', 'About commissions') }}</button>
-      </PageTitle>
+      <h1 class="visually-hidden">{{ t('team') }}</h1>
 
       <article class="team-summary">
         <dl class="team-summary-metrics">
@@ -295,9 +293,12 @@ function moreRecent() {
             <dd>{{ teamCount ?? '—' }}</dd>
           </div>
         </dl>
-        <button class="button button-primary team-claim" type="button" :disabled="!teamAmount || actionBusy" @click="claim('team')">
-          {{ actionBusy ? l('领取中…', 'Claiming…') : l('领取返佣', 'Claim commission') }}
-        </button>
+        <div class="team-summary-actions">
+          <button class="button button-primary team-claim" type="button" :disabled="!teamAmount || actionBusy" @click="claim('team')">
+            {{ actionBusy ? l('领取中…', 'Claiming…') : l('领取返佣', 'Claim commission') }}
+          </button>
+          <button class="text-button" type="button" @click="panel = 'team'">{{ l('团队说明', 'About commissions') }}</button>
+        </div>
       </article>
       <p v-if="actionError" class="inline-message danger" role="alert">{{ actionError }}</p>
 

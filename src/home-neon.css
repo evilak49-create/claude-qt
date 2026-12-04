@@ -5,17 +5,11 @@
     color: var(--neon-ink);
   }
 
-  .topbar-inner {
-    display: grid;
-    grid-template-columns: minmax(96px, 1fr) minmax(0, auto) minmax(96px, 1fr);
-    column-gap: 4px;
-    min-height: 64px;
-  }
-  .brand { grid-area: 1 / 1; justify-self: start; justify-content: flex-start; min-width: 44px; }
+  .topbar-inner { min-height: 64px; }
+  .brand { justify-content: flex-start; min-width: 44px; }
   .brand-mark { flex: none; width: 26px; }
   .brand-mark .app-icon { width: 24px; height: 24px; }
-  .brand-title { grid-area: 1 / 2; min-width: 0; font-size: clamp(16px, 5vw, 20px); font-weight: 760; text-align: center; overflow-wrap: anywhere; }
-  .topbar-actions { grid-area: 1 / 3; justify-self: end; gap: 8px; }
+  .topbar-actions { gap: 8px; }
 
   .home-toolbar-icon {
     display: grid;
