@@ -28,7 +28,7 @@ const helpTopics = {
   rental: { summary: ['出租流程与首笔租金发放时间', 'Rental steps and the first payout'], keywords: ['出租 审核 租金 账号', 'rent approval rental account'] },
   bep20: { summary: ['在钱包中找到并复制收款地址', 'Find and copy your wallet address'], keywords: ['地址 钱包 收款 BEP20', 'address wallet payout BEP20'] },
   funds: { summary: ['代币、网络与手续费说明', 'Tokens, networks and fees'], keywords: ['充值 提现 手续费 资金', 'deposit withdrawal fees funds'] },
-  investment: { summary: ['周期到账与发放时间', 'Investment term and payout schedule'], keywords: ['投资 本金 到账 收益', 'investment principal earnings payout'] },
+  shop: { summary: ['购买后提交出租或提货', 'Rent out or request pickup after purchase'], keywords: ['商城 购买 提货', 'shop purchase pickup'] },
 }
 const article = computed(() => articles.find((entry) => entry.id === (route.value.name === 'payout-guide' ? 'bep20' : route.value.id)))
 const remotePages = ['events', 'team', 'agents', 'egg', 'help', 'article', 'payout-guide']
@@ -121,7 +121,7 @@ const chatText = ref('')
 const chatList = ref(null)
 const chatInput = ref(null)
 const viewportHeight = ref('')
-const chatIntro = ['你好，我可以帮你了解出租、投资和资金操作。', 'Hi, I can help with rentals, investments and balance questions.']
+const chatIntro = ['你好，我可以帮你了解出租、商城和资金操作。', 'Hi, I can help with rentals, purchases and balance questions.']
 const recentPrizes = [
   { phone: '234***3232', credited_cents: 43400 },
   { phone: '139****2841', credited_cents: 930 },
@@ -487,7 +487,7 @@ function moreRecent() {
     <template v-else-if="route.name === 'team-guide'">
       <PageTitle :title="l('团队说明', 'About commissions')" fallback="team" />
       <article class="detail-document">
-        <p>{{ l('返佣以各级下级实际到账的出租租金和投资发放金额为基数，投资发放含本金。一次领取三个层级的可领取返佣。', 'Commission is based on rental payments and investment payouts received by members across the three levels. Investment payouts include principal. One claim collects all available levels.') }}</p>
+        <p>{{ l('返佣以各级下级实际到账的出租租金为基数。一次领取三个层级的可领取返佣。', 'Commission is based on rental payments received by members across the three levels. One claim collects all available levels.') }}</p>
       </article>
     </template>
     <template v-else-if="route.name === 'agents'">
@@ -536,7 +536,7 @@ function moreRecent() {
         <span class="detail-icon help-hero-icon menu-icon-tile" data-tone="blue"><MenuIcon name="help" /></span>
         <div>
           <h2 id="help-hero-title">{{ l('有什么可以帮你？', 'How can we help?') }}</h2>
-          <p>{{ l('出租、投资和资金操作的常见问题', 'Common questions about rentals, investments and payments') }}</p>
+          <p>{{ l('出租、商城和资金操作的常见问题', 'Common questions about rentals, purchases and payments') }}</p>
         </div>
       </section>
       <label class="help-search">

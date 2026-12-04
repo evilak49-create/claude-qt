@@ -222,7 +222,7 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
     </header>
     <div class="auth-heading">
       <h1>{{ registering ? l('创建账号', 'Create an account') : l('欢迎回来', 'Welcome back') }}</h1>
-      <p>{{ registering ? l('注册后即可出租账号、参与投资', 'Sign up to rent out accounts and invest') : l('登录租赁网，查看出租与收益', 'Sign in to view your rentals and earnings') }}</p>
+      <p>{{ registering ? l('注册后即可出租账号或在商城购买', 'Sign up to rent out accounts or buy them in the shop') : l('登录租赁网，查看出租与收益', 'Sign in to view your rentals and earnings') }}</p>
     </div>
 
     <form class="auth-form form-stack" @submit.prevent="submit">

@@ -1,7 +1,7 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { investments, initialDemo, member, rank, tiers, withdrawal } from './demo-data.js'
+import { initialDemo, member, rank, tiers, withdrawal } from './demo-data.js'
 import { copy, rentals } from './demo-home.js'
-import { eggReward, investmentQuote, singaporeDate, withdrawalQuote } from './business-rules.js'
+import { eggReward, singaporeDate, withdrawalQuote } from './business-rules.js'
 import { live, server, signedIn } from './member-api.js'
 import { languageKeys } from './language-keys.js'
 
@@ -10,6 +10,30 @@ function restoreDemo() {
   try { return JSON.parse(localStorage.getItem(version)) } catch { return null }
 }
 const state = reactive({ ...initialDemo(), ...restoreDemo() })
+state.shopItems ??= []
+const orderAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+const existingOrderNumbers = new Set([...state.rentalRecords, ...state.shopItems, ...state.ledger, ...state.pendingDeposits]
+  .flatMap(({ order_no, purchase_order_no }) => [order_no, purchase_order_no]).filter(Boolean))
+function newOrderNumber() {
+  let number
+  do {
+    number = 'AI' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (value) => orderAlphabet[value % orderAlphabet.length]).join('')
+  } while (existingOrderNumbers.has(number))
+  existingOrderNumbers.add(number)
+  return number
+}
+if (!live && ('investmentRecords' in state || 'investment' in state.tasks || state.ledger.some(({ type }) => ['invest', 'investmentIncome'].includes(type)))) {
+  delete state.investmentRecords
+  delete state.tasks.investment
+  state.ledger = state.ledger.filter(({ type }) => !['invest', 'investmentIncome'].includes(type))
+  localStorage.setItem(version, JSON.stringify(state))
+}
+if (!live) {
+  const paymentOrders = state.ledger.filter(({ type }) => ['deposit', 'withdraw', 'shop_purchase'].includes(type))
+  const records = [...state.rentalRecords, ...state.shopItems, ...paymentOrders, ...state.pendingDeposits].filter(({ order_no }) => !order_no)
+  for (const record of records) record.order_no = newOrderNumber()
+  if (records.length) localStorage.setItem(version, JSON.stringify(state))
+}
 watch(state, () => localStorage.setItem(version, JSON.stringify(state)), { flush: 'sync' })
 
 const savedLocale = localStorage.getItem('rental-locale')
@@ -36,7 +60,7 @@ const dateTime = (timestamp) => new Intl.DateTimeFormat(locale.value, {
   timeZone: 'Asia/Singapore', dateStyle: 'medium', timeStyle: 'short',
 }).format(timestamp)
 
-const routes = new Set('home events invest team team-guide profile rent rental-records rental-guide registration-guide terms agents agent-rules egg egg-rules help article payout-guide support investment-records about payout-account payout-edit security password deposit deposit-records withdraw withdrawal-records ledger login register'.split(' '))
+const routes = new Set('home events shop shop-orders shop-rent team team-guide profile rent rental-records rental-guide registration-guide terms agents agent-rules egg egg-rules help article payout-guide support about payout-account payout-edit security password deposit deposit-records withdraw withdrawal-records ledger login register'.split(' '))
 const publicRoutes = new Set(['login', 'register', 'support', 'help', 'article', 'payout-guide', 'rental-guide', 'registration-guide', 'terms'])
 function currentRoute() {
   const [name, id = ''] = location.hash.slice(2).split('/')
@@ -100,19 +124,19 @@ function notify(message) {
   noticeTimer = setTimeout(() => { notice.value = '' }, 3100)
 }
 
-const drafts = reactive({ rental: {}, withdrawal: '', payout: null, invest: null })
+const drafts = reactive({ rental: {}, withdrawal: '', payout: null })
 const clock = ref(Date.now())
 const activeRentals = computed(() => state.rentalRecords.filter((record) => record.status === 'active'))
-const earnedTypes = new Set(['rentalIncome', 'investmentIncome', 'teamReward', 'eventReward', 'rankReward', 'eggReward'])
+const earnedTypes = new Set(['rentalIncome', 'teamReward', 'eventReward', 'rankReward', 'eggReward'])
 const earned = computed(() => state.ledger.filter((record) => earnedTypes.has(record.type)))
 const today = computed(() => earned.value.filter((item) => singaporeDate(new Date(item.time)) === singaporeDate(new Date(clock.value))).reduce((sum, item) => sum + item.amount, 0))
 const totalEarned = computed(() => 254960 + earned.value.reduce((sum, item) => sum + item.amount, 0))
 const key = () => crypto.randomUUID()
 const findRental = (id) => rentals.find((item) => item.id === id)
-const findInvestment = (id) => investments.find((item) => item.id === id)
 
 function ledger(type, amount, options = {}) {
   const row = { id: key(), type, amount, time: Date.now(), ...options }
+  if (['deposit', 'withdraw', 'shop_purchase'].includes(type) && !row.order_no) row.order_no = newOrderNumber()
   state.balance += amount
   state.ledger.unshift(row)
   return row
@@ -122,7 +146,7 @@ function submitRental(project, snapshot, details) {
   if (!project || project.daily !== snapshot.daily || project.days !== snapshot.days) {
     return { error: l('项目条件已更新，请重新确认', 'Project terms changed. Review and confirm again.') }
   }
-  const record = { id: key(), project: project.id, daily: snapshot.daily, days: snapshot.days, details: { ...details }, status: 'pending', time: Date.now() }
+  const record = { id: key(), order_no: newOrderNumber(), project: project.id, daily: snapshot.daily, days: snapshot.days, details: { ...details }, status: 'pending', time: Date.now() }
   state.rentalRecords.unshift(record)
   return record
 }
@@ -136,18 +160,41 @@ function reviewRental(record, approved) {
   } else record.reason = ['资料需要补充', 'Additional information is required']
 }
 
-function submitInvestment(project, shares, expected) {
-  if (!project?.open) return { error: l('暂未开放', 'Not available yet') }
-  const quote = investmentQuote(project, shares)
-  if (expected.price !== project.price || expected.daily !== project.daily || expected.days !== project.days) {
-    return { error: l('项目条件已更新，请重新确认', 'Project terms changed. Review and confirm again.') }
-  }
-  if (!Number.isInteger(shares) || shares < 1 || shares > 9999) return { error: l('请输入有效份数', 'Enter a valid number of units') }
-  if (quote.cost > state.balance) return { error: l('可用余额不足', 'Insufficient balance') }
-  const record = { id: key(), project: project.id, shares, daily: quote.daily, price: project.price, days: project.days, elapsed: 0, received: 0, status: 'earning', time: Date.now() }
-  ledger('invest', -quote.cost)
-  state.investmentRecords.unshift(record)
-  return record
+function buyShop(product, quantity) {
+  const total = product.unit_price_cents * quantity
+  if (total > state.balance) throw new Error(l('可用余额不足', 'Insufficient balance'))
+  const purchased = Date.now()
+  const purchaseNumber = newOrderNumber()
+  const items = Array.from({ length: quantity }, () => ({ ...product, project_id: product.id, id: key(), status: 'owned',
+    order_no: newOrderNumber(), purchase_order_no: purchaseNumber,
+    purchased_at: new Date(purchased).toISOString(), action_deadline: new Date(purchased + 30 * 86_400_000).toISOString() }))
+  ledger('shop_purchase', -total, { order_no: purchaseNumber })
+  state.shopItems.unshift(...items)
+  return { order_no: purchaseNumber, item_ids: items.map(({ id }) => id) }
+}
+
+function shopOwned(id) {
+  const item = state.shopItems.find((entry) => entry.id === id)
+  if (item?.status !== 'owned' || Date.parse(item.action_deadline) <= Date.now()) throw new Error(l('该账号当前不可操作', 'This account is unavailable'))
+  return item
+}
+
+function rentShop(id) {
+  const item = shopOwned(id)
+  const project = findRental(item.project_id)
+  const record = submitRental(project, { daily: item.daily_cents / 100, days: item.days }, {})
+  if (record.error) throw new Error(record.error)
+  reviewRental(record, true)
+  item.status = 'rented'
+  item.rental_id = record.id
+  return { rental_id: record.id }
+}
+
+function pickupShop(id) {
+  const item = shopOwned(id)
+  if (item.pickup_fee_cents > state.balance) throw new Error(l('可用余额不足', 'Insufficient balance'))
+  if (item.pickup_fee_cents) ledger('shop_pickup', -item.pickup_fee_cents)
+  item.status = 'awaiting_delivery'
 }
 
 function submitWithdrawal(amount, expected) {
@@ -219,18 +266,9 @@ function tick() {
   clock.value = now
   for (const deposit of state.pendingDeposits.filter((row) => row.due <= now)) {
     state.pendingDeposits.splice(state.pendingDeposits.indexOf(deposit), 1)
-    ledger('deposit', deposit.amount, { id: deposit.id, token: deposit.token, network: deposit.network })
+    ledger('deposit', deposit.amount, { id: deposit.id, order_no: deposit.order_no, token: deposit.token, network: deposit.network })
     if (route.value.name === 'deposit') back()
     notify(l('充值已到账 ', 'Deposit credited ') + '+' + money(deposit.amount))
-  }
-  for (const record of state.investmentRecords.filter((row) => row.daily && row.status === 'earning')) {
-    const elapsed = Math.min(record.days, payoutCount(record.time, now))
-    if (elapsed <= record.elapsed) continue
-    const amount = (elapsed - record.elapsed) * record.daily
-    record.elapsed = elapsed
-    record.received += amount
-    if (elapsed === record.days) record.status = 'completed'
-    ledger('investmentIncome', amount)
   }
   for (const record of state.rentalRecords.filter((row) => row.approvedAt && row.status === 'active')) {
     const elapsed = Math.min(record.days, payoutCount(record.approvedAt, now))
@@ -243,7 +281,7 @@ function tick() {
 
 function simulateDeposit(amount, token, network) {
   if (state.pendingDeposits.length) return
-  state.pendingDeposits.push({ id: key(), amount, token, network, due: Date.now() + 6000 })
+  state.pendingDeposits.push({ id: key(), order_no: newOrderNumber(), amount, token, network, due: Date.now() + 6000 })
 }
 
 async function copyText(value, message, report = notify) {
@@ -265,7 +303,6 @@ function resetDrafts() {
   for (const field of Object.keys(drafts.rental)) delete drafts.rental[field]
   drafts.withdrawal = ''
   drafts.payout = null
-  drafts.invest = null
 }
 
 function signOut() {
@@ -281,6 +318,6 @@ if (!live) {
 
 export const demo = {
   state, route, go, back, locale, l, local, t, money, dollars, dateTime, notify, notice, drafts, clock, balance, authenticated,
-  activeRentals, today, totalEarned, findRental, findInvestment, submitRental, reviewRental, submitInvestment, submitWithdrawal, settleWithdrawal,
+  activeRentals, today, totalEarned, findRental, submitRental, reviewRental, buyShop, rentShop, pickupShop, submitWithdrawal, settleWithdrawal,
   claimTeam, claimTask, claimRank, hitEgg, simulateDeposit, copyText, inviteUrl, passwordDigest, signOut,
 }

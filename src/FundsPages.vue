@@ -180,7 +180,7 @@ const paymentRecordsResponse = computed(() => remote.data.value?.queryKey === pa
 const demoPaymentRecords = computed(() => {
   const records = isWithdrawalRecords.value
     ? state.ledger.filter((item) => item.type === 'withdraw').map((item) => ({
-      id: item.id, status: item.status === 'paid' ? 'completed' : item.status ?? 'processing',
+      id: item.id, order_no: item.order_no, status: item.status === 'paid' ? 'completed' : item.status ?? 'processing',
       token: 'USDT', network: 'BEP20', created_at: item.time, total_debit_cents: -item.amount,
       fee_cents: item.fee ?? 0, amount_cents: -item.amount - (item.fee ?? 0), refunded: item.status === 'failed',
     }))
@@ -241,19 +241,20 @@ function applyPaymentRange(range) {
   changePaymentRecordsPage(1)
 }
 const types = {
-  deposit: ['充值', 'Deposit'], withdraw: ['提现', 'Withdrawal'], refund: ['提现退款', 'Withdrawal refund'], invest: ['投资扣款', 'Investment purchase'],
-  rentalIncome: ['出租租金', 'Rent credited'], investmentIncome: ['投资到账', 'Investment payout'], teamReward: ['团队返佣', 'Team commission'],
+  deposit: ['充值', 'Deposit'], withdraw: ['提现', 'Withdrawal'], refund: ['提现退款', 'Withdrawal refund'],
+  shop_purchase: ['商城购买', 'Shop purchase'], shop_pickup: ['账号提货费', 'Account pickup fee'], archived: ['历史业务', 'Archived entry'],
+  rentalIncome: ['出租租金', 'Rent credited'], teamReward: ['团队返佣', 'Team commission'],
   eventReward: ['活动奖励', 'Event reward'], rankReward: ['代理争霸奖金', 'Ranking prize'], eggReward: ['砸金蛋奖励', 'Golden egg reward'],
 }
 const statuses = { processing: ['处理中', 'Processing'], paid: ['已到账', 'Paid'], failed: ['失败', 'Failed'] }
 const statusTone = { processing: 'pending', paid: 'positive', failed: 'danger' }
 const ledgerIcons = {
-  deposit: 'deposit', withdraw: 'withdraw', refund: 'wallet', invest: 'trend',
-  rentalIncome: 'wallet', investmentIncome: 'trend', teamReward: 'users',
+  deposit: 'deposit', withdraw: 'withdraw', refund: 'wallet', shop_purchase: 'gift', shop_pickup: 'wallet', archived: 'book',
+  rentalIncome: 'wallet', teamReward: 'users',
   eventReward: 'gift', rankReward: 'trophy', eggReward: 'egg',
 }
 function walletEntry(row) {
-  const translations = { withdrawal: 'withdraw', withdrawal_refund: 'refund', investment_purchase: 'invest', rental: 'rentalIncome', investment: 'investmentIncome', commission: 'teamReward' }
+  const translations = { withdrawal: 'withdraw', withdrawal_refund: 'refund', investment_purchase: 'archived', rental: 'rentalIncome', investment: 'archived', commission: 'teamReward' }
   const activities = { golden_egg: 'eggReward', agent_contest: 'rankReward', invite_task: 'eventReward' }
   return { id: String(row.id), type: row.type === 'activity_reward' ? activities[row.activity_kind] ?? 'eventReward' : translations[row.type] ?? row.type,
     amount: row.amount_cents, time: Date.parse(row.created_at), status: row.status === 'posted' ? '' : row.status === 'completed' ? 'paid' : row.status }
@@ -573,6 +574,7 @@ onUnmounted(() => {
           <div class="deposit-record-details">
             <h2>{{ t(isWithdrawalRecords ? 'withdraw' : 'deposit') }}</h2>
             <time v-if="record.detected_at || record.created_at">{{ dateTime(new Date(record.detected_at ?? record.created_at)) }}</time>
+            <small v-if="record.order_no" class="order-number">{{ record.order_no }}</small>
             <small v-if="record.token || record.network">{{ [record.token, record.network].filter(Boolean).join(' · ') }}</small>
           </div>
           <div class="deposit-record-value">

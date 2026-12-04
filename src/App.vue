@@ -15,7 +15,7 @@ const AccountPages = defineAsyncComponent(() => import('./AccountPages.vue'))
 const AuthPages = defineAsyncComponent(() => import('./AuthPages.vue'))
 const EngagementPages = defineAsyncComponent(() => import('./EngagementPages.vue'))
 const FundsPages = defineAsyncComponent(() => import('./FundsPages.vue'))
-const InvestmentPages = defineAsyncComponent(() => import('./InvestmentPages.vue'))
+const ShopPages = defineAsyncComponent(() => import('./ShopPages.vue'))
 const RentalPages = defineAsyncComponent(() => import('./RentalPages.vue'))
 
 const builtInLanguages = [
@@ -70,7 +70,7 @@ const metrics = computed(() => [
 ])
 const routeComponents = {
   rent: RentalPages, 'rental-records': RentalPages, 'registration-guide': RentalPages, terms: RentalPages,
-  invest: InvestmentPages, 'investment-records': InvestmentPages,
+  shop: ShopPages, 'shop-orders': ShopPages, 'shop-rent': RentalPages,
   events: EngagementPages, team: EngagementPages, agents: EngagementPages, egg: EngagementPages,
   'team-guide': EngagementPages, 'agent-rules': EngagementPages, 'egg-rules': EngagementPages,
   help: EngagementPages, article: EngagementPages, 'payout-guide': EngagementPages, support: EngagementPages,
@@ -265,7 +265,7 @@ onUnmounted(() => clearInterval(poll))
   <nav v-if="rootPage" class="bottom-bar" :aria-label="l('主导航', 'Main navigation')">
     <div class="bottom-inner frame">
       <button v-for="item in navigation" :key="item.id" type="button" class="nav-item"
-        :class="{ current: item.id === route.name }"
+        :class="{ current: item.id === route.name, 'nav-shop': item.id === 'shop' }"
         :aria-current="item.id === route.name ? 'page' : undefined" @click="go(item.id)">
         <span class="nav-icon"><MenuIcon :name="item.icon" /></span>
         <span>{{ t(item.id) }}</span>

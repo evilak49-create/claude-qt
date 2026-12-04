@@ -15,7 +15,9 @@ import './ledger.css'
 import './rental-records.css'
 import './rental-application.css'
 
-const { route, go, back, l, local, t, dollars, money, dateTime, state, drafts, locale, findRental, submitRental } = demo
+const { route, go, back, l, local, t, dollars, money, dateTime, state, drafts, locale, clock, findRental, submitRental, rentShop, notify } = demo
+const hosted = computed(() => route.value.name === 'shop-rent')
+const application = computed(() => hosted.value || route.value.name === 'rent')
 const recordId = computed(() => route.value.id === 'active' ? '' : route.value.id)
 const page = ref(1)
 const recordFilter = ref(route.value.id === 'active' ? 'active' : '')
@@ -25,6 +27,7 @@ const recordsKey = () => [locale.value, page.value, recordFilter.value, recordRa
 const hasGuideArticle = computed(() => live && route.value.name === 'registration-guide' && Boolean(route.value.id))
 const remote = useRemote(() => route.value.name === 'registration-guide' && !hasGuideArticle.value ? null : recordsKey(), async (queryKey) => {
   const query = { language: locale.value }
+  if (hosted.value) return api('shop/items/' + encodeURIComponent(route.value.id), { query })
   if (route.value.name === 'rent') return liveRental(await api('rentals/projects/' + route.value.id, { query }))
   if (route.value.name === 'registration-guide') return api('help/articles/' + encodeURIComponent(route.value.id), { query })
   if (route.value.name === 'terms') return (await api('content', { query })).rental.terms
@@ -40,9 +43,16 @@ const remote = useRemote(() => route.value.name === 'registration-guide' && !has
   }
   return { records: data.map(liveRentalRecord), meta, queryKey }
 })
-const project = computed(() => live ? remote.data.value : findRental(route.value.id))
-const fields = computed(() => live ? project.value.fields : (rentalFields[project.value.id] ?? [])
-  .map(([key, zh, en, required]) => ({ key, label: l(zh, en), required, type: key === 'note' ? 'textarea' : 'text' })))
+const hostedItem = computed(() => live ? remote.data.value : state.shopItems.find(({ id }) => id === route.value.id))
+const demoFields = (id) => (rentalFields[id] ?? []).map(([key, zh, en, required]) => ({ key, label: l(zh, en), required, type: key === 'note' ? 'textarea' : 'text' }))
+const project = computed(() => {
+  if (!hosted.value) return live ? remote.data.value : findRental(route.value.id)
+  const item = hostedItem.value
+  if (item?.status !== 'owned' || Date.parse(item.action_deadline) <= clock.value) return null
+  return liveRental({ ...item, name: { text: item.name }, cost_cents: item.unit_price_cents,
+    is_open: true, application_fields: live ? item.fields : demoFields(item.project_id) })
+})
+const fields = computed(() => live || hosted.value ? project.value.fields : demoFields(project.value.id))
 const recordResponse = computed(() => remote.data.value?.queryKey === recordsKey() ? remote.data.value : null)
 const localRangeRecords = computed(() => {
   const { from, to } = recordRange.value
@@ -105,7 +115,8 @@ function resetRecords() {
   applyRange({ key: 'all', from: '', to: '' })
 }
 const snapshot = () => ({ daily: project.value.daily, days: project.value.days, terms: project.value.terms?.version ?? 0 })
-const draft = computed(() => drafts.rental[project.value.id] ??= { values: {}, agreed: false, quote: snapshot() })
+const draftKey = computed(() => hosted.value ? 'hosted/' + route.value.id : project.value.id)
+const draft = computed(() => drafts.rental[draftKey.value] ??= { values: {}, agreed: false, quote: snapshot() })
 const result = ref(null)
 const error = ref('')
 const busy = ref(false)
@@ -113,7 +124,7 @@ const costInfoOpen = ref(false)
 const tutorialId = computed(() => encodeURIComponent(project.value?.tutorialSlug || ''))
 const identity = requestIdentity()
 const canSubmit = computed(() => Boolean(project.value && (!live || project.value.open) && !busy.value && !result.value
-  && draft.value.agreed && fields.value.every(({ key, required }) => !required || draft.value.values[key]?.trim())))
+  && draft.value.agreed && (hosted.value || fields.value.every(({ key, required }) => !required || draft.value.values[key]?.trim()))))
 
 function fieldHint(field) {
   const hints = {
@@ -127,6 +138,31 @@ function fieldHint(field) {
 async function submit() {
   if (!canSubmit.value) return
   error.value = ''
+  if (hosted.value) {
+    const key = draftKey.value
+    const body = { daily_cents: Math.round(draft.value.quote.daily * 100), days: draft.value.quote.days,
+      terms_version: draft.value.quote.terms, terms_accepted: true }
+    busy.value = true
+    try {
+      const started = live ? await api('shop/items/' + encodeURIComponent(route.value.id) + '/rent', {
+        method: 'POST', query: { language: locale.value }, body, requestId: identity.get(body),
+      }) : rentShop(route.value.id)
+      delete drafts.rental[key]
+      notify(l('已进入出租中', 'Rental started'))
+      go('rental-records', String(started.rental_id), true)
+    } catch (failure) {
+      error.value = failure.message
+      if (['project_quote_changed', 'rental_terms_changed', 'shop_item_unavailable'].includes(failure.code)) {
+        await remote.reload()
+        if (project.value) {
+          draft.value.quote = snapshot()
+          draft.value.agreed = false
+        }
+        identity.reset()
+      }
+    } finally { busy.value = false }
+    return
+  }
   const values = Object.fromEntries(fields.value.filter(({ key }) => Object.hasOwn(draft.value.values, key))
     .map(({ key }) => [key, draft.value.values[key]]))
   if (live) {
@@ -172,7 +208,7 @@ async function focusRecord() {
 }
 watch(remote.data, focusRecord)
 onMounted(() => {
-  if (live && locale.value !== 'zh-CN' && (['rent', 'terms'].includes(route.value.name) || hasGuideArticle.value)) {
+  if (live && locale.value !== 'zh-CN' && (application.value || route.value.name === 'terms' || hasGuideArticle.value)) {
     poll = setInterval(remote.reload, 12000)
   }
   focusRecord()
@@ -181,9 +217,9 @@ onUnmounted(() => clearInterval(poll))
 </script>
 
 <template>
-  <section class="page-stack" :class="{ 'rental-records-page': route.name === 'rental-records', 'rental-application-page': route.name === 'rent' }">
-    <template v-if="route.name === 'rent'">
-      <PageTitle :title="l('出租申请', 'Rental application')" class="rental-application-title">
+  <section class="page-stack" :class="{ 'rental-records-page': route.name === 'rental-records', 'rental-application-page': application }">
+    <template v-if="application">
+      <PageTitle :title="l('出租申请', 'Rental application')" :fallback="hosted ? 'shop-orders' : 'home'" class="rental-application-title">
         <button class="text-button page-title-action-link" type="button" :disabled="busy" @click="go('rental-records')">{{ l('出租记录', 'Rental records') }}</button>
       </PageTitle>
       <LoadState v-if="live" :busy="remote.busy.value && !project" :error="remote.error.value" @retry="remote.reload" />
@@ -197,7 +233,7 @@ onUnmounted(() => clearInterval(poll))
               <h2 id="rental-application-project-name">{{ local(project.name) }}</h2>
               <p>{{ l('固定周期 · 按天结算', 'Fixed term · Daily settlement') }}</p>
             </div>
-            <a class="rental-registration-link" :href="tutorialId ? '#/registration-guide/' + tutorialId : '#/registration-guide'"
+            <a v-if="!hosted" class="rental-registration-link" :href="tutorialId ? '#/registration-guide/' + tutorialId : '#/registration-guide'"
               @click.exact.prevent="go('registration-guide', tutorialId)">
               {{ l('没有账号？点击查看账号注册教程', 'No account? See the registration guide') }}
             </a>
@@ -218,18 +254,27 @@ onUnmounted(() => clearInterval(poll))
           </dl>
         </section>
         <DialogSheet v-if="costInfoOpen" class="rental-application-info rental-cost-dialog" :title="t('cost')" @close="costInfoOpen = false">
-          <p>{{ l('账号成本是准备符合要求的游戏账号时可参考的金额。提交出租申请时，平台不会收取这笔费用。', 'The account cost is a reference for preparing an eligible game account. The platform does not charge it when you submit a rental application.') }}</p>
+          <p v-if="hosted">{{ l('账号成本为该账号在商城的成交单价。', 'Account cost is the unit price paid in the shop.') }}</p>
+          <p v-else>{{ l('账号成本是准备符合要求的游戏账号时可参考的金额。提交出租申请时，平台不会收取这笔费用。', 'The account cost is a reference for preparing an eligible game account. The platform does not charge it when you submit a rental application.') }}</p>
         </DialogSheet>
         <form class="rental-application-form" @submit.prevent="submit">
           <fieldset :disabled="busy">
-            <legend>{{ l('账号资料', 'Account details') }}</legend>
-            <label v-for="field in fields" :key="field.key" class="rental-application-field">
+            <legend>{{ hosted ? l('托管账号出租', 'Hosted account rental') : l('账号资料', 'Account details') }}</legend>
+            <template v-if="hosted">
+              <p class="small muted">{{ l('账号信息已隐藏', 'Account details are hidden') }}</p>
+              <div v-for="field in fields.length ? fields : [{ key: 'account', label: l('账号资料', 'Account details') }]" :key="field.key" class="rental-application-field">
+                <span>{{ field.label }}</span><span class="rental-masked-value" aria-hidden="true">••••••••••••</span>
+              </div>
+            </template>
+            <template v-else>
+              <label v-for="field in fields" :key="field.key" class="rental-application-field">
               <span>{{ field.label }} <span v-if="field.required" class="rental-required" aria-hidden="true">*</span><small v-else>{{ l('（选填）', '(optional)') }}</small></span>
               <textarea v-if="field.type === 'textarea'" v-model="draft.values[field.key]" :placeholder="fieldHint(field)" :required="field.required" maxlength="2000" rows="3" />
               <input v-else v-model="draft.values[field.key]" :placeholder="fieldHint(field)"
                 :type="['email', 'password'].includes(field.type) ? field.type : 'text'" :inputmode="field.type === 'number' ? 'decimal' : undefined"
                 :required="field.required" maxlength="255" autocomplete="off" />
-            </label>
+              </label>
+            </template>
             <div class="rental-terms-row">
               <input id="accept-rental-terms" v-model="draft.agreed" type="checkbox" aria-labelledby="rental-terms-consent" required />
               <span id="rental-terms-consent">
@@ -244,7 +289,8 @@ onUnmounted(() => clearInterval(poll))
           </button>
         </form>
       </template>
-      <EmptyState v-else-if="!live" :message="l('项目不存在', 'Project not found')" :action-label="l('查看出租项目', 'Browse rental projects')" @action="go('home')" />
+      <EmptyState v-else-if="!remote.busy.value && !remote.error.value" :message="hosted ? l('该账号当前不可出租', 'This account is unavailable for rental') : l('项目不存在', 'Project not found')"
+        :action-label="hosted ? t('shopOrders') : l('查看出租项目', 'Browse rental projects')" @action="go(hosted ? 'shop-orders' : 'home')" />
       <DialogSheet v-if="result" class="rental-application-result" :title="l('账号已提交，等待审核', 'Account submitted for review')" @close="result = null; back()">
         <template #heading>
           <span class="rental-application-result-icon"><AppIcon name="check" /></span>
@@ -310,6 +356,7 @@ onUnmounted(() => clearInterval(poll))
           <div>
             <h2>{{ local(record.name ?? findRental(record.project)?.name ?? ['出租账号', 'Rental account']) }}</h2>
             <p>{{ l('提交于', 'Submitted') }} <time>{{ dateTime(record.time) }}</time></p>
+            <p v-if="record.order_no" class="order-number">{{ record.order_no }}</p>
           </div>
           <span class="rental-record-status" :data-status="record.status">{{ local(status[record.status] ?? [record.status, record.status]) }}</span>
         </header>

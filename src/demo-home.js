@@ -1,13 +1,17 @@
+import arenaIcon from './assets/icons/game.webp'
+import eliteIcon from './assets/icons/shield.webp'
+import collectionIcon from './assets/icons/gem.webp'
+
 export const rentals = [
-  { id: 'arena', name: ['竞技游戏账号', 'Competitive Game Account'], cost: 100, daily: 6, days: 30 },
-  { id: 'elite', name: ['精英段位账号', 'Elite Rank Account'], cost: 200, daily: 10, days: 30 },
-  { id: 'collection', name: ['典藏游戏账号', 'Collector Game Account'], cost: 300, daily: 16, days: 30 },
+  { id: 'arena', name: ['竞技游戏账号', 'Competitive Game Account'], cost: 100, daily: 6, days: 30, iconUrl: arenaIcon, tone: 'violet' },
+  { id: 'elite', name: ['精英段位账号', 'Elite Rank Account'], cost: 200, daily: 10, days: 30, iconUrl: eliteIcon, tone: 'blue' },
+  { id: 'collection', name: ['典藏游戏账号', 'Collector Game Account'], cost: 300, daily: 16, days: 30, iconUrl: collectionIcon, tone: 'rose' },
 ]
 
 export const navigation = [
   { id: 'home', icon: 'home' },
   { id: 'events', icon: 'gift' },
-  { id: 'invest', icon: 'trend' },
+  { id: 'shop', icon: 'gift' },
   { id: 'team', icon: 'users' },
   { id: 'profile', icon: 'user' },
 ]
@@ -34,7 +38,8 @@ export const copy = {
   rent: ['出租', 'Rent out'],
   home: ['首页', 'Home'],
   events: ['活动', 'Events'],
-  invest: ['投资', 'Invest'],
+  shop: ['商城', 'Shop'],
+  shopOrders: ['购买记录', 'Purchases'],
   team: ['团队', 'Team'],
   profile: ['个人', 'Profile'],
   close: ['关闭', 'Close'],

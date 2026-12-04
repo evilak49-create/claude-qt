@@ -9,15 +9,8 @@ export const rentalFields = {
   collection: [['account', '游戏账号', 'Game account', true], ['collection', '典藏内容', 'Collection details', true], ['note', '备注', 'Notes', false]],
 }
 
-export const investments = [
-  { id: 'growth', name: ['稳健成长计划', 'Steady Growth'], icon: 'shield', tone: 'blue', price: 10000, daily: 400, days: 30, open: true },
-  { id: 'plus', name: ['进阶收益计划', 'Growth Plus'], icon: 'gem', tone: 'rose', price: 30000, daily: 1200, days: 30, open: true },
-  { id: 'future', name: ['长期精选计划', 'Long-term Select'], icon: 'game', tone: 'violet', price: 50000, daily: 1800, days: 35, open: false },
-]
-
 export const tiers = [
   { id: 'rental', name: ['邀请好友出租', 'Invite friends to rent out'], rule: ['好友首次出租审核通过', 'A friend’s first rental is approved'], steps: [[3, 1000], [5, 2000], [10, 5000]] },
-  { id: 'investment', name: ['邀请好友投资', 'Invite friends to invest'], rule: ['好友首次投资成功', 'A friend’s first investment succeeds'], steps: [[2, 800], [5, 2500]] },
 ]
 
 export const team = [
@@ -35,7 +28,6 @@ export const articles = [
   { id: 'rental', title: ['如何出租账号？', 'How do I rent out an account?'], body: ['在首页选择出租项目，填写账号资料，阅读租赁条款并提交。审核通过后的次日新加坡时间 12:00 发放首笔租金，之后每日发放。', 'Choose a project on Home, fill in the account details, read the rental terms and submit. The first rent is paid at noon Singapore time the day after approval.'], keywords: /出租|审核|租金|rent|review/i },
   { id: 'bep20', title: ['如何获得 BEP20 地址？', 'How do I find a BEP20 address?'], body: ['在支持 BNB Smart Chain 的钱包打开收款页面，选择 BEP20 网络并复制地址。保存前请确认地址为你的钱包地址。', 'Open the receive screen in a wallet that supports BNB Smart Chain, select BEP20 and copy the address. Confirm it belongs to your wallet before saving.'], keywords: /bep20|地址|钱包|wallet|address/i },
   { id: 'funds', title: ['充值和提现如何处理？', 'How do deposits and withdrawals work?'], body: ['充值时请使用与页面一致的代币和网络。提现使用 USDT · BEP20，金额和手续费会在提交前分别显示。', 'Use the token and network shown on the deposit page. Withdrawals use USDT on BEP20. The amount and fee are listed before confirmation.'], keywords: /充值|提现|手续费|deposit|withdraw|fee/i },
-  { id: 'investment', title: ['投资到账包含本金吗？', 'Do investment payouts include principal?'], body: ['周期总到账包含本金。投资成功后次日新加坡时间 12:00 发放首笔，之后按天发放。', 'Total payouts include principal. The first payout is at noon Singapore time the day after purchase, followed by daily payouts.'], keywords: /投资|本金|invest|principal/i },
 ]
 
 export const terms = [
@@ -50,7 +42,8 @@ export function initialDemo() {
     balance: 128460, teamReward: 2360, rankClaimed: false, rankEnds: now + 86400000, rankStartsNext: now + 2 * 86400000,
     address: '', signedIn: true, passwordDigest: '', chat: [], pendingDeposits: [],
     egg: { progress: 0, attempts: 7, target: 1000, firstPercent: 93, round: 1 },
-    tasks: { rental: { step: 0, count: 3 }, investment: { step: 0, count: 1 } },
+    tasks: { rental: { step: 0, count: 3 } },
+    shopItems: [],
     rentalRecords: [
       ...[0, 1, 1, 2, 0].map((index, position) => ({
         id: 'rental-' + position, project: rentals[index].id, daily: rentals[index].daily,
@@ -58,14 +51,8 @@ export function initialDemo() {
         time: now - (position + 1) * 86400000, reason: ['提交的账号资料不完整', 'Incomplete account information'],
       })),
     ],
-    investmentRecords: [
-      { id: 'investment-1', project: 'growth', shares: 2, days: 30, elapsed: 3, received: 2400, status: 'earning', time: now - 4 * 86400000 },
-      { id: 'investment-2', project: 'plus', shares: 1, days: 30, elapsed: 30, received: 36000, status: 'completed', time: now - 35 * 86400000 },
-      { id: 'investment-3', project: 'growth', shares: 1, days: 30, elapsed: 2, received: 800, status: 'exception', reason: ['发放暂停核对中', 'Payout paused for review'], time: now - 6 * 86400000 },
-    ],
     ledger: [
       { id: 'opening-rent', type: 'rentalIncome', amount: 1800, time: now - 300000 },
-      { id: 'opening-payout', type: 'investmentIncome', amount: 1880, time: now - 600000 },
       { id: 'opening-deposit', type: 'deposit', amount: 5000, time: now - 86400000 },
     ],
   }

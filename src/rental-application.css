@@ -110,7 +110,7 @@
 .rental-application-field { display: grid; gap: 5px; min-width: 0; color: var(--summary-muted); font-size: 13px; font-weight: 600; }
 .rental-application-field small { color: var(--muted); font-size: 11px; font-weight: 500; }
 .rental-required { color: var(--accent-text); }
-.rental-application-field :is(input, textarea) {
+.rental-application-field :is(input, textarea, .rental-masked-value) {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -123,6 +123,7 @@
   font-size: 16px;
   font-weight: 500;
 }
+.rental-masked-value { display: flex; align-items: center; letter-spacing: .14em; }
 .rental-application-field :is(input, textarea)::placeholder { color: var(--muted); font-size: 13px; }
 .rental-application-field :is(input, textarea):focus-visible { outline: 1px solid var(--accent-text); outline-offset: 1px; }
 .rental-application-field textarea { min-height: 78px; resize: vertical; }

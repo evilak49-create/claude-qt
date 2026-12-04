@@ -15,7 +15,7 @@ const accountLinks = [
   { id: 'payout-account', icon: 'card', tone: 'lime', label: ['收款账户', 'Payout account'] },
   { id: 'ledger', icon: 'receipt', tone: 'blue', label: ['资金明细', 'Balance history'] },
   { id: 'rental-records', icon: 'game', tone: 'gold', label: ['出租记录', 'Rental records'] },
-  { id: 'investment-records', icon: 'trend', tone: 'purple', label: ['投资记录', 'Investment records'] },
+  { id: 'shop-orders', icon: 'gift', tone: 'purple', label: ['购买记录', 'Purchases'] },
 ]
 const settingsLinks = [
   { id: 'security', icon: 'shield', tone: 'green', label: ['安全中心', 'Security center'] },
@@ -23,7 +23,7 @@ const settingsLinks = [
   { id: 'about', icon: 'info', tone: 'lime', label: ['关于我们', 'About us'] },
 ]
 const aboutLinks = [
-  { id: 'help', icon: 'help', tone: 'blue', label: ['帮助中心', 'Help center'], summary: ['出租、投资和资金常见问题', 'Rental, investment and payment FAQs'] },
+  { id: 'help', icon: 'help', tone: 'blue', label: ['帮助中心', 'Help center'], summary: ['出租、商城和资金常见问题', 'Rental, shop and payment FAQs'] },
   { id: 'terms', icon: 'terms', tone: 'purple', label: ['租赁条款', 'Rental terms'], summary: ['出租前请仔细阅读', 'Read before renting out an account'] },
   { id: 'support', icon: 'headset', tone: 'green', label: ['在线客服', 'Online support'], summary: ['有问题随时咨询', 'Contact us with your questions'] },
 ]
@@ -327,11 +327,11 @@ async function clearCache() {
         <span class="about-brand-icon menu-icon-tile" data-tone="lime"><MenuIcon name="brand-home" /></span>
         <div>
           <h2 id="about-brand">{{ t('brand') }}</h2>
-          <p>{{ l('账号出租 · 投资 · 收益明细', 'Account rentals · Investments · Earnings') }}</p>
+          <p>{{ l('账号出租 · 商城 · 收益明细', 'Account rentals · Shop · Earnings') }}</p>
         </div>
       </section>
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <p v-if="!live || remote.data.value" class="content-copy about-description">{{ live ? remote.data.value.text : l('租赁网为会员提供账号出租、投资和收益明细。出租项目按月签约，审核通过后按天结算租金。', 'RentHub offers account rentals, investments and earnings records. Rental projects use monthly contracts with daily payouts after approval.') }}</p>
+      <p v-if="!live || remote.data.value" class="content-copy about-description">{{ live ? remote.data.value.text : l('租赁网为会员提供账号出租、商城购买和收益明细。出租租金按项目约定按天结算。', 'RentHub offers account rentals, shop purchases and earnings records. Rent is paid daily according to the project terms.') }}</p>
       <dl class="about-facts">
         <div><dt>{{ l('常见收益周期', 'Typical term') }}</dt><dd>{{ l('30 天', '30 days') }}</dd></div>
         <div><dt>{{ l('每日发放（新加坡时间）', 'Daily payout (Singapore time)') }}</dt><dd><time datetime="12:00">12:00</time></dd></div>

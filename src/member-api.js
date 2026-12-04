@@ -136,20 +136,10 @@ export const liveRental = (project) => ({
   returnPercent: project.return_percent, terms: project.terms, fields: project.application_fields ?? [],
   tutorialSlug: project.registration_tutorial_slug,
 })
-export const liveInvestment = (project) => ({
-  id: String(project.id), name: textPair(project.name), icon: 'shield', tone: 'blue', iconUrl: assetUrl(project.icon_url),
-  price: project.price_cents, daily: project.daily_cents, days: project.days, open: project.is_open,
-})
 export const liveRentalRecord = (record) => ({
   id: String(record.id), project: String(record.project_id), name: textPair(record.name), status: record.status === 'expired' ? 'ended' : record.status,
+  order_no: record.order_no,
   daily: record.daily_cents / 100, days: record.days, time: Date.parse(record.created_at), reason: [record.review_reason, record.review_reason],
   elapsed: record.paid_days, received: record.received_cents, expiresAt: record.expires_at ? Date.parse(record.expires_at) : null,
   iconUrl: assetUrl(record.icon_url),
-})
-export const liveInvestmentRecord = (record) => ({
-  id: String(record.id), project: String(record.project_id), name: textPair(record.name),
-  status: record.status === 'active' ? 'earning' : record.status, shares: record.shares, days: record.days,
-  elapsed: record.paid_days, received: record.received_cents, time: Date.parse(record.created_at),
-  endAt: record.end_at ? Date.parse(record.end_at) : null, iconUrl: assetUrl(record.icon_url),
-  reason: record.exception_reason ? [record.exception_reason, record.exception_reason] : null,
 })
