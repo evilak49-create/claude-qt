@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [vue()],
     build: {
+      assetsInlineLimit: (file) => file.includes('/flag-icons/flags/') ? false : undefined,
       rollupOptions: {
         input: {
           main: fileURLToPath(new URL('./index.html', import.meta.url)),

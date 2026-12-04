@@ -37,6 +37,7 @@ const dateTime = (timestamp) => new Intl.DateTimeFormat(locale.value, {
 }).format(timestamp)
 
 const routes = new Set('home events invest team profile rent rental-records terms agents egg help article support investment-records about payout-account payout-edit security password deposit deposit-records withdraw ledger login register'.split(' '))
+const publicRoutes = new Set(['login', 'register', 'support', 'help', 'article'])
 function currentRoute() {
   const [name, id = ''] = location.hash.slice(2).split('/')
   return { name: routes.has(name) ? name : 'home', id }
@@ -50,7 +51,7 @@ function changeRoute(restore = false) {
   const previous = route.value
   offsets.set(pathFor(previous.name, previous.id), window.scrollY)
   route.value = currentRoute()
-  if (!authenticated.value && !['login', 'register'].includes(route.value.name)) {
+  if (!authenticated.value && !publicRoutes.has(route.value.name)) {
     const invite = new URLSearchParams(location.search).get('invite')
     const publicHome = live && route.value.name === 'home' && !invite
     if (!publicHome) {

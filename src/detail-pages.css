@@ -122,18 +122,3 @@
 .detail-podium .podium > div:first-child { border: 1px solid var(--detail-border); background: var(--selected-surface); }
 .detail-ranking .info-list li { padding-block: 11px; font-size: 13px; }
 .detail-ranking .info-list strong { overflow-wrap: anywhere; }
-
-.detail-chat .chat-messages {
-  padding: 7px 3px;
-  border-radius: 12px;
-}
-.detail-chat .chat-messages li { border: 1px solid var(--detail-border); line-height: 1.5; }
-.detail-chat .chat-messages .chat-empty { width: 100%; max-width: none; padding: 0; border: 0; background: transparent; }
-.detail-chat .chat-messages li.own { border-color: color-mix(in srgb, var(--accent-text) 36%, var(--line)); }
-.detail-chat .chat-form {
-  padding: 6px;
-  border: 1px solid var(--detail-border);
-  border-radius: 12px;
-  background: var(--detail-panel);
-}
-.detail-chat .chat-form input:focus-visible { border-color: var(--accent-text); outline: 1px solid var(--accent-text); }

@@ -3,12 +3,14 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } fr
 import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
+import { languageForCountry } from './auth-region.js'
 import EmptyState from './EmptyState.vue'
 import { navigation, rentals } from './demo-home.js'
 import { demo } from './demo-platform.js'
 import { api, live, liveRental, server, signedIn, updateServerBalance, useRemote } from './member-api.js'
 
 const AccountPages = defineAsyncComponent(() => import('./AccountPages.vue'))
+const AuthPages = defineAsyncComponent(() => import('./AuthPages.vue'))
 const EngagementPages = defineAsyncComponent(() => import('./EngagementPages.vue'))
 const FundsPages = defineAsyncComponent(() => import('./FundsPages.vue'))
 const InvestmentPages = defineAsyncComponent(() => import('./InvestmentPages.vue'))
@@ -29,6 +31,14 @@ const languageOpen = ref(false)
 const rentalGuideOpen = ref(false)
 const localePending = ref(false)
 const localeError = ref('')
+const authPage = computed(() => ['login', 'register'].includes(route.value.name))
+const authCountry = ref('')
+let countryLookupStarted = false
+let languageManuallySelected = localStorage.getItem('rental-language-manual') === '1'
+let languageRequest = 0
+const authLanguage = () => !languageManuallySelected && authCountry.value
+  ? languageForCountry(authCountry.value, languages.value)
+  : ''
 const rootPage = computed(() => navigation.some((item) => item.id === route.value.name))
 const guest = computed(() => live && !signedIn.value)
 const homeLanguage = () => route.value.name === 'home' ? locale.value : null
@@ -63,20 +73,42 @@ const routeComponents = {
   events: EngagementPages, team: EngagementPages, agents: EngagementPages, egg: EngagementPages,
   help: EngagementPages, article: EngagementPages, support: EngagementPages,
   deposit: FundsPages, 'deposit-records': FundsPages, withdraw: FundsPages, 'payout-account': FundsPages, 'payout-edit': FundsPages, ledger: FundsPages,
-  profile: AccountPages, about: AccountPages, security: AccountPages, password: AccountPages, login: AccountPages, register: AccountPages,
+  profile: AccountPages, about: AccountPages, security: AccountPages, password: AccountPages,
 }
 
 async function selectLanguage(code, close = true) {
+  const request = ++languageRequest
+  if (close) languageManuallySelected = true
   localePending.value = true
   localeError.value = ''
   try {
-    if (live) server.languagePack = (await api('languages/' + encodeURIComponent(code) + '/pack')).messages
+    const pack = live ? await api('languages/' + encodeURIComponent(code) + '/pack') : null
+    if (request !== languageRequest) return
+    if (pack) server.languagePack = pack.messages
     locale.value = code
-    if (close) languageOpen.value = false
+    if (close) {
+      localStorage.setItem('rental-language-manual', '1')
+      languageOpen.value = false
+    }
   } catch {
-    localeError.value = l('语言加载失败，请重试', 'Could not load the language. Try again.')
-  } finally { localePending.value = false }
+    if (request === languageRequest) localeError.value = l('语言加载失败，请重试', 'Could not load the language. Try again.')
+  } finally {
+    if (request === languageRequest) localePending.value = false
+  }
 }
+
+watch(authPage, async (active) => {
+  if (!active || !live || countryLookupStarted) return
+  countryLookupStarted = true
+  try {
+    authCountry.value = (await api('auth/region')).country ?? ''
+  } catch {
+    return
+  }
+  if (!authPage.value || !server.languages.length) return
+  const suggested = authLanguage()
+  if (suggested && suggested !== locale.value) await selectLanguage(suggested, false)
+}, { immediate: true })
 
 let poll
 let pollingDeposits = false
@@ -110,7 +142,8 @@ onMounted(async () => {
   try {
     const config = await api('languages')
     server.languages = config.languages
-    await selectLanguage(config.languages.some((item) => item.code === locale.value) ? locale.value : config.default, false)
+    const defaultLanguage = config.languages.some((item) => item.code === locale.value) ? locale.value : config.default
+    await selectLanguage((authPage.value && authLanguage()) || defaultLanguage, false)
   } catch { /* Keep the built-in language available until discovery can be retried. */ }
   await monitorDeposits()
   poll = setInterval(() => {
@@ -136,7 +169,7 @@ onUnmounted(() => clearInterval(poll))
         <button class="language-button home-toolbar-icon" type="button" :aria-label="t('language')" :title="t('language')" aria-haspopup="dialog" @click="languageOpen = true">
           <AppIcon name="globe" />
         </button>
-        <button class="home-toolbar-icon home-toolbar-support" type="button" :aria-label="t('support')" :title="t('support')" @click="guest ? go('login', 'support') : go('support')">
+        <button class="home-toolbar-icon home-toolbar-support" type="button" :aria-label="t('support')" :title="t('support')" @click="go('support')">
           <AppIcon name="headset" />
         </button>
       </div>
@@ -175,7 +208,7 @@ onUnmounted(() => clearInterval(poll))
       </div>
       <LoadState v-if="live" :busy="!visibleRentals.length && projectBusy" :error="projectError" @retry="reloadProjects" />
       <EmptyState v-if="live && remoteShowcase.data.value && !projectBusy && !visibleRentals.length && !projectError"
-        :message="l('暂无出租项目', 'No rental projects to display')" :action-label="t('support')" @action="guest ? go('login', 'support') : go('support')" />
+        :message="l('暂无出租项目', 'No rental projects to display')" :action-label="t('support')" @action="go('support')" />
       <div class="project-list">
         <article v-for="project in visibleRentals" :key="project.id" class="project-card">
           <header class="project-header">
@@ -212,7 +245,8 @@ onUnmounted(() => clearInterval(poll))
   </main>
 
   <main v-else class="main frame" :class="{ 'standalone-page': !rootPage }">
-    <component :is="routeComponents[route.name]" :key="route.name + '/' + route.id" />
+    <AuthPages v-if="authPage" :key="route.name + '/' + route.id" :country-hint="authCountry" @language="languageOpen = true" />
+    <component v-else :is="routeComponents[route.name]" :key="route.name + '/' + route.id" />
   </main>
 
   <nav v-if="rootPage" class="bottom-bar" :aria-label="l('主导航', 'Main navigation')">

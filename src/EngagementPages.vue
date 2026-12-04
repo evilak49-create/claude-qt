@@ -4,6 +4,8 @@ import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
+import MenuIcon from './MenuIcon.vue'
+import { singaporeDate } from './business-rules.js'
 import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
 import AgentContest from './AgentContest.vue'
@@ -12,8 +14,9 @@ import { articles, rank, team, tiers } from './demo-data.js'
 import { demo } from './demo-platform.js'
 import { api, assetUrl, live, requestIdentity, server, useRemote } from './member-api.js'
 
-const { route, go, l, local, t, money, state, locale, dateTime, notify, clock, claimRank, claimTask, claimTeam, hitEgg, inviteUrl, copyText } = demo
+const { route, go, l, local, t, money, state, locale, dateTime, notify, clock, claimRank, claimTask, claimTeam, hitEgg, inviteUrl, copyText, authenticated } = demo
 const panel = ref('')
+const guestSupport = computed(() => !authenticated.value)
 const activities = [
   { id: 'agents', icon: 'trophy', description: ['邀请好友激活账号，参与排名', 'Invite friends to activate accounts and compete'] },
   { id: 'egg', icon: 'egg', description: ['邀请好友，获得砸蛋机会', 'Invite friends to earn chances'] },
@@ -21,7 +24,7 @@ const activities = [
 const level = ref(0)
 const teamPage = ref(1)
 const article = computed(() => articles.find((entry) => entry.id === route.value.id))
-const remote = useRemote(() => [route.value.name, route.value.id, locale.value, route.value.name === 'team' ? level.value : 0, teamPage.value].join('|'), async () => {
+const remote = useRemote(() => route.value.name === 'support' && guestSupport.value ? null : [route.value.name, route.value.id, locale.value, level.value, teamPage.value].join('|'), async () => {
   const query = { language: locale.value }
   switch (route.value.name) {
     case 'events': return api('activities/invite-tasks')
@@ -91,6 +94,7 @@ const actionError = ref('')
 const identity = requestIdentity()
 const supportIdentity = requestIdentity()
 const chatRetry = ref(null)
+const guestMessages = ref([])
 const chatText = ref('')
 const chatList = ref(null)
 const chatInput = ref(null)
@@ -106,10 +110,26 @@ const visibleArticles = computed(() => live ? (payload.value ?? []).map((entry) 
 const articleTitle = computed(() => live ? payload.value?.title?.text : article.value && local(article.value.title))
 const articleBody = computed(() => live ? payload.value?.body?.text : article.value && local(article.value.body))
 const supportName = computed(() => live ? payload.value?.name?.text || t('support') : t('support'))
-const supportGreeting = computed(() => live ? payload.value?.greeting?.text || '' : local(chatIntro))
+const supportGreeting = computed(() => guestSupport.value
+  ? l('你可以咨询注册、登录和其他公开问题。', 'Ask about registration, signing in, or other general topics.')
+  : live ? payload.value?.greeting?.text || '' : local(chatIntro))
 const supportAvatar = computed(() => live ? assetUrl(payload.value?.avatar_url) : '')
-const messages = computed(() => live ? (payload.value?.messages ?? []).map((entry) => ({ id: entry.id, own: entry.role === 'member', text: entry.message, status: entry.state, requestId: entry.request_id })) :
-  state.chat.map((entry, index) => ({ id: index, own: entry.own, text: entry.own ? entry.text : local(entry.text) })))
+const messages = computed(() => guestSupport.value ? guestMessages.value : live ? (payload.value?.messages ?? []).map((entry) => ({ id: entry.id, own: entry.role === 'member', text: entry.message, status: entry.state, requestId: entry.request_id, at: entry.created_at })) :
+  state.chat.map((entry, index) => ({ ...entry, id: index, text: entry.own ? entry.text : local(entry.text) })))
+const chatRows = computed(() => {
+  const today = singaporeDate()
+  const formatter = new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeZone: 'Asia/Singapore' })
+  let lastDay = ''
+  return messages.value.map((entry) => {
+    const date = new Date(entry.at)
+    if (!Number.isFinite(date.getTime())) return entry
+    const day = singaporeDate(date)
+    const marker = day === lastDay ? '' : day === today ? l('今天', 'Today') : formatter.format(date)
+    lastDay = day
+    const linkedArticle = articles.find((item) => item.id === entry.articleId)
+    return { ...entry, marker, articleTitle: linkedArticle && local(linkedArticle.title) }
+  })
+})
 
 async function crush() {
   if (hitting.value || !egg.value) return
@@ -210,6 +230,25 @@ async function share() {
 async function sendChat(retry = false) {
   const text = retry ? chatRetry.value?.text : chatText.value.trim()
   if (!text || actionBusy.value) return
+  if (guestSupport.value) {
+    actionBusy.value = true
+    actionError.value = ''
+    try {
+      const match = live ? null : articles.find((entry) => entry.keywords.test(text))
+      const reply = live
+        ? (await api('support/guest', { method: 'POST', body: { message: text, language: locale.value } })).reply
+        : local(match?.body ?? ['暂未找到相关说明。', 'No matching help article was found.'])
+      const id = guestMessages.value.length
+      const at = Date.now()
+      guestMessages.value.push({ id, own: true, text, at }, { id: id + 1, own: false, text: reply, at, articleId: match?.id })
+      chatText.value = ''
+    } catch {
+      actionError.value = l('客服暂时无法回复，请重试。', 'Support is temporarily unavailable. Try again.')
+    } finally {
+      actionBusy.value = false
+    }
+    return
+  }
   if (live) {
     const language = retry ? chatRetry.value.language : locale.value
     const requestId = retry ? chatRetry.value.id : supportIdentity.get({ text, language })
@@ -224,10 +263,11 @@ async function sendChat(retry = false) {
     finally { await remote.reload(); actionBusy.value = false }
     return
   }
-  state.chat.push({ own: true, text })
+  const at = Date.now()
+  state.chat.push({ own: true, text, at })
   chatText.value = ''
   const match = articles.find((entry) => entry.keywords.test(text))
-  state.chat.push({ own: false, text: match?.body ?? ['暂时没有找到匹配的帮助文章，你可以在帮助中心浏览相关主题。', 'I could not find a matching article. You can browse topics in the Help Center.'] })
+  state.chat.push({ own: false, text: match?.body ?? ['暂时没有找到匹配的帮助文章，你可以在帮助中心浏览相关主题。', 'I could not find a matching article. You can browse topics in the Help Center.'], at, articleId: match?.id })
 }
 
 function updateHeight() {
@@ -238,7 +278,7 @@ async function scrollChat() {
   await nextTick()
   if (chatList.value) chatList.value.scrollTop = chatList.value.scrollHeight
 }
-watch(() => messages.value.length, scrollChat)
+watch([() => messages.value.length, actionBusy, chatRetry, actionError, viewportHeight], scrollChat)
 watch(messages, (value) => {
   if (!chatRetry.value || !value.some((message) => message.requestId === chatRetry.value.id && message.status === 'answered')) return
   chatRetry.value = null
@@ -247,7 +287,7 @@ watch(messages, (value) => {
 })
 
 onMounted(() => {
-  if (live && ['agents', 'egg', 'support', 'article', 'help'].includes(route.value.name)) poll = setInterval(() => moreRecent(), 12000)
+  if (live && !(route.value.name === 'support' && guestSupport.value) && ['agents', 'egg', 'support', 'article', 'payout-guide', 'help'].includes(route.value.name)) poll = setInterval(() => moreRecent(), 12000)
   if (route.value.name !== 'support') return
   updateHeight()
   window.visualViewport?.addEventListener('resize', updateHeight)
@@ -445,7 +485,7 @@ function moreRecent() {
     </template>
 
     <template v-else-if="route.name === 'help'">
-      <PageTitle :title="t('help')" />
+      <PageTitle :title="t('help')" :fallback="authenticated ? 'profile' : 'home'" />
       <EmptyState v-if="live && payload && !visibleArticles.length && !remote.busy.value && !remote.error.value"
         :message="l('暂无帮助文章', 'No help articles')" :action-label="t('support')" @action="go('support')" />
       <section v-if="visibleArticles.length" class="detail-panel detail-link-list">
@@ -459,23 +499,46 @@ function moreRecent() {
       <article v-if="articleBody" class="detail-document"><p class="content-copy">{{ articleBody }}</p></article>
       <EmptyState v-else-if="!live" :message="l('文章不存在', 'Article not found')" :action-label="t('help')" @action="go('help')" />
     </template>
-    <template v-else>
+    <template v-else-if="route.name === 'support'">
       <section class="chat-layout detail-chat" :style="{ '--chat-viewport': viewportHeight }">
-        <PageTitle :title="supportName"><span class="support-avatar"><img v-if="supportAvatar" class="app-icon" :src="supportAvatar" alt="" /><AppIcon v-else name="headset" /></span></PageTitle>
+        <PageTitle class="chat-header" :title="supportName" :fallback="guestSupport ? 'login' : 'home'">
+          <a class="chat-help" href="#/help" @click.exact.prevent="go('help')">{{ t('help') }}</a>
+        </PageTitle>
         <ul ref="chatList" class="chat-messages" aria-live="polite">
           <li v-if="live && (remote.busy.value && !payload || remote.error.value)"><LoadState :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" /></li>
-          <li v-if="supportGreeting">{{ supportGreeting }}</li>
+          <li v-if="!messages.length && supportGreeting" class="chat-day">{{ l('今天', 'Today') }}</li>
+          <li v-if="supportGreeting" class="chat-message">
+            <span class="support-avatar"><img v-if="supportAvatar" :src="supportAvatar" alt="" /><MenuIcon v-else name="headset" /></span>
+            <div class="chat-bubble">{{ supportGreeting }}</div>
+          </li>
           <li v-if="!supportGreeting && !messages.length && (!live || (payload && !remote.error.value))" class="chat-empty">
             <EmptyState :message="l('暂无客服消息', 'No support messages yet')" :action-label="l('开始咨询', 'Start a conversation')" @action="chatInput?.focus()" />
           </li>
-          <li v-for="entry in messages" :key="entry.id" :class="{ own: entry.own }">{{ entry.text }}</li>
-          <li v-if="actionError || chatRetry" class="small muted">{{ actionError || l('正在等待客服回复', 'Waiting for a reply') }}
+          <template v-for="entry in chatRows" :key="entry.id">
+            <li v-if="entry.marker" class="chat-day">{{ entry.marker }}</li>
+            <li class="chat-message" :class="{ own: entry.own }">
+              <span v-if="!entry.own" class="support-avatar"><img v-if="supportAvatar" :src="supportAvatar" alt="" /><MenuIcon v-else name="headset" /></span>
+              <div class="chat-bubble">
+                <p>{{ entry.text }}</p>
+                <a v-if="entry.articleTitle" class="chat-article" :href="'#/article/' + entry.articleId" @click.exact.prevent="go('article', entry.articleId)">
+                  <span><strong>{{ entry.articleTitle }}</strong><small>{{ l('查看完整帮助文章', 'Read the full help article') }}</small></span>
+                  <AppIcon name="chevron" />
+                </a>
+              </div>
+            </li>
+          </template>
+          <li v-if="actionBusy" class="chat-message" role="status">
+            <span class="support-avatar" aria-hidden="true"><MenuIcon name="headset" /></span>
+            <div class="chat-bubble chat-typing" :aria-label="l('正在等待客服回复', 'Waiting for a reply')"><i></i><i></i><i></i></div>
+          </li>
+          <li v-if="actionError || (chatRetry && !actionBusy)" class="chat-status" :role="actionError ? 'alert' : 'status'">{{ actionError || l('正在等待客服回复', 'Waiting for a reply') }}
             <button v-if="chatRetry && !actionBusy" class="text-button" @click="sendChat(true)">{{ l('重试', 'Retry') }}</button>
           </li>
         </ul>
         <form class="chat-form" @submit.prevent="sendChat()">
-          <input ref="chatInput" v-model="chatText" :placeholder="l('输入你的问题', 'Enter your message')" :aria-label="l('输入你的问题', 'Enter your message')" maxlength="500" />
-          <button class="button button-primary" :disabled="!chatText.trim() || actionBusy">{{ l('发送', 'Send') }}</button>
+          <input ref="chatInput" v-model="chatText" :placeholder="l('输入你的问题', 'Enter your message')" :aria-label="l('输入你的问题', 'Enter your message')"
+            :readonly="guestSupport && actionBusy" autocomplete="off" enterkeyhint="send" maxlength="500" />
+          <button class="button button-primary chat-send" type="submit" :aria-label="l('发送', 'Send')" :disabled="!chatText.trim() || actionBusy"><AppIcon name="chevron" /></button>
         </form>
       </section>
     </template>
@@ -485,6 +548,7 @@ function moreRecent() {
 <style src="./events.css"></style>
 
 <style src="./team.css"></style>
+<style src="./support.css"></style>
 
 <style scoped>
 :global(html:has(.egg-page)) { background: #0b291e; }

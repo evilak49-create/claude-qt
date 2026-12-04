@@ -35,7 +35,7 @@
 .stats-list dd { font-weight: 650; text-align: end; overflow-wrap: anywhere; }
 .form-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 13px; }
 .form-stack label, .filters label { display: grid; gap: 5px; font-size: 14px; }
-.form-stack input:not([type="checkbox"]), .form-stack textarea, .filters input, .filters select, .chat-form input, .quantity input {
+.form-stack input:not([type="checkbox"]), .form-stack textarea, .filters input, .filters select, .quantity input {
   min-width: 0; width: 100%; min-height: var(--touch-size); padding: 9px 10px; background: var(--page);
   border: 1px solid var(--line); border-radius: 9px; color: inherit; font: inherit; font-size: 16px;
 }
@@ -68,7 +68,7 @@ html:has(.sheet[open]) { overflow: hidden; }
 .appearance-option:has(:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .member-head { display: flex; align-items: center; gap: 10px; }
-.member-head .app-icon, .support-avatar .app-icon { width: 36px; height: 36px; }
+.member-head .app-icon { width: 36px; height: 36px; }
 .member-head strong { overflow-wrap: anywhere; }
 .profile-copy { display: grid; flex: none; place-items: center; width: var(--touch-size); height: var(--touch-size); margin-inline-start: auto; background: var(--subtle); border: 1px solid var(--line); border-radius: 9px; }
 .member-head .profile-copy .app-icon { width: 18px; height: 18px; }
@@ -85,14 +85,6 @@ html:has(.sheet[open]) { overflow: hidden; }
 .info-list { list-style: none; margin: 0; padding: 0; }
 .info-list li { padding: 9px 0; }
 .info-list li + li { border-top: 1px solid var(--line); }
-.chat-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; min-height: 0; height: calc(var(--chat-viewport, 100dvh) - 12px - var(--safe-bottom)); }
-.main.standalone-page:has(.chat-layout) { padding-bottom: calc(12px + var(--safe-bottom)); }
-.chat-layout .page-title { position: relative; }
-.chat-messages { overflow-y: auto; min-height: 0; margin: 0; padding: 8px 2px; list-style: none; }
-.chat-messages li { width: fit-content; max-width: 87%; padding: 9px 11px; margin: 0 0 8px; border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; }
-.chat-messages .own { margin-inline-start: auto; background: var(--selected-surface); }
-.chat-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
-.support-avatar { flex: none; }
 
 @media (min-width: 800px) {
   #app:has(> .main:not(.home-page)) {

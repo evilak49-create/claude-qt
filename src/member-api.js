@@ -43,6 +43,7 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
     const error = new Error(server.languagePack[copyKey] ?? fallback)
     error.status = response.status
     error.code = result.code
+    error.fields = result.errors
     error.details = result.data
     throw error
   }

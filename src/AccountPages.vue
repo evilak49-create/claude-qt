@@ -7,7 +7,7 @@ import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
 import { member } from './demo-data.js'
 import { demo } from './demo-platform.js'
-import { api, assetUrl, authenticate, endSession, live, server, useRemote } from './member-api.js'
+import { api, assetUrl, endSession, live, server, useRemote } from './member-api.js'
 
 const { route, go, l, local, t, money, state, balance, locale, inviteUrl, copyText, notify, passwordDigest, signOut } = demo
 const accountLinks = [
@@ -24,12 +24,9 @@ const settingsLinks = [
 const loggingOut = ref(false)
 const error = ref('')
 const pending = ref(false)
-const account = ref(live ? '' : member.account)
 const current = ref('')
 const newPassword = ref('')
 const confirmation = ref('')
-const invite = ref(new URLSearchParams(location.search).get('invite') || '')
-const afterAuth = computed(() => route.value.id === 'support' ? 'support' : 'home')
 const defaultPassword = 'RentDemo123!'
 const remote = useRemote(() => ['profile', 'about'].includes(route.value.name) ? locale.value : null, async (language) => {
   if (route.value.name === 'about') return (await api('content', { query: { language } })).about.body
@@ -142,30 +139,6 @@ async function saveAvatar(reset = false) {
 
 async function matchesPassword(password) {
   return state.passwordDigest ? await passwordDigest(password) === state.passwordDigest : password === defaultPassword
-}
-
-async function login() {
-  if (pending.value) return
-  pending.value = true
-  error.value = ''
-  try {
-    if (live) {
-      const registering = route.value.name === 'register'
-      await authenticate(registering ? 'register' : 'login', registering
-        ? { phone: account.value.trim(), password: current.value, password_confirmation: confirmation.value, invite_code: invite.value.trim() || undefined }
-        : { phone: account.value.trim(), password: current.value })
-      go(afterAuth.value, '', true)
-      return
-    }
-    if (![member.account, 'rental-demo'].includes(account.value.trim()) || !await matchesPassword(current.value)) {
-      error.value = l('本地测试账号或密码不正确', 'Incorrect local test username or password')
-      return
-    }
-    state.signedIn = true
-    go('home', '', true)
-  } catch (failure) {
-    error.value = live ? failure.message : l('登录失败，请重试', 'Sign-in failed. Try again.')
-  } finally { pending.value = false }
 }
 
 async function changePassword() {
@@ -374,25 +347,6 @@ async function clearCache() {
         <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
         <button class="button button-primary" :disabled="pending">{{ l('保存', 'Save') }}</button>
       </form>
-    </template>
-    <template v-else>
-      <PageTitle :title="route.name === 'register' ? l('注册租赁网', 'Create your RentHub account') : l('登录租赁网', 'Sign in to RentHub')" root />
-      <div class="detail-banner">
-        <span class="detail-icon"><AppIcon name="logo" /></span>
-        <strong>{{ t('brand') }}</strong>
-      </div>
-      <form class="detail-form form-stack" @submit.prevent="login">
-        <p v-if="!live" class="inline-message">{{ l('请使用本地测试账号登录。', 'Sign in with your local test account.') }} <strong v-if="!state.passwordDigest">{{ defaultPassword }}</strong></p>
-        <label>{{ live ? l('手机号（含区号）', 'Phone number with country code') : l('会员账号', 'Member account') }}<input v-model="account" :inputmode="live ? 'tel' : 'text'" autocomplete="username" required /></label>
-        <label>{{ l('密码', 'Password') }}<input v-model="current" type="password" :autocomplete="route.name === 'register' ? 'new-password' : 'current-password'" required /></label>
-        <template v-if="route.name === 'register'">
-          <label>{{ l('确认密码', 'Confirm password') }}<input v-model="confirmation" type="password" autocomplete="new-password" required /></label>
-          <label>{{ l('邀请码（选填）', 'Invite code (optional)') }}<input v-model="invite" maxlength="24" autocomplete="off" /></label>
-        </template>
-        <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
-        <button class="button button-primary" :disabled="pending">{{ route.name === 'register' ? l('注册', 'Register') : l('登录', 'Sign in') }}</button>
-      </form>
-      <button v-if="live" class="text-button" @click="go(route.name === 'register' ? 'login' : 'register', afterAuth === 'support' ? 'support' : '')">{{ route.name === 'register' ? l('已有账号，去登录', 'Sign in to an existing account') : l('注册新账号', 'Create an account') }}</button>
     </template>
   </section>
 </template>
