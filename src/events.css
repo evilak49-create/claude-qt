@@ -93,57 +93,81 @@
   gap: 10px;
 }
 
-.events-tasks-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.events-tasks-header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.events-tasks-header h2 { color: var(--muted); font-size: 18px; }
+.events-tasks-header .events-task-status {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 750;
 }
 
-.events-tasks-header h2 { font-size: 19px; }
 .events-task {
+  --ticket-stub: clamp(78px, 28%, 132px);
+  position: relative;
   display: grid;
-  gap: 11px;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  padding: 12px;
+  overflow: hidden;
   border: 1px solid var(--event-border);
   border-radius: var(--event-radius);
-  background: var(--event-card);
+  background: var(--surface);
 }
+.events-task:has(.events-task-stub) { grid-template-columns: var(--ticket-stub) minmax(0, 1fr); }
+.events-task:has(.events-task-stub)::before,
+.events-task:has(.events-task-stub)::after {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: var(--ticket-stub);
+  width: 20px;
+  height: 20px;
+  margin-inline-start: -10px;
+  border: 1px solid var(--event-border);
+  border-radius: 50%;
+  background: var(--page);
+  pointer-events: none;
+  content: '';
+}
+.events-task::before { top: -11px; }
+.events-task::after { bottom: -11px; }
 
-.events-task[data-status="claimable"] { border-color: color-mix(in srgb, var(--accent-text) 55%, var(--event-border)); }
-
-.events-task-header {
+.events-task-stub {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
-  align-items: start;
-  gap: 6px;
-}
-
-.events-task-header h3 { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
-.events-task-header p { margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.35; }
-.events-task-reward {
-  color: var(--accent-text);
-  font-size: clamp(16px, 5.1vw, 23px);
-  line-height: 1.15;
-  font-variant-numeric: tabular-nums;
+  align-content: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 12px 5px;
+  border-inline-end: 1px dashed var(--event-border);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
   overflow-wrap: anywhere;
-  text-align: end;
 }
+.events-task[data-status="claimable"] .events-task-stub { border-inline-end: 0; background: var(--accent); color: var(--on-accent); }
+.events-task-reward { color: var(--accent-text); font-size: clamp(15px, 5.2vw, 24px); font-weight: 810; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.events-task[data-status="claimable"] .events-task-reward { color: inherit; }
+
+.events-task-body { display: grid; align-content: start; gap: 10px; min-width: 0; padding: 14px clamp(12px, 4vw, 19px); }
+.events-task-header h3 { margin: 0; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.events-task-header p { margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 1.35; }
 
 .events-task-progress {
   display: grid;
-  gap: 6px;
-  padding: 7px 9px;
-  border-radius: 10px;
-  background: var(--neon-project-footer);
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
+.events-task-progress progress { display: block; width: 100%; height: 7px; appearance: none; border: 0; border-radius: 999px; background: var(--subtle); }
+.events-task-progress progress::-webkit-progress-bar { border-radius: 999px; background: var(--subtle); }
+.events-task-progress progress::-webkit-progress-value { border-radius: 999px; background: var(--accent); }
+.events-task-progress progress::-moz-progress-bar { border-radius: 999px; background: var(--accent); }
+.events-task-body .button { min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 750; }
+.events-task-invite { display: flex; align-items: center; justify-self: start; gap: 3px; padding-inline: 0; color: var(--muted); font-size: 13px; text-align: start; }
+.events-task-invite .app-icon { width: 14px; height: 14px; filter: var(--control-icon-filter); }
 
-.events-task-progress > div { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
-.events-task-progress > div span { color: var(--muted); }
-.events-task-progress progress { display: block; width: 100%; height: 6px; }
-.events-task-action { display: flex; justify-content: flex-end; }
-.events-task-action .button { min-height: 44px; font-size: 13px; }
 .events-task-status {
   width: fit-content;
   padding: 4px 8px;
@@ -152,11 +176,7 @@
   color: var(--muted);
   font-size: 12px;
 }
-
-.events-task-status[data-status="claimable"], .events-task-status[data-status="completed"] {
-  background: var(--positive-surface);
-  color: var(--positive);
-}
+.events-task-status[data-status="completed"] { background: var(--positive-surface); color: var(--positive); }
 
 @media (min-width: 800px) {
   .events-promotions { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }

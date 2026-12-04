@@ -54,7 +54,7 @@ const taskCards = computed(() => tiers.map((task) => {
   if (live) return { ...task, ...payload.value?.[task.id] }
   const { step, count } = state.tasks[task.id]
   const tier = task.steps[step]
-  return { ...task, position: step + 1, progress: count, target: tier?.[0], reward_cents: tier?.[1], status: !tier ? 'completed' : count >= tier[0] ? 'claimable' : 'in_progress' }
+  return { ...task, position: step + 1, total_tiers: task.steps.length, progress: count, target: tier?.[0], reward_cents: tier?.[1], status: !tier ? 'completed' : count >= tier[0] ? 'claimable' : 'in_progress' }
 }))
 const claimableTasks = computed(() => taskCards.value.filter(({ status }) => status === 'claimable').length)
 const egg = computed(() => live ? payload.value?.round : {
@@ -66,7 +66,7 @@ const canShare = typeof navigator.share === 'function'
 const eggGame = ref(null)
 const eggCredit = ref(0)
 const lastEggAward = ref(null)
-const eggInviteFeedback = ref('')
+const inviteFeedback = ref('')
 let pageUnmounted = false
 let poll
 const actionBusy = ref(false)
@@ -96,7 +96,7 @@ const messages = computed(() => live ? (payload.value?.messages ?? []).map((entr
 async function crush() {
   if (hitting.value || !egg.value) return
   if (!egg.value.chances) {
-    openEggInvite('eggNoChances')
+    openInvite('eggNoChances')
     return
   }
   actionError.value = ''
@@ -164,23 +164,28 @@ async function claim(kind) {
   finally { actionBusy.value = false }
 }
 
-function openEggInvite(view = 'invite') {
-  eggInviteFeedback.value = ''
+function openInvite(view = 'invite') {
+  inviteFeedback.value = ''
   panel.value = view
 }
 
-function copyEggInvite() {
-  return copyText(shareUrl.value, l('邀请链接已复制', 'Invite link copied'), (message) => { eggInviteFeedback.value = message })
+function copyInvite() {
+  return copyText(shareUrl.value, l('邀请链接已复制', 'Invite link copied'), (message) => { inviteFeedback.value = message })
+}
+
+function inviteForTask() {
+  if (shareUrl.value) openInvite()
+  else go('profile')
 }
 
 async function share() {
   if (!shareUrl.value) return
   if (!canShare) {
-    openEggInvite()
+    openInvite()
     return
   }
   try { await navigator.share({ title: t('brand'), url: shareUrl.value }) } catch (error) {
-    if (error.name !== 'AbortError') eggInviteFeedback.value = l('分享失败，请复制链接', 'Sharing failed. Copy the link instead.')
+    if (error.name !== 'AbortError') inviteFeedback.value = l('分享失败，请复制链接', 'Sharing failed. Copy the link instead.')
   }
 }
 
@@ -244,6 +249,20 @@ function moreRecent() {
   <section class="page-stack" :class="{ 'events-hub': route.name === 'events', 'team-page': route.name === 'team', 'egg-page': route.name === 'egg' }">
     <LoadState v-if="live && !['events', 'team', 'support'].includes(route.name)" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
     <p v-if="actionError && !['events', 'team', 'support'].includes(route.name)" class="inline-message danger" role="alert">{{ actionError }}</p>
+    <DialogSheet v-if="panel === 'invite' || panel === 'eggNoChances'" class="activity-invite-sheet" :class="{ 'egg-sheet egg-invite-sheet': route.name === 'egg' }"
+      :title="panel === 'eggNoChances' ? l('暂无砸蛋机会', 'No chances left') : l('邀请好友', 'Invite friends')" @close="panel = ''">
+      <p v-if="panel === 'eggNoChances'" class="activity-invite-message">{{ l('当前没有砸蛋机会，邀请好友加入即可获得砸蛋机会', 'You have no chances left. Invite friends to join to earn more chances.') }}</p>
+      <p v-if="shareUrl" class="address activity-invite-link">{{ shareUrl }}</p>
+      <div class="activity-invite-actions">
+        <button class="button button-primary" type="button" :disabled="!shareUrl" @click="copyInvite">{{ l('复制链接', 'Copy link') }}</button>
+        <button v-if="panel === 'eggNoChances' || canShare" class="button button-secondary" type="button" :disabled="!shareUrl" @click="share">
+          {{ panel === 'eggNoChances' ? l('邀请好友', 'Invite friends') : l('分享链接', 'Share link') }}
+        </button>
+      </div>
+      <p v-if="inviteFeedback" class="activity-invite-message" role="status">{{ inviteFeedback }}</p>
+      <button v-if="!live && route.name === 'egg' && panel === 'invite'" class="button button-secondary full" @click="state.egg.attempts++; panel = ''; notify(l('已添加本地测试好友，砸蛋机会 +1', 'Local test friend added. One attempt added.'))">{{ l('添加测试好友', 'Add test friend') }}</button>
+    </DialogSheet>
+
     <template v-if="route.name === 'events'">
       <PageTitle :title="t('events')" root />
       <nav class="events-promotions" :aria-label="l('活动入口', 'Promotions')">
@@ -275,33 +294,35 @@ function moreRecent() {
         <p v-if="actionError" class="inline-message danger" role="alert">{{ actionError }}</p>
         <div v-if="!live || payload" class="events-task-grid">
           <article v-for="task in taskCards" :key="task.id" class="events-task" :data-status="task.status">
-            <div class="events-task-header">
-              <div>
+            <div v-if="task.target" class="events-task-stub">
+              <strong class="events-task-reward">{{ money(task.reward_cents) }}</strong>
+              <span>{{ task.total_tiers
+                ? l('第 {position}/{total} 档', 'Tier {position}/{total}', { position: task.position, total: task.total_tiers })
+                : l('第 {position} 档', 'Tier {position}', { position: task.position }) }}</span>
+            </div>
+            <div class="events-task-body">
+              <header class="events-task-header">
                 <h3>{{ local(task.name) }}</h3>
                 <p>{{ local(task.rule) }}</p>
-              </div>
-              <strong v-if="task.target" class="events-task-reward">+{{ money(task.reward_cents) }}</strong>
-            </div>
-
-            <template v-if="task.target">
-              <div class="events-task-progress">
-                <div>
-                  <span>{{ l('档位', 'Tier') }} {{ task.position }}</span>
-                  <strong>{{ task.progress }} / {{ task.target }}</strong>
+              </header>
+              <template v-if="task.target">
+                <div class="events-task-progress">
+                  <progress :value="task.progress" :max="task.target" :aria-label="local(task.name)" />
+                  <strong>{{ task.progress }}/{{ task.target }}</strong>
                 </div>
-                <progress :value="task.progress" :max="task.target" :aria-label="local(task.name)" />
-              </div>
-              <div class="events-task-action">
                 <button v-if="task.status === 'claimable'" class="button button-primary" type="button" :disabled="actionBusy" @click="claim(task.id)">
-                  {{ actionBusy ? l('领取中…', 'Claiming…') : l('领取奖励', 'Claim reward') }}
+                  {{ actionBusy ? l('领取中…', 'Claiming…') : l('立即领取', 'Claim now') }}
                 </button>
-                <span v-else class="events-task-status">{{ l('进行中', 'In progress') }}</span>
-              </div>
-            </template>
-            <p v-else-if="task.status === 'completed'" class="events-task-status" data-status="completed">
-              {{ l('全部奖励已领取', 'All rewards claimed') }}
-            </p>
-            <p v-else-if="task.status === 'unconfigured'" class="events-task-status">{{ l('活动暂未开放', 'Activity unavailable') }}</p>
+                <button v-else class="text-button events-task-invite" type="button" @click="inviteForTask">
+                  <span>{{ l('还差 {count} 人，去邀请', '{count} more needed. Invite friends', { count: task.target - task.progress }) }}</span>
+                  <AppIcon name="chevron" />
+                </button>
+              </template>
+              <p v-else-if="task.status === 'completed'" class="events-task-status" data-status="completed">
+                {{ l('全部奖励已领取', 'All rewards claimed') }}
+              </p>
+              <p v-else-if="task.status === 'unconfigured'" class="events-task-status">{{ l('活动暂未开放', 'Activity unavailable') }}</p>
+            </div>
           </article>
         </div>
       </section>
@@ -386,7 +407,7 @@ function moreRecent() {
         <button class="text-button contest-rules-trigger" type="button" aria-haspopup="dialog" @click="panel = 'eggRules'">{{ l('规则', 'Rules') }}</button>
       </PageTitle>
       <EggGame v-if="egg" ref="eggGame" :round="egg" :winners="eggWinners" :hitting="hitting" :can-invite="!!shareUrl"
-        :credited-cents="eggCredit" :last-award="lastEggAward" @smash="crush" @invite="openEggInvite()" @withdraw="go('withdraw')" />
+        :credited-cents="eggCredit" :last-award="lastEggAward" @smash="crush" @invite="openInvite()" @withdraw="go('withdraw')" />
       <DialogSheet v-if="panel === 'eggRules'" :title="l('砸金蛋规则', 'Golden egg rules')" class="activity-rules-sheet egg-sheet" @close="panel = ''">
         <ul class="contest-rules-list">
           <li>{{ l('每邀请一位好友注册，可获得一次砸金蛋机会。', 'Each friend who signs up through your invite earns you one smash.') }}</li>
@@ -394,19 +415,7 @@ function moreRecent() {
           <li>{{ l('奖励入账后自动开启下一轮，本轮未用机会清零。', 'A new round starts after payout, and unused chances from the previous round expire.') }}</li>
         </ul>
       </DialogSheet>
-      <DialogSheet v-if="panel === 'invite' || panel === 'eggNoChances'" class="egg-sheet egg-invite-sheet"
-        :title="panel === 'eggNoChances' ? l('暂无砸蛋机会', 'No chances left') : l('邀请好友', 'Invite friends')" @close="panel = ''">
-        <p v-if="panel === 'eggNoChances'" class="egg-invite-message">{{ l('当前没有砸蛋机会，邀请好友加入即可获得砸蛋机会', 'You have no chances left. Invite friends to join to earn more chances.') }}</p>
-        <p v-if="shareUrl" class="address egg-invite-link">{{ shareUrl }}</p>
-        <div class="egg-invite-actions">
-          <button class="button button-primary" type="button" :disabled="!shareUrl" @click="copyEggInvite">{{ l('复制链接', 'Copy link') }}</button>
-          <button v-if="panel === 'eggNoChances' || canShare" class="button button-secondary" type="button" :disabled="!shareUrl" @click="share">
-            {{ panel === 'eggNoChances' ? l('邀请好友', 'Invite friends') : l('分享链接', 'Share link') }}
-          </button>
-        </div>
-        <p v-if="eggInviteFeedback" class="egg-invite-message" role="status">{{ eggInviteFeedback }}</p>
-        <button v-if="!live && panel === 'invite'" class="button button-secondary full" @click="state.egg.attempts++; panel = ''; notify(l('已添加本地测试好友，砸蛋机会 +1', 'Local test friend added. One attempt added.'))">{{ l('添加测试好友', 'Add test friend') }}</button>
-      </DialogSheet>
+
     </template>
 
     <template v-else-if="route.name === 'help'">
@@ -474,11 +483,11 @@ function moreRecent() {
 }
 .egg-sheet { border-color: var(--secondary-line); background: linear-gradient(160deg, #174630, #0b291e 78%); }
 .egg-sheet :deep(.sheet-header) { background: #174630; color: var(--accent-text); }
-.egg-invite-sheet { inset: 0; width: min(calc(100% - 32px), 400px); margin: auto; border-radius: 16px; }
-.egg-invite-sheet :deep(.sheet-body) { padding-bottom: 16px; }
-.egg-invite-message { margin-block: 5px 11px; color: var(--muted); }
-.egg-invite-link { margin-block: 0 11px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--secondary-surface); font-size: 13px; }
-.egg-invite-actions { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
+.activity-invite-sheet { inset: 0; width: min(calc(100% - 32px), 400px); margin: auto; border-radius: 16px; }
+.activity-invite-sheet :deep(.sheet-body) { padding-bottom: 16px; }
+.activity-invite-message { margin-block: 5px 11px; color: var(--muted); }
+.activity-invite-link { margin-block: 0 11px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--secondary-surface); font-size: 13px; }
+.activity-invite-actions { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
 .contest-rules-trigger { min-inline-size: var(--touch-size); font-weight: 650; }
 .contest-rules-list { display: grid; gap: 8px; margin: 0; padding-inline-start: 1.25em; color: var(--muted); line-height: 1.65; }
 @media (prefers-reduced-motion: no-preference) {
