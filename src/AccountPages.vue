@@ -9,11 +9,17 @@ import { member } from './demo-data.js'
 import { demo } from './demo-platform.js'
 import { api, assetUrl, authenticate, endSession, live, server, useRemote } from './member-api.js'
 
-const { route, go, l, t, money, state, balance, locale, inviteUrl, copyText, notify, passwordDigest, signOut } = demo
-const groups = [
-  [['payout-account', '收款账户', 'Payout account'], ['ledger', '资金明细', 'Balance history']],
-  [['rental-records', '出租记录', 'Rental records'], ['investment-records', '投资记录', 'Investment records']],
-  [['help', '帮助中心', 'Help center'], ['about', '关于我们', 'About us'], ['security', '安全中心', 'Security center']],
+const { route, go, l, local, t, money, state, balance, locale, inviteUrl, copyText, notify, passwordDigest, signOut } = demo
+const accountLinks = [
+  { id: 'payout-account', icon: 'wallet', label: ['收款账户', 'Payout account'] },
+  { id: 'ledger', icon: 'coins', label: ['资金明细', 'Balance history'] },
+  { id: 'rental-records', icon: 'layers', label: ['出租记录', 'Rental records'] },
+  { id: 'investment-records', icon: 'trend', label: ['投资记录', 'Investment records'] },
+]
+const settingsLinks = [
+  { id: 'security', icon: 'shield', label: ['安全中心', 'Security center'] },
+  { id: 'help', icon: 'book', label: ['帮助中心', 'Help center'] },
+  { id: 'about', icon: 'info', label: ['关于我们', 'About us'] },
 ]
 const loggingOut = ref(false)
 const error = ref('')
@@ -55,8 +61,8 @@ async function login() {
       go(afterAuth.value, '', true)
       return
     }
-    if (account.value.trim() !== member.account || !await matchesPassword(current.value)) {
-      error.value = l('演示账号或密码不正确', 'Incorrect demo username or password')
+    if (![member.account, 'rental-demo'].includes(account.value.trim()) || !await matchesPassword(current.value)) {
+      error.value = l('本地测试账号或密码不正确', 'Incorrect local test username or password')
       return
     }
     state.signedIn = true
@@ -126,50 +132,107 @@ async function clearCache() {
 </script>
 
 <template>
-  <section class="page-stack">
+  <section class="page-stack" :class="{ 'profile-page': route.name === 'profile' }">
     <template v-if="route.name === 'profile'">
       <PageTitle :title="t('profile')" root />
       <LoadState v-if="live" :busy="remote.busy.value && !server.profile" :error="remote.error.value" @retry="remote.reload" />
-      <section class="panel-card member-head">
-        <img v-if="photo" class="app-icon" :src="photo" alt="" /><AppIcon v-else name="user" /><div><p class="small muted">{{ l('会员账号', 'Member account') }}</p><strong>{{ live ? server.profile?.phone ?? '—' : member.account }}</strong></div>
-        <button class="profile-copy" type="button" :disabled="!inviteUrl" :aria-label="l('复制邀请链接', 'Copy invite link')" @click="copyText(inviteUrl, l('邀请链接已复制', 'Invite link copied'))"><AppIcon name="layers" /></button>
+
+      <section class="profile-overview" :aria-label="l('账户概览', 'Account overview')">
+        <div class="profile-member">
+          <span class="profile-avatar">
+            <img v-if="photo" class="app-icon profile-avatar-photo" :src="photo" alt="" />
+            <AppIcon v-else name="user" />
+          </span>
+          <div class="profile-member-info">
+            <p>{{ l('会员账号', 'Member account') }}</p>
+            <strong>{{ live ? server.profile?.phone ?? '—' : member.account }}</strong>
+          </div>
+          <button
+            class="profile-invite"
+            type="button"
+            :disabled="!inviteUrl"
+            :aria-label="l('复制邀请链接', 'Copy invite link')"
+            @click="copyText(inviteUrl, l('邀请链接已复制', 'Invite link copied'))"
+          >
+            <AppIcon name="layers" />
+            {{ l('复制邀请', 'Copy invite') }}
+          </button>
+        </div>
+
+        <div class="profile-wallet">
+          <dl>
+            <dt>{{ t('balance') }}</dt>
+            <dd>{{ live && !server.profile ? '—' : money(balance) }} <small v-if="!live || server.profile">USD</small></dd>
+          </dl>
+          <div class="action-row profile-wallet-actions">
+            <button class="button button-primary" type="button" @click="go('deposit')"><AppIcon name="deposit" />{{ t('deposit') }}</button>
+            <button class="button button-secondary" type="button" @click="go('withdraw')"><AppIcon name="withdraw" />{{ t('withdraw') }}</button>
+          </div>
+        </div>
       </section>
-      <section class="panel-card">
-        <p class="small muted">{{ t('balance') }}</p><strong class="big-number">{{ live && !server.profile ? '—' : money(balance) }} <small class="small muted">USD</small></strong>
-        <div class="action-row"><button class="button button-primary" @click="go('deposit')">{{ t('deposit') }}</button><button class="button button-secondary" @click="go('withdraw')">{{ t('withdraw') }}</button></div>
+
+      <section class="profile-section" aria-labelledby="profile-records-heading">
+        <h2 id="profile-records-heading">{{ l('资金与记录', 'Funds and records') }}</h2>
+        <div class="profile-shortcuts">
+          <button v-for="item in accountLinks" :key="item.id" class="profile-shortcut" type="button" @click="go(item.id)">
+            <span class="profile-menu-icon"><AppIcon :name="item.icon" /></span>
+            <span>{{ local(item.label) }}</span>
+            <AppIcon name="chevron" class="profile-menu-arrow" />
+          </button>
+        </div>
       </section>
-      <section v-for="(group, number) in groups" :key="number" class="panel-card menu-list">
-        <button v-for="[id, zh, en] in group" :key="id" class="menu-link" @click="go(id)">{{ l(zh, en) }}<AppIcon name="chevron" /></button>
+
+      <section class="profile-section" aria-labelledby="profile-settings-heading">
+        <h2 id="profile-settings-heading">{{ l('账户与支持', 'Account and support') }}</h2>
+        <div class="profile-settings">
+          <button v-for="item in settingsLinks" :key="item.id" class="profile-setting" type="button" @click="go(item.id)">
+            <span class="profile-menu-icon"><AppIcon :name="item.icon" /></span>
+            <span>{{ local(item.label) }}</span>
+            <AppIcon name="chevron" class="profile-menu-arrow" />
+          </button>
+          <div class="profile-setting profile-appearance">
+            <span class="profile-menu-icon"><AppIcon name="logo" /></span>
+            <AppearanceButton menu />
+          </div>
+        </div>
       </section>
-      <section class="panel-card menu-list">
-        <AppearanceButton menu />
-      </section>
-      <button class="button button-secondary full" @click="loggingOut = true">{{ l('退出账号', 'Sign out') }}</button>
+
+      <button class="button button-secondary full profile-sign-out" type="button" @click="loggingOut = true">{{ l('退出账号', 'Sign out') }}</button>
       <DialogSheet v-if="loggingOut" :title="l('退出账号', 'Sign out')" @close="loggingOut = false">
         <p>{{ l('确定要退出当前账号吗？', 'Sign out of this account?') }}</p>
         <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
-        <div class="action-row"><button class="button button-secondary" @click="loggingOut = false">{{ l('取消', 'Cancel') }}</button><button class="button button-primary" :disabled="pending" @click="logout">{{ l('确认退出', 'Sign out') }}</button></div>
+        <div class="action-row">
+          <button class="button button-secondary" type="button" @click="loggingOut = false">{{ l('取消', 'Cancel') }}</button>
+          <button class="button button-primary" type="button" :disabled="pending" @click="logout">{{ l('确认退出', 'Sign out') }}</button>
+        </div>
       </DialogSheet>
     </template>
     <template v-else-if="route.name === 'about'">
       <PageTitle :title="l('关于我们', 'About us')" fallback="profile" />
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <section v-if="!live || remote.data.value" class="panel-card">
-        <h2>{{ t('brand') }}</h2>
-        <p class="content-copy">{{ live ? remote.data.value.text : l('租赁网为会员提供账号出租、投资和收益明细。出租项目按月签约，审核通过后按天结算租金。', 'RentHub gives members an overview of account rentals, investments and earnings. Rental projects use monthly contracts with daily payouts after approval.') }}</p>
+      <section v-if="!live || remote.data.value" class="detail-document">
+        <header class="detail-banner">
+          <span class="detail-icon"><AppIcon name="logo" /></span>
+          <h2>{{ t('brand') }}</h2>
+        </header>
+        <p class="content-copy detail-article-copy">{{ live ? remote.data.value.text : l('租赁网为会员提供账号出租、投资和收益明细。出租项目按月签约，审核通过后按天结算租金。', 'RentHub gives members an overview of account rentals, investments and earnings. Rental projects use monthly contracts with daily payouts after approval.') }}</p>
       </section>
     </template>
     <template v-else-if="route.name === 'security'">
       <PageTitle :title="l('安全中心', 'Security center')" fallback="profile" />
-      <section class="panel-card menu-list">
-        <button class="menu-link" @click="go('password')">{{ l('修改密码', 'Change password') }}<AppIcon name="chevron" /></button>
-        <button class="menu-link" @click="clearCache">{{ l('清理缓存', 'Clear cache') }}<AppIcon name="chevron" /></button>
+      <section class="detail-panel detail-link-list">
+        <button class="menu-link" type="button" @click="go('password')">
+          <span class="detail-icon"><AppIcon name="shield" /></span><span>{{ l('修改密码', 'Change password') }}</span><AppIcon name="chevron" />
+        </button>
+        <button class="menu-link" type="button" @click="clearCache">
+          <span class="detail-icon"><AppIcon name="layers" /></span><span>{{ l('清理缓存', 'Clear cache') }}</span><AppIcon name="chevron" />
+        </button>
       </section>
     </template>
     <template v-else-if="route.name === 'password'">
       <PageTitle :title="l('修改密码', 'Change password')" fallback="security" />
-      <form class="panel-card form-stack" @submit.prevent="changePassword">
-        <p v-if="!live && !state.passwordDigest" class="small muted">{{ l('演示初始密码', 'Initial demo password') }} <strong>{{ defaultPassword }}</strong></p>
+      <form class="detail-form form-stack" @submit.prevent="changePassword">
+        <p v-if="!live && !state.passwordDigest" class="small muted">{{ l('初始测试密码', 'Initial test password') }} <strong>{{ defaultPassword }}</strong></p>
         <label>{{ l('当前密码', 'Current password') }}<input v-model="current" type="password" autocomplete="current-password" required /></label>
         <label>{{ l('新密码', 'New password') }}<input v-model="newPassword" type="password" autocomplete="new-password" required /></label>
         <label>{{ l('确认新密码', 'Confirm new password') }}<input v-model="confirmation" type="password" autocomplete="new-password" required /></label>
@@ -179,8 +242,12 @@ async function clearCache() {
     </template>
     <template v-else>
       <PageTitle :title="route.name === 'register' ? l('注册租赁网', 'Create your RentHub account') : l('登录租赁网', 'Sign in to RentHub')" root />
-      <form class="panel-card form-stack" @submit.prevent="login">
-        <p v-if="!live" class="inline-message">{{ l('本地演示账号。请使用演示凭据。', 'Local demo account. Use your demo credentials.') }} <strong v-if="!state.passwordDigest">{{ defaultPassword }}</strong></p>
+      <div class="detail-banner">
+        <span class="detail-icon"><AppIcon name="logo" /></span>
+        <strong>{{ t('brand') }}</strong>
+      </div>
+      <form class="detail-form form-stack" @submit.prevent="login">
+        <p v-if="!live" class="inline-message">{{ l('请使用本地测试账号登录。', 'Sign in with your local test account.') }} <strong v-if="!state.passwordDigest">{{ defaultPassword }}</strong></p>
         <label>{{ live ? l('手机号（含区号）', 'Phone number with country code') : l('会员账号', 'Member account') }}<input v-model="account" :inputmode="live ? 'tel' : 'text'" autocomplete="username" required /></label>
         <label>{{ l('密码', 'Password') }}<input v-model="current" type="password" :autocomplete="route.name === 'register' ? 'new-password' : 'current-password'" required /></label>
         <template v-if="route.name === 'register'">
@@ -194,3 +261,5 @@ async function clearCache() {
     </template>
   </section>
 </template>
+
+<style src="./profile.css"></style>

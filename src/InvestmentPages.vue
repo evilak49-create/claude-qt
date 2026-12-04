@@ -125,44 +125,84 @@ watch(remote.data, focusRecord)
 </script>
 
 <template>
-  <section class="page-stack">
+  <section class="page-stack" :class="{ 'investment-page': route.name === 'invest' }">
     <template v-if="route.name === 'invest'">
-      <PageTitle :title="t('invest')" root><button class="text-button" @click="go('investment-records')">{{ l('投资记录', 'Investment records') }}</button></PageTitle>
-      <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <p v-if="live && remote.data.value && !projects.length" class="empty-state">{{ l('暂无投资项目', 'No investment projects') }}</p>
-      <article v-for="project in projects" :key="project.id" class="panel-card">
-        <header class="project-header">
-          <span class="project-icon" :class="project.tone"><img v-if="project.iconUrl" class="app-icon" :src="project.iconUrl" alt="" /><AppIcon v-else :name="project.icon" /></span>
-          <div><h2>{{ local(project.name) }}</h2><p class="small muted">{{ l('每份每日到账', 'Daily payout per unit') }}</p><strong class="big-number">{{ money(project.daily) }}</strong></div>
-        </header>
-        <dl class="stats-list">
-          <div><dt>{{ l('每份投入', 'Cost per unit') }}</dt><dd>{{ money(project.price) }}</dd></div>
-          <div><dt>{{ t('days') }}</dt><dd>{{ project.days }} {{ t('unit') }}</dd></div>
-          <div><dt>{{ l('周期总到账（含本金）', 'Total payout per unit') }}</dt><dd>{{ money(project.daily * project.days) }}</dd></div>
+      <PageTitle :title="t('invest')" root><button class="text-button" type="button" @click="go('investment-records')">{{ l('投资记录', 'Investment records') }}</button></PageTitle>
+
+      <div class="investment-balance">
+        <dl>
+          <dt>{{ t('balance') }}</dt>
+          <dd>{{ live && !remote.data.value ? '—' : money(balance) }} <small>USD</small></dd>
         </dl>
-        <button class="button button-primary full" :disabled="!project.open" @click="buy(project)">{{ project.open ? t('invest') : l('暂未开放', 'Not open yet') }}</button>
-      </article>
-      <DialogSheet v-if="selected" :title="local(selected.name)" @close="close">
-        <label for="shares">{{ l('份数', 'Units') }}</label>
-        <div class="quantity">
-          <button :disabled="quantity <= 1" :aria-label="l('减少份数', 'Decrease units')" @click="drafts.invest.shares = String(quantity - 1)">−</button>
-          <input id="shares" v-model="drafts.invest.shares" inputmode="numeric" :maxlength="String(maxShares).length" />
-          <button :disabled="quantity >= maxShares" :aria-label="l('增加份数', 'Increase units')" @click="drafts.invest.shares = String(quantity + 1)">+</button>
+        <span class="investment-balance-icon" aria-hidden="true"><AppIcon name="wallet" /></span>
+      </div>
+
+      <section class="investment-offers" aria-labelledby="investment-offers-heading">
+        <h2 id="investment-offers-heading">{{ l('投资项目', 'Investment plans') }}</h2>
+        <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
+        <p v-if="live && remote.data.value && !projects.length" class="empty-state">{{ l('暂无投资项目', 'No investment projects') }}</p>
+        <div v-if="projects.length" class="investment-grid">
+          <article v-for="project in projects" :key="project.id" class="investment-card" :data-open="project.open">
+            <header class="investment-card-header">
+              <span class="investment-project-icon" :class="project.tone">
+                <img v-if="project.iconUrl" class="app-icon" :src="project.iconUrl" alt="" />
+                <AppIcon v-else :name="project.icon" />
+              </span>
+              <h3>{{ local(project.name) }}</h3>
+            </header>
+
+            <dl class="investment-payouts">
+              <div>
+                <dt>{{ l('每份每日到账', 'Daily payout per unit') }}</dt>
+                <dd>{{ money(project.daily) }}</dd>
+              </div>
+              <div>
+                <dt>{{ l('周期总到账（含本金）', 'Total payout per unit, incl. principal') }}</dt>
+                <dd>{{ money(project.daily * project.days) }}</dd>
+              </div>
+            </dl>
+
+            <footer class="investment-card-footer">
+              <dl class="investment-terms">
+                <div><dt>{{ l('每份投入', 'Cost per unit') }}</dt><dd>{{ money(project.price) }}</dd></div>
+                <div><dt>{{ t('days') }}</dt><dd>{{ project.days }} {{ t('unit') }}</dd></div>
+              </dl>
+              <button class="button button-primary" type="button" :disabled="!project.open" @click="buy(project)">
+                {{ project.open ? t('invest') : l('暂未开放', 'Not open yet') }}
+              </button>
+            </footer>
+          </article>
         </div>
-        <dl class="stats-list">
-          <div><dt>{{ l('本次投入', 'Total cost') }}</dt><dd>{{ money(quote.cost) }}</dd></div>
+      </section>
+
+      <DialogSheet v-if="selected" class="investment-order" :title="local(selected.name)" @close="close">
+        <div class="investment-order-controls">
+          <label for="shares">{{ l('份数', 'Units') }}</label>
+          <div class="quantity">
+            <button type="button" :disabled="quantity <= 1" :aria-label="l('减少份数', 'Decrease units')" @click="drafts.invest.shares = String(quantity - 1)">−</button>
+            <input id="shares" v-model="drafts.invest.shares" inputmode="numeric" :maxlength="String(maxShares).length" />
+            <button type="button" :disabled="quantity >= maxShares" :aria-label="l('增加份数', 'Increase units')" @click="drafts.invest.shares = String(quantity + 1)">+</button>
+          </div>
+        </div>
+
+        <dl class="stats-list investment-order-quote">
+          <div class="investment-order-cost"><dt>{{ l('本次投入', 'Total cost') }}</dt><dd>{{ money(quote.cost) }}</dd></div>
           <div><dt>{{ l('每日到账', 'Daily payout') }}</dt><dd>{{ money(quote.daily) }}</dd></div>
           <div><dt>{{ l('周期总到账（含本金）', 'Total payout incl. principal') }}</dt><dd>{{ money(quote.total) }}</dd></div>
           <div><dt>{{ t('balance') }}</dt><dd>{{ money(balance) }}</dd></div>
         </dl>
         <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
-        <button v-if="selected.open && quote.cost > balance" class="button button-primary full" :disabled="busy" @click="go('deposit')">{{ l('余额不足 · 去充值', 'Insufficient balance · Deposit') }}</button>
-        <button v-else class="button button-primary full" :disabled="!selected.open || !quantity || busy" @click="confirm">{{ selected.open ? l('确认投资', 'Confirm investment') : l('暂未开放', 'Not open yet') }}</button>
+        <button v-if="selected.open && quote.cost > balance" class="button button-primary full" type="button" :disabled="busy" @click="go('deposit')">
+          {{ l('余额不足 · 去充值', 'Insufficient balance · Deposit') }}
+        </button>
+        <button v-else class="button button-primary full" type="button" :disabled="!selected.open || !quantity || busy" @click="confirm">
+          {{ busy ? l('提交中…', 'Submitting…') : selected.open ? l('确认投资', 'Confirm investment') : l('暂未开放', 'Not open yet') }}
+        </button>
       </DialogSheet>
     </template>
     <template v-else>
       <PageTitle :title="l('投资记录', 'Investment records')" fallback="invest" />
-      <section class="panel-card form-stack">
+      <section class="detail-form form-stack">
         <div class="filters">
           <label>{{ l('状态', 'Status') }}<select v-model="statusFilter" @change="page = 1"><option value="all">{{ l('全部', 'All') }}</option><option v-for="(item, key) in status" :key="key" :value="key">{{ local(item) }}</option></select></label>
           <label>{{ l('时间', 'Date') }}<select v-model="dateFilter" @change="page = 1"><option value="today">{{ l('今天', 'Today') }}</option><option value="custom">{{ l('自选日期', 'Custom range') }}</option></select></label>
@@ -175,10 +215,10 @@ watch(remote.data, focusRecord)
       </section>
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
       <p v-if="!results.length && (!live || (!remote.busy.value && !remote.error.value))" class="empty-state">{{ dateFilter === 'today' ? l('今天暂无投资记录', 'No investments today') : l('所选范围暂无投资记录', 'No records in the selected range') }}</p>
-      <article v-for="record in results" :id="record.id" :key="record.id" class="panel-card record-card" :class="{ focused: record.id === route.id }">
+      <article v-for="record in results" :id="record.id" :key="record.id" class="detail-record record-card" :class="{ focused: record.id === route.id }">
         <div class="row-between"><h2>{{ local(record.name ?? findInvestment(record.project).name) }}</h2><span class="tag" :data-tone="statusTone[record.status]">{{ local(status[record.status]) }}</span></div>
         <p v-if="record.reason" class="small danger record-subline">{{ local(record.reason) }}</p>
-        <dl class="stats-list">
+        <dl class="detail-stat-grid">
           <div><dt>{{ l('投资份数', 'Units') }}</dt><dd>{{ record.shares }}</dd></div>
           <div><dt>{{ l('周期进度', 'Progress') }}</dt><dd>{{ record.elapsed }}/{{ record.days }} {{ t('unit') }}</dd></div>
           <div><dt>{{ l('已到账金额', 'Received') }}</dt><dd class="positive">{{ money(record.received) }}</dd></div>
@@ -189,3 +229,5 @@ watch(remote.data, focusRecord)
     </template>
   </section>
 </template>
+
+<style src="./investment.css"></style>

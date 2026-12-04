@@ -12,8 +12,8 @@ import { api, assetUrl, live, requestIdentity, server, useRemote } from './membe
 const { route, go, l, local, t, money, state, locale, dateTime, notify, clock, claimRank, claimTask, claimTeam, hitEgg, inviteUrl, copyText } = demo
 const panel = ref('')
 const activities = [
-  { id: 'agents', icon: 'trophy', tone: 'amber', description: ['邀请好友激活账号，参与排名', 'Invite friends to activate accounts and compete'] },
-  { id: 'egg', icon: 'egg', tone: 'rose', description: ['邀请好友，获得砸蛋机会', 'Invite friends to earn chances'] },
+  { id: 'agents', icon: 'trophy', description: ['邀请好友激活账号，参与排名', 'Invite friends to activate accounts and compete'] },
+  { id: 'egg', icon: 'egg', description: ['邀请好友，获得砸蛋机会', 'Invite friends to earn chances'] },
 ]
 const level = ref(0)
 const teamPage = ref(1)
@@ -62,6 +62,7 @@ const taskCards = computed(() => tiers.map((task) => {
   const tier = task.steps[step]
   return { ...task, position: step + 1, progress: count, target: tier?.[0], reward_cents: tier?.[1], status: !tier ? 'completed' : count >= tier[0] ? 'claimable' : 'in_progress' }
 }))
+const claimableTasks = computed(() => taskCards.value.filter(({ status }) => status === 'claimable').length)
 const egg = computed(() => live ? payload.value?.round : { chances: state.egg.attempts, progress_cents: state.egg.progress, target_cents: state.egg.target })
 const shareUrl = computed(() => live ? payload.value?.invite_url || inviteUrl.value : inviteUrl.value)
 const hitting = ref(false)
@@ -213,50 +214,124 @@ function moreRecent() {
 </script>
 
 <template>
-  <section class="page-stack" :aria-label="route.name === 'events' ? t('events') : undefined">
-    <PageTitle v-if="route.name === 'events'" :title="t('events')" root />
-    <nav v-if="route.name === 'events'" class="activity-entries" :aria-label="l('活动入口', 'Promotions')">
-      <button v-for="activity in activities" :key="activity.id" class="activity-entry" :class="activity.tone" type="button" @click="go(activity.id)">
-        <span class="activity-icon"><AppIcon :name="activity.icon" /></span>
-        <strong>{{ t(activity.id) }}</strong>
-        <span class="activity-description">{{ local(activity.description) }}</span>
-      </button>
-    </nav>
-    <LoadState v-if="live && route.name !== 'support'" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
-    <p v-if="actionError && route.name !== 'support'" class="inline-message danger" role="alert">{{ actionError }}</p>
+  <section class="page-stack" :class="{ 'events-hub': route.name === 'events', 'team-page': route.name === 'team' }">
+    <LoadState v-if="live && !['events', 'team', 'support'].includes(route.name)" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
+    <p v-if="actionError && !['events', 'team', 'support'].includes(route.name)" class="inline-message danger" role="alert">{{ actionError }}</p>
     <template v-if="route.name === 'events'">
-      <h2 class="activity-tasks-heading">{{ l('邀请任务', 'Invite tasks') }}</h2>
-      <article v-for="task in taskCards" :key="task.id" class="panel-card">
-        <div class="row-between"><h2>{{ local(task.name) }}</h2><span v-if="task.target" class="tag">{{ l('档位', 'Tier') }} {{ task.position }}</span></div>
-        <p class="muted small record-subline">{{ local(task.rule) }}</p>
-        <template v-if="task.target">
-          <div class="row-between record-subline"><span>{{ task.progress }}/{{ task.target }}</span><strong class="positive">+{{ money(task.reward_cents) }} USD</strong></div>
-          <progress class="progress" :value="task.progress" :max="task.target" :aria-label="l('任务进度', 'Task progress')" />
-          <button class="button button-primary full" :disabled="task.status !== 'claimable' || actionBusy" @click="claim(task.id)">{{ task.status === 'claimable' ? l('领取', 'Claim') : l('进行中', 'In progress') }}</button>
-        </template>
-        <p v-else-if="task.status === 'completed'" class="positive">{{ l('全部奖励已领取', 'All rewards claimed') }}</p>
-        <p v-else-if="task.status === 'unconfigured'" class="muted small">{{ l('活动暂未开放', 'Activity unavailable') }}</p>
-      </article>
+      <PageTitle :title="t('events')" root />
+      <nav class="events-promotions" :aria-label="l('活动入口', 'Promotions')">
+        <button
+          v-for="activity in activities"
+          :key="activity.id"
+          class="events-promotion"
+          :class="{ 'events-promotion-featured': activity.id === 'agents' }"
+          type="button"
+          @click="go(activity.id)"
+        >
+          <span class="events-promotion-art"><AppIcon :name="activity.icon" /></span>
+          <span class="events-promotion-copy">
+            <strong>{{ t(activity.id) }}</strong>
+            <span>{{ local(activity.description) }}</span>
+          </span>
+          <span class="events-promotion-arrow"><AppIcon name="chevron" /></span>
+        </button>
+      </nav>
+
+      <section class="events-tasks" aria-labelledby="events-tasks-heading">
+        <div class="events-tasks-header">
+          <h2 id="events-tasks-heading">{{ l('邀请任务', 'Invite tasks') }}</h2>
+          <span v-if="claimableTasks" class="events-task-status" data-status="claimable">
+            {{ l(claimableTasks + ' 项可领取', claimableTasks + ' ready to claim') }}
+          </span>
+        </div>
+        <LoadState v-if="live" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
+        <p v-if="actionError" class="inline-message danger" role="alert">{{ actionError }}</p>
+        <div v-if="!live || payload" class="events-task-grid">
+          <article v-for="task in taskCards" :key="task.id" class="events-task" :data-status="task.status">
+            <div class="events-task-header">
+              <div>
+                <h3>{{ local(task.name) }}</h3>
+                <p>{{ local(task.rule) }}</p>
+              </div>
+              <strong v-if="task.target" class="events-task-reward">+{{ money(task.reward_cents) }}</strong>
+            </div>
+
+            <template v-if="task.target">
+              <div class="events-task-progress">
+                <div>
+                  <span>{{ l('档位', 'Tier') }} {{ task.position }}</span>
+                  <strong>{{ task.progress }} / {{ task.target }}</strong>
+                </div>
+                <progress :value="task.progress" :max="task.target" :aria-label="local(task.name)" />
+              </div>
+              <div class="events-task-action">
+                <button v-if="task.status === 'claimable'" class="button button-primary" type="button" :disabled="actionBusy" @click="claim(task.id)">
+                  {{ actionBusy ? l('领取中…', 'Claiming…') : l('领取奖励', 'Claim reward') }}
+                </button>
+                <span v-else class="events-task-status">{{ l('进行中', 'In progress') }}</span>
+              </div>
+            </template>
+            <p v-else-if="task.status === 'completed'" class="events-task-status" data-status="completed">
+              {{ l('全部奖励已领取', 'All rewards claimed') }}
+            </p>
+            <p v-else-if="task.status === 'unconfigured'" class="events-task-status">{{ l('活动暂未开放', 'Activity unavailable') }}</p>
+          </article>
+        </div>
+      </section>
     </template>
     <template v-else-if="route.name === 'team'">
-      <PageTitle :title="t('team')" root><button class="text-button" @click="panel = 'team'">{{ l('团队说明', 'About commissions') }}</button></PageTitle>
-      <article class="panel-card">
-        <dl class="stats-list">
-          <div><dt>{{ l('团队人数', 'Team members') }}</dt><dd>{{ teamCount ?? '—' }}</dd></div>
-          <div><dt>{{ l('可领取返佣', 'Available commission') }}</dt><dd class="positive">{{ teamAmount === null ? '—' : money(teamAmount) + ' USD' }}</dd></div>
+      <PageTitle :title="t('team')" root>
+        <button class="text-button" type="button" @click="panel = 'team'">{{ l('团队说明', 'About commissions') }}</button>
+      </PageTitle>
+
+      <article class="team-summary">
+        <dl class="team-summary-metrics">
+          <div class="team-commission">
+            <dt>{{ l('可领取返佣', 'Available commission') }}</dt>
+            <dd>{{ teamAmount === null ? '—' : money(teamAmount) }} <small v-if="teamAmount !== null">USD</small></dd>
+          </div>
+          <div class="team-count">
+            <dt>{{ l('团队人数', 'Team members') }}</dt>
+            <dd>{{ teamCount ?? '—' }}</dd>
+          </div>
         </dl>
-        <button class="button button-primary full" :disabled="!teamAmount || actionBusy" @click="claim('team')">{{ l('领取', 'Claim') }}</button>
+        <button class="button button-primary team-claim" type="button" :disabled="!teamAmount || actionBusy" @click="claim('team')">
+          {{ actionBusy ? l('领取中…', 'Claiming…') : l('领取返佣', 'Claim commission') }}
+        </button>
       </article>
-      <div class="choice-row"><button v-for="(name, index) in [l('一级', 'Level 1'), l('二级', 'Level 2'), l('三级', 'Level 3')]" :key="index" :aria-pressed="level === index" @click="level = index; teamPage = 1">{{ name }}</button></div>
-      <LoadState v-if="live && payload && remote.busy.value" busy />
-      <p v-else-if="live && payload && !teamMembers.length" class="empty-state">{{ l('本级暂无成员', 'No members on this level') }}</p>
-      <ul v-if="teamMembers.length" class="panel-card info-list">
-        <li v-for="member in teamMembers" :key="member.phone">
-          <div class="row-between"><strong>{{ member.phone }}</strong><span class="tag">{{ member.active ? l('激活中', 'Active') : l('未激活', 'Inactive') }}</span></div>
-          <div class="row-between small muted"><time>{{ member.date }}</time><span>{{ money(member.total) }} USD</span></div>
-        </li>
-      </ul>
-      <RecordPager v-if="live && payload?.pagination" :page="teamPage" :total-pages="payload.pagination.last_page" :busy="remote.busy.value" @change="teamPage = $event" />
+      <p v-if="actionError" class="inline-message danger" role="alert">{{ actionError }}</p>
+
+      <section class="team-directory" aria-labelledby="team-directory-heading">
+        <h2 id="team-directory-heading">{{ l('团队成员', 'Team members') }}</h2>
+        <div class="team-levels" role="group" :aria-label="l('团队层级', 'Team level')">
+          <button
+            v-for="(name, index) in [l('一级', 'Level 1'), l('二级', 'Level 2'), l('三级', 'Level 3')]"
+            :key="index"
+            type="button"
+            :aria-pressed="level === index"
+            @click="level = index; teamPage = 1"
+          >{{ name }}</button>
+        </div>
+        <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
+        <template v-if="!live || (payload && !remote.busy.value && !remote.error.value)">
+          <p v-if="!teamMembers.length" class="empty-state">{{ l('本级暂无成员', 'No members on this level') }}</p>
+          <ul v-else class="team-members">
+            <li v-for="member in teamMembers" :key="member.phone" class="team-member">
+              <span class="team-member-icon"><AppIcon name="user" /></span>
+              <div class="team-member-details">
+                <strong>{{ member.phone }}</strong>
+                <time>{{ member.date }}</time>
+              </div>
+              <div class="team-member-commission">
+                <strong>{{ money(member.total) }} <small>USD</small></strong>
+                <span class="tag" :data-tone="member.active ? 'positive' : undefined">{{ member.active ? l('激活中', 'Active') : l('未激活', 'Inactive') }}</span>
+              </div>
+            </li>
+          </ul>
+        </template>
+        <RecordPager v-if="live && payload?.level === level + 1 && payload.pagination" :page="teamPage" :total-pages="payload.pagination.last_page" :busy="remote.busy.value" @change="teamPage = $event" />
+      </section>
+
       <DialogSheet v-if="panel === 'team'" :title="l('团队说明', 'About commissions')" @close="panel = ''">
         <p>{{ l('返佣以各级下级实际到账的出租租金和投资发放金额为基数，投资发放含本金。一次领取三个层级的可领取返佣。', 'Commission is based on rental payments and investment payouts received by members across the three levels. Investment payouts include principal. One claim collects all available levels.') }}</p>
       </DialogSheet>
@@ -265,26 +340,28 @@ function moreRecent() {
       <PageTitle :title="t('agents')" fallback="events" />
       <p v-if="live && payload && !contest" class="empty-state">{{ l('比赛暂未开放', 'No contest is available') }}</p>
       <template v-if="contest">
-        <section class="panel-card">
-          <div class="row-between"><h2>{{ l('本期概况', 'Current period') }}</h2><span class="tag">{{ contest.number }}</span></div>
-          <dl class="stats-list">
+        <section class="panel-card detail-panel detail-contest" aria-labelledby="contest-heading">
+          <div class="row-between"><h2 id="contest-heading">{{ l('本期概况', 'Current period') }}</h2><span class="tag">{{ contest.number }}</span></div>
+          <dl class="detail-stat-grid detail-contest-headline">
             <div><dt>{{ l('奖金池', 'Prize pool') }}</dt><dd class="positive">{{ money(contest.prize_cents) }} USD</dd></div>
             <div><dt>{{ rankStatus === 'active' ? l('本期结束倒计时', 'Time until close') : l('距离下期开启', 'Time until next period') }}</dt><dd>{{ countdown }}</dd></div>
+          </dl>
+          <dl class="stats-list">
             <div v-for="[date, zh, en] in [[contest.starts_at, '本期开始', 'Starts'], [contest.ends_at, '本期结束', 'Ends'], [contest.next_starts_at, '下期开启', 'Next period']]" :key="zh"><dt>{{ l(zh, en) }}</dt><dd>{{ date ? dateTime(new Date(date)) : '—' }}</dd></div>
             <div><dt>{{ l('我的排名', 'My rank') }}</dt><dd>{{ myRank?.rank || l('未上榜', 'Unranked') }}</dd></div>
             <div v-if="myRank?.prize_cents"><dt>{{ l('本人奖金', 'My prize') }}</dt><dd>{{ money(myRank.prize_cents) }} USD · {{ rankLabels[myRank.claim_status] ? local(rankLabels[myRank.claim_status]) : '—' }}</dd></div>
           </dl>
           <button v-if="myRank?.claim_status === 'claimable'" class="button button-primary full" :disabled="actionBusy" @click="claim('contest')">{{ l('领取', 'Claim') }}</button>
-          <button v-if="!live && rankStatus === 'active'" class="text-button" @click="state.rankEnds = Date.now()">{{ l('演示：结束本期', 'Demo: close this period') }}</button>
+          <button v-if="!live && rankStatus === 'active'" class="text-button" @click="state.rankEnds = Date.now()">{{ l('结束本地测试赛期', 'Close local test period') }}</button>
         </section>
         <p v-if="rankStatus === 'confirming'" class="inline-message">{{ l('排名确认中', 'Rankings are being confirmed') }}</p>
-        <section v-if="scoreboard.podium.length && rankStatus !== 'confirming'" class="panel-card">
+        <section v-if="scoreboard.podium.length && rankStatus !== 'confirming'" class="panel-card detail-panel detail-podium">
           <h2>{{ l('前三名', 'Top three') }}</h2>
           <div class="podium"><div v-for="entry in scoreboard.podium" :key="entry.rank">
             <AppIcon name="trophy" /><span>#{{ entry.rank }}</span><strong>{{ entry.phone || '—' }}</strong><strong class="positive">{{ money(entry.prize_cents) }}</strong>
           </div></div>
         </section>
-        <section v-if="scoreboard.rankings.length && rankStatus !== 'confirming'" class="panel-card">
+        <section v-if="scoreboard.rankings.length && rankStatus !== 'confirming'" class="panel-card detail-panel detail-ranking">
           <h2>{{ rankStatus === 'active' ? l('实时排行榜', 'Live ranking') : l('最终排行榜', 'Final ranking') }}</h2>
           <ol class="info-list"><li v-for="entry in scoreboard.rankings" :key="entry.rank" class="row-between"><strong>#{{ entry.rank }} · {{ entry.phone }}</strong><span class="muted">{{ entry.activated_count ?? '—' }} {{ l('人', 'people') }}</span></li></ol>
           <p class="small muted">{{ l('前三名按 50% / 30% / 20% 分配奖金。', 'The top three receive 50%, 30% and 20% of the pool.') }}</p>
@@ -295,12 +372,17 @@ function moreRecent() {
     <template v-else-if="route.name === 'egg'">
       <PageTitle :title="t('egg')" fallback="events" />
       <p v-if="winner" class="inline-message">{{ winner[0] }} {{ l('获得', 'won') }} <span class="positive">{{ money(winner[1]) }}</span></p>
-      <section v-if="egg" class="panel-card egg-center" :class="{ hitting }">
+      <section v-if="egg" class="panel-card detail-panel egg-center detail-egg" :class="{ hitting }">
         <div class="egg-art"><AppIcon name="egg" class="egg-image" /><AppIcon name="hammer" class="egg-hammer" /></div>
-        <p>{{ l('本轮累计', 'Round total') }} <strong class="positive">{{ money(egg.progress_cents) }} / {{ money(egg.target_cents) }} USD</strong></p>
-        <p class="small muted">{{ l('剩余砸蛋机会', 'Attempts left') }} {{ egg.chances }}</p>
-        <button class="button button-primary full" :disabled="!egg.chances || hitting" @click="crush">{{ hitting ? l('正在砸蛋…', 'Cracking…') : l('砸开', 'Crack the egg') }}</button>
-        <button class="button button-secondary full" :disabled="!shareUrl" @click="panel = 'invite'">{{ l('邀请好友', 'Invite friends') }}</button>
+        <dl class="detail-stat-grid">
+          <div><dt>{{ l('本轮累计', 'Round total') }}</dt><dd class="positive">{{ money(egg.progress_cents) }} / {{ money(egg.target_cents) }} USD</dd></div>
+          <div><dt>{{ l('剩余砸蛋机会', 'Attempts left') }}</dt><dd>{{ egg.chances }}</dd></div>
+        </dl>
+        <progress v-if="egg.target_cents > 0" class="progress" :value="egg.progress_cents" :max="egg.target_cents" :aria-label="l('本轮累计', 'Round total')" />
+        <div class="action-row">
+          <button class="button button-secondary" type="button" :disabled="!shareUrl" @click="panel = 'invite'">{{ l('邀请好友', 'Invite friends') }}</button>
+          <button class="button button-primary" type="button" :disabled="!egg.chances || hitting" @click="crush">{{ hitting ? l('正在砸蛋…', 'Cracking…') : l('砸开', 'Crack the egg') }}</button>
+        </div>
         <p class="small muted">{{ l('邀请好友加入，获得砸金蛋机会', 'Invite friends to earn more attempts') }}</p>
       </section>
       <DialogSheet v-if="panel === 'eggResult'" :title="eggResult.full ? l('本轮奖励已到账', 'Round reward credited') : l('砸蛋结果', 'Egg reward')" @close="panel = ''">
@@ -312,24 +394,26 @@ function moreRecent() {
         <p class="address">{{ shareUrl }}</p>
         <button class="button button-primary full" @click="copyText(shareUrl, l('邀请链接已复制', 'Invite link copied'))">{{ l('复制链接', 'Copy link') }}</button>
         <button v-if="canShare" class="button button-secondary full" @click="share">{{ l('分享链接', 'Share link') }}</button>
-        <button v-if="!live" class="button button-secondary full" @click="state.egg.attempts++; panel = ''; notify(l('演示好友已注册，砸蛋机会 +1', 'Demo friend registered. One attempt added.'))">{{ l('模拟好友注册', 'Simulate friend registration') }}</button>
+        <button v-if="!live" class="button button-secondary full" @click="state.egg.attempts++; panel = ''; notify(l('已添加本地测试好友，砸蛋机会 +1', 'Local test friend added. One attempt added.'))">{{ l('添加测试好友', 'Add test friend') }}</button>
       </DialogSheet>
     </template>
 
     <template v-else-if="route.name === 'help'">
       <PageTitle :title="t('help')" />
       <p v-if="live && payload && !visibleArticles.length" class="empty-state">{{ l('暂无帮助文章', 'No help articles') }}</p>
-      <section v-if="visibleArticles.length" class="panel-card menu-list">
-        <button v-for="entry in visibleArticles" :key="entry.id" class="menu-link" @click="go('article', entry.id)">{{ entry.title }}<AppIcon name="chevron" /></button>
+      <section v-if="visibleArticles.length" class="detail-panel detail-link-list">
+        <button v-for="entry in visibleArticles" :key="entry.id" class="menu-link" type="button" @click="go('article', entry.id)">
+          <span class="detail-icon"><AppIcon name="book" /></span><span>{{ entry.title }}</span><AppIcon name="chevron" />
+        </button>
       </section>
     </template>
     <template v-else-if="route.name === 'article'">
       <PageTitle :title="articleTitle || t('help')" fallback="help" />
-      <article v-if="articleBody" class="panel-card"><p class="content-copy">{{ articleBody }}</p></article>
+      <article v-if="articleBody" class="detail-document"><p class="content-copy">{{ articleBody }}</p></article>
       <p v-else-if="!live" class="empty-state">{{ l('文章不存在', 'Article not found') }}</p>
     </template>
     <template v-else>
-      <section class="chat-layout" :style="{ '--chat-viewport': viewportHeight }">
+      <section class="chat-layout detail-chat" :style="{ '--chat-viewport': viewportHeight }">
         <PageTitle :title="supportName"><span class="support-avatar"><img v-if="supportAvatar" class="app-icon" :src="supportAvatar" alt="" /><AppIcon v-else name="headset" /></span></PageTitle>
         <ul ref="chatList" class="chat-messages" aria-live="polite">
           <li v-if="live && (remote.busy.value && !payload || remote.error.value)"><LoadState :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" /></li>
@@ -347,3 +431,7 @@ function moreRecent() {
     </template>
   </section>
 </template>
+
+<style src="./events.css"></style>
+
+<style src="./team.css"></style>

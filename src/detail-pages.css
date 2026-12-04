@@ -1,0 +1,157 @@
+.standalone-page {
+  --detail-panel: var(--neon-project-panel);
+  --detail-inset: var(--neon-project-footer);
+  --detail-border: var(--neon-card-line);
+  --detail-radius: 17px;
+}
+
+.standalone-page :is(.detail-form, .detail-record, .detail-document, .detail-panel) {
+  min-width: 0;
+  border: 1px solid var(--detail-border);
+  border-radius: var(--detail-radius);
+  background: var(--detail-panel);
+  box-shadow: none;
+}
+
+.standalone-page .detail-form {
+  gap: 14px;
+  padding: 13px;
+}
+
+.detail-form label { font-weight: 650; }
+.detail-form :is(input, select, textarea):focus-visible {
+  border-color: var(--accent-text);
+  outline: 1px solid var(--accent-text);
+}
+.detail-form h2 { margin-bottom: 6px; font-size: 16px; }
+
+.detail-banner {
+  display: grid;
+  min-width: 0;
+  min-height: 58px;
+  grid-template-columns: 38px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border: 1px solid var(--detail-border);
+  border-radius: var(--detail-radius);
+  background: radial-gradient(ellipse at 92% 10%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 56%), var(--neon-summary-panel);
+}
+.detail-banner h2, .detail-banner strong { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.detail-banner p { margin-top: 4px; color: var(--summary-muted); font-size: 12px; line-height: 1.45; }
+.detail-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--neon-summary-tile);
+}
+.detail-icon .app-icon { width: 21px; height: 21px; }
+
+.detail-document { padding: 15px; }
+.detail-document .content-copy { line-height: 1.75; }
+.detail-document .info-list li { padding-block: 10px; line-height: 1.65; }
+.detail-document ol { list-style: decimal; padding-inline-start: 22px; }
+
+.detail-link-list { padding: 0 12px; }
+.detail-link-list .menu-link {
+  display: grid;
+  grid-template-columns: 33px minmax(0, 1fr) 13px;
+  min-height: 54px;
+  gap: 8px;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.detail-link-list .menu-link:is(:hover, :active) { color: var(--accent-text); }
+.detail-link-list .detail-icon { width: 33px; height: 33px; }
+.detail-link-list .detail-icon .app-icon { width: 18px; height: 18px; opacity: 1; }
+
+.standalone-page .detail-record { padding: 12px; }
+.detail-record .row-between { gap: 7px; }
+.detail-record .row-between h2 { font-size: 15px; overflow-wrap: anywhere; }
+.detail-record .record-subline { margin-top: 7px; }
+.standalone-page .detail-record.focused { border-color: var(--accent-text); }
+
+.detail-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(92px, 100%), 1fr));
+  gap: 6px;
+  margin-top: 9px;
+}
+.detail-rental-quote { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+.detail-stat-grid > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column-reverse;
+  justify-content: start;
+  gap: 3px;
+  padding: 8px;
+  border-radius: 9px;
+  background: var(--detail-inset);
+}
+.detail-stat-grid dt { color: var(--muted); font-size: 11px; line-height: 1.3; }
+.detail-stat-grid dd { font-size: 15px; font-weight: 690; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.detail-filter { padding: 7px; border: 1px solid var(--line); border-radius: 13px; background: var(--detail-inset); }
+.detail-filter button[aria-pressed="false"] { background: transparent; border-color: transparent; }
+.detail-filter button[aria-pressed="true"] { border-color: transparent; }
+.detail-payment { display: grid; gap: 8px; padding: 13px; }
+.detail-payment h2 { margin: 0; font-size: 16px; }
+.detail-payment .qr { margin-block: 2px 5px; }
+.detail-payment .address {
+  display: block;
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--detail-inset);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.detail-payment .button { min-height: 44px; }
+
+@media (min-width: 800px) {
+  .standalone-page :is(.detail-form, .detail-record, .detail-document) { padding: 17px; }
+  .detail-payment { padding: 17px; }
+}
+
+
+.detail-article-copy { margin-top: 12px; }
+.detail-ledger-label { display: flex; min-width: 0; align-items: center; gap: 8px; }
+.detail-ledger-label .detail-icon { width: 32px; height: 32px; }
+.detail-ledger-label .detail-icon .app-icon { width: 17px; height: 17px; }
+.detail-record .row-between > strong { text-align: end; overflow-wrap: anywhere; }
+
+.standalone-page .detail-contest {
+  background: radial-gradient(ellipse at 91% 4%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 55%), var(--detail-panel);
+}
+.detail-contest #contest-heading { margin: 0; }
+.detail-contest-headline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.detail-contest-headline dd { color: var(--accent-text); font-size: clamp(17px, 5vw, 25px); }
+.detail-podium .podium > div { background: var(--detail-inset); overflow-wrap: anywhere; }
+.detail-podium .podium > div:first-child { border: 1px solid var(--detail-border); background: var(--selected-surface); }
+.detail-ranking .info-list li { padding-block: 11px; font-size: 13px; }
+.detail-ranking .info-list strong { overflow-wrap: anywhere; }
+
+.standalone-page .detail-egg { background: radial-gradient(ellipse at 50% 16%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 63%), var(--detail-panel); }
+.detail-egg .egg-art { margin-top: 4px; }
+.detail-egg .detail-stat-grid { text-align: start; margin-inline: 2px; }
+.detail-egg .progress { margin-block: 8px 0; }
+.detail-egg .action-row { margin-top: 11px; }
+.detail-egg .action-row .button { font-size: 13px; }
+
+.detail-chat .chat-messages {
+  padding: 7px 3px;
+  border-radius: 12px;
+}
+.detail-chat .chat-messages li { border: 1px solid var(--detail-border); line-height: 1.5; }
+.detail-chat .chat-messages li.own { border-color: color-mix(in srgb, var(--accent-text) 36%, var(--line)); }
+.detail-chat .chat-form {
+  padding: 6px;
+  border: 1px solid var(--detail-border);
+  border-radius: 12px;
+  background: var(--detail-panel);
+}
+.detail-chat .chat-form input:focus-visible { border-color: var(--accent-text); outline: 1px solid var(--accent-text); }

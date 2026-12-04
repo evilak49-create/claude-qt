@@ -127,7 +127,7 @@ function reviewRental(record, approved) {
   if (approved) {
     record.approvedAt = Date.now()
     record.elapsed = 0
-  } else record.reason = ['演示审核未通过：资料需要补充', 'Demo review: additional information is required']
+  } else record.reason = ['资料需要补充', 'Additional information is required']
 }
 
 function submitInvestment(project, shares, expected) {

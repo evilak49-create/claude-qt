@@ -92,26 +92,35 @@ onUnmounted(() => clearInterval(poll))
     <template v-if="route.name === 'rent'">
       <PageTitle :title="l('出租申请', 'Rental application')" />
       <LoadState v-if="live" :busy="remote.busy.value && !project" :error="remote.error.value" @retry="remote.reload" />
-      <form v-if="project" class="panel-card form-stack" @submit.prevent="submit">
-        <header class="member-head"><AppIcon :name="project.icon" /><h2>{{ local(project.name) }}</h2></header>
-        <h2>{{ l('账号信息', 'Account details') }}</h2>
-        <p v-if="!live" class="small muted">{{ l('请填写演示资料用于预览。', 'Use sample details for this demo.') }}</p>
-        <label v-for="field in fields" :key="field.key">
-          {{ field.label }}{{ field.required ? ' *' : '' }}
-          <textarea v-if="field.type === 'textarea'" v-model="draft.values[field.key]" :required="field.required" maxlength="2000" rows="3" />
-          <input v-else v-model="draft.values[field.key]" :type="['email', 'password'].includes(field.type) ? field.type : 'text'" :inputmode="field.type === 'number' ? 'decimal' : undefined" :required="field.required" maxlength="255" autocomplete="off" />
-        </label>
-        <h2>{{ l('收益概览', 'Earnings overview') }}</h2>
-        <dl class="stats-list">
-          <div><dt>{{ t('cost') }}</dt><dd>{{ dollars(project.cost) }}</dd></div>
-          <div><dt>{{ t('daily') }}</dt><dd>{{ dollars(draft.quote.daily) }}</dd></div>
-          <div><dt>{{ t('days') }}</dt><dd>{{ draft.quote.days }} {{ t('unit') }}</dd></div>
-          <div><dt>{{ t('projectTotal') }}</dt><dd class="positive">{{ dollars(draft.quote.daily * draft.quote.days) }}</dd></div>
-        </dl>
-        <label class="checkbox-row"><input v-model="draft.agreed" type="checkbox" required />{{ l('我已阅读并同意租赁条款', 'I have read and agree to the rental terms') }}</label>
-        <button type="button" class="text-button" @click="go('terms')">{{ l('查看《租赁条款》', 'Read the rental terms') }}</button>
-        <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
-        <button class="button button-primary full" type="submit" :disabled="!draft.agreed || !!result || busy || (live && !project.open)">{{ l('确认出租', 'Confirm rental') }}</button>
+      <form v-if="project" class="page-stack" @submit.prevent="submit">
+        <header class="detail-banner">
+          <span class="detail-icon"><img v-if="project.iconUrl" class="app-icon" :src="project.iconUrl" alt="" /><AppIcon v-else :name="project.icon" /></span>
+          <h2>{{ local(project.name) }}</h2>
+        </header>
+        <section class="detail-form form-stack">
+          <h2>{{ l('账号信息', 'Account details') }}</h2>
+          <p v-if="!live" class="small muted">{{ l('请填写本地测试资料。', 'Enter local test details.') }}</p>
+          <label v-for="field in fields" :key="field.key">
+            {{ field.label }}{{ field.required ? ' *' : '' }}
+            <textarea v-if="field.type === 'textarea'" v-model="draft.values[field.key]" :required="field.required" maxlength="2000" rows="3" />
+            <input v-else v-model="draft.values[field.key]" :type="['email', 'password'].includes(field.type) ? field.type : 'text'" :inputmode="field.type === 'number' ? 'decimal' : undefined" :required="field.required" maxlength="255" autocomplete="off" />
+          </label>
+        </section>
+        <section class="detail-form form-stack">
+          <h2>{{ l('收益概览', 'Earnings overview') }}</h2>
+          <dl class="detail-stat-grid detail-rental-quote">
+            <div><dt>{{ t('cost') }}</dt><dd>{{ dollars(project.cost) }}</dd></div>
+            <div><dt>{{ t('daily') }}</dt><dd>{{ dollars(draft.quote.daily) }}</dd></div>
+            <div><dt>{{ t('days') }}</dt><dd>{{ draft.quote.days }} {{ t('unit') }}</dd></div>
+            <div><dt>{{ t('projectTotal') }}</dt><dd class="positive">{{ dollars(draft.quote.daily * draft.quote.days) }}</dd></div>
+          </dl>
+        </section>
+        <section class="detail-form form-stack">
+          <label class="checkbox-row"><input v-model="draft.agreed" type="checkbox" required />{{ l('我已阅读并同意租赁条款', 'I have read and agree to the rental terms') }}</label>
+          <button type="button" class="text-button" @click="go('terms')">{{ l('查看《租赁条款》', 'Read the rental terms') }}</button>
+          <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
+          <button class="button button-primary full" type="submit" :disabled="!draft.agreed || !!result || busy || (live && !project.open)">{{ l('确认出租', 'Confirm rental') }}</button>
+        </section>
       </form>
       <p v-else-if="!live" class="empty-state">{{ l('项目不存在', 'Project not found') }}</p>
       <DialogSheet v-if="result" :title="l('已提交', 'Submitted')" @close="result = null; back()">
@@ -122,7 +131,7 @@ onUnmounted(() => clearInterval(poll))
     <template v-else-if="route.name === 'terms'">
       <PageTitle :title="l('租赁条款', 'Rental terms')" />
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <article v-if="live ? remote.data.value : true" class="panel-card">
+      <article v-if="live ? remote.data.value : true" class="detail-document">
         <p v-if="live" class="content-copy">{{ remote.data.value.text }}</p>
         <ol v-else class="info-list"><li v-for="line in terms" :key="line[0]">{{ local(line) }}</li></ol>
       </article>
@@ -130,15 +139,15 @@ onUnmounted(() => clearInterval(poll))
     <template v-else>
       <PageTitle :title="l('出租记录', 'Rental records')" fallback="profile" />
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <p v-if="route.id === 'active'" class="small muted">{{ l('仅显示出租中的账号', 'Showing active rentals') }}</p>
+      <p v-if="route.id === 'active'" class="inline-message">{{ l('仅显示出租中的账号', 'Showing active rentals') }}</p>
       <p v-if="(!live || remote.data.value) && !records.length" class="empty-state">{{ l('暂无出租记录', 'No rental records') }}</p>
-      <article v-for="record in records" :id="record.id" :key="record.id" class="panel-card record-card" :class="{ focused: record.id === recordId }">
+      <article v-for="record in records" :id="record.id" :key="record.id" class="detail-record record-card" :class="{ focused: record.id === recordId }">
         <div class="row-between"><h2>{{ local(record.name ?? findRental(record.project).name) }}</h2><span class="tag" :data-tone="statusTone[record.status]">{{ local(status[record.status]) }}</span></div>
         <template v-if="record.status === 'pending'">
           <p class="small muted record-subline">{{ dateTime(record.time) }}</p>
           <div v-if="!live" class="action-row">
-            <button class="text-button" @click="demo.reviewRental(record, true)">{{ l('模拟审核通过', 'Simulate approval') }}</button>
-            <button class="text-button" @click="demo.reviewRental(record, false)">{{ l('模拟审核驳回', 'Simulate rejection') }}</button>
+            <button class="text-button" @click="demo.reviewRental(record, true)">{{ l('测试审核通过', 'Approve test application') }}</button>
+            <button class="text-button" @click="demo.reviewRental(record, false)">{{ l('测试审核驳回', 'Reject test application') }}</button>
           </div>
         </template>
         <p v-else-if="record.status === 'rejected'" class="small danger record-subline">{{ local(record.reason) }}</p>

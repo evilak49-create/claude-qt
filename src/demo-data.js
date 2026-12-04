@@ -1,6 +1,6 @@
 import { rentals } from './demo-home.js'
 
-export const member = { account: 'rental-demo', invite: 'RENT2026' }
+export const member = { account: 'rental-local', invite: 'RENT2026' }
 export const withdrawal = { minimum: 1000, fee: 200 }
 
 export const rentalFields = {
@@ -61,7 +61,7 @@ export function initialDemo() {
     investmentRecords: [
       { id: 'investment-1', project: 'growth', shares: 2, days: 30, elapsed: 3, received: 2400, status: 'earning', time: now - 4 * 86400000 },
       { id: 'investment-2', project: 'plus', shares: 1, days: 30, elapsed: 30, received: 36000, status: 'completed', time: now - 35 * 86400000 },
-      { id: 'investment-3', project: 'growth', shares: 1, days: 30, elapsed: 2, received: 800, status: 'exception', reason: ['示例：发放暂停核对中', 'Example: payout paused for review'], time: now - 6 * 86400000 },
+      { id: 'investment-3', project: 'growth', shares: 1, days: 30, elapsed: 2, received: 800, status: 'exception', reason: ['发放暂停核对中', 'Payout paused for review'], time: now - 6 * 86400000 },
     ],
     ledger: [
       { id: 'opening-rent', type: 'rentalIncome', amount: 1800, time: now - 300000 },

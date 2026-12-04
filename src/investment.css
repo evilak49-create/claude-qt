@@ -1,0 +1,139 @@
+.investment-page {
+  --investment-card-border: var(--neon-card-line);
+  --investment-card-radius: 18px;
+  gap: 13px;
+}
+
+.investment-balance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 13px 14px;
+  border: 1px solid var(--investment-card-border);
+  border-radius: var(--investment-card-radius);
+  background: radial-gradient(ellipse at 91% 30%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 54%), var(--neon-summary-panel);
+}
+
+.investment-balance dl { display: grid; gap: 4px; }
+.investment-balance dt { color: var(--summary-muted); font-size: 12px; }
+.investment-balance dd {
+  font-size: clamp(23px, 6.8vw, 32px);
+  font-weight: 760;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.investment-balance small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.investment-balance-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 11px;
+  background: var(--neon-summary-tile);
+}
+.investment-balance-icon .app-icon { width: 23px; height: 23px; }
+
+.investment-offers, .investment-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.investment-offers > h2 { font-size: 19px; }
+.investment-card {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 10px;
+  padding-top: 11px;
+  border: 1px solid var(--investment-card-border);
+  border-radius: var(--investment-card-radius);
+  background: var(--neon-project-panel);
+}
+
+.investment-card-header {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding-inline: 12px;
+}
+.investment-card-header h3 { margin: 0; font-size: 16px; font-weight: 730; overflow-wrap: anywhere; }
+.investment-project-icon {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone, var(--accent)) 17%, var(--subtle));
+}
+.investment-project-icon .app-icon { width: 26px; height: 26px; }
+
+.investment-payouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-inline: 12px;
+}
+.investment-payouts > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--neon-project-footer);
+}
+
+.investment-payouts dt, .investment-terms dt { color: var(--muted); font-size: 11px; line-height: 1.35; }
+.investment-payouts dd {
+  color: var(--accent-text);
+  font-size: clamp(18px, 5.4vw, 25px);
+  font-weight: 740;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.investment-card[data-open="false"] .investment-payouts dd { color: var(--muted); }
+.investment-card-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  align-items: center;
+  gap: 8px;
+  margin-top: auto;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 calc(var(--investment-card-radius) - 1px) calc(var(--investment-card-radius) - 1px);
+  background: var(--neon-project-footer);
+}
+.investment-terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.investment-terms > div { display: flex; flex-direction: column-reverse; gap: 2px; }
+.investment-terms dd { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.investment-card-footer .button { min-height: 44px; min-width: 78px; font-size: 13px; }
+.investment-card-footer .button:disabled { background: var(--secondary-surface); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); opacity: 1; }
+
+.investment-order-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--neon-card-line);
+  border-radius: 12px;
+  background: var(--neon-summary-panel);
+}
+.investment-order-controls label { font-size: 14px; font-weight: 700; }
+.investment-order-controls .quantity { margin-top: 0; }
+.investment-order-quote { gap: 8px; padding: 2px 10px 8px; }
+.investment-order-cost {
+  padding-block: 5px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.investment-order-cost dd { color: var(--accent-text); font-size: 21px; font-weight: 750; }
+
+@media (min-width: 800px) {
+  .investment-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+  .investment-card { grid-template-rows: auto 1fr auto; }
+}
