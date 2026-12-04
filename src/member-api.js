@@ -1,4 +1,5 @@
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
+import { apiMessageKeys, languageKeys } from './language-keys.js'
 
 const search = new URLSearchParams(location.search)
 const mode = search.get('mode')
@@ -36,13 +37,17 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
   if (!response.ok) {
     if (response.status === 401 && session && token.value === session) endSession()
     const fieldMessage = Object.values(result.errors ?? {}).flat()[0]
-    const error = new Error(fieldMessage ?? result.message ?? ('HTTP ' + response.status))
+    const fallback = fieldMessage ?? result.message ?? ('HTTP ' + response.status)
+    const copyKey = apiMessageKeys[fallback] ?? languageKeys[fallback]
+    const error = new Error(server.languagePack[copyKey] ?? fallback)
     error.status = response.status
     error.code = result.code
     error.details = result.data
     throw error
   }
-  if (!Object.hasOwn(result, 'data')) throw new Error('Unexpected API response')
+  if (!Object.hasOwn(result, 'data')) {
+    throw new Error(server.languagePack['api.unexpectedResponse'] ?? 'Unexpected API response')
+  }
   return envelope ? result : result.data
 }
 

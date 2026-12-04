@@ -12,17 +12,22 @@ function restoreDemo() {
 const state = reactive({ ...initialDemo(), ...restoreDemo() })
 watch(state, () => localStorage.setItem(version, JSON.stringify(state)), { flush: 'sync' })
 
-const locale = ref(localStorage.getItem('rental-locale') === 'en' ? 'en' : 'zh-CN')
-const l = (zh, en) => (live && server.languagePack[languageKeys[zh]]) || (locale.value === 'en' ? en : zh)
-const local = (values) => l(...values)
+const savedLocale = localStorage.getItem('rental-locale')
+const locale = ref(savedLocale && (live || savedLocale === 'en') ? savedLocale : 'zh-CN')
+const l = (zh, en, variables) => {
+  const key = languageKeys[zh + '\n' + en] ?? languageKeys[zh]
+  const text = (live && server.languagePack[key]) || (locale.value === 'en' ? en : zh)
+  return variables ? text.replace(/\{([a-zA-Z]+)\}/g, (match, name) => variables[name] ?? match) : text
+}
+const local = ([zh, en]) => zh === en ? zh : l(zh, en)
 const t = (key) => (live && server.languagePack[key]) || local(copy[key])
 const balance = computed(() => live ? server.balance : state.balance)
 const authenticated = computed(() => live ? signedIn.value : state.signedIn)
 watch(locale, (value) => {
   document.documentElement.lang = value
-  document.title = t('brand')
   localStorage.setItem('rental-locale', value)
 }, { immediate: true })
+watch(() => t('brand'), (title) => { document.title = title }, { immediate: true })
 
 const formatter = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const dollars = (amount) => '$' + formatter.format(amount)

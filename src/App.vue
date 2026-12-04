@@ -45,12 +45,8 @@ const remoteShowcase = useRemote(homeLanguage, async (language) => {
 const visibleRentals = computed(() => live ? [...(remoteHome.data.value ?? []), ...(remoteShowcase.data.value ?? [])] : rentals)
 const projectBusy = computed(() => remoteHome.busy.value || remoteShowcase.busy.value)
 const projectError = computed(() => remoteHome.error.value || remoteShowcase.error.value)
-const tagline = computed(() => {
-  const published = remoteTagline.data.value
-  return published && published !== '出租您的账号，获得超高额收益'
-    ? published
-    : l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns')
-})
+const tagline = computed(() => remoteTagline.data.value ||
+  l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns'))
 function reloadProjects() {
   remoteHome.reload()
   remoteShowcase.reload()

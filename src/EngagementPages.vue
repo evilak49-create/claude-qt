@@ -5,6 +5,7 @@ import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
 import RecordPager from './RecordPager.vue'
+import AgentContest from './AgentContest.vue'
 import { articles, rank, team, tiers } from './demo-data.js'
 import { demo } from './demo-platform.js'
 import { api, assetUrl, live, requestIdentity, server, useRemote } from './member-api.js'
@@ -41,14 +42,6 @@ const myRank = computed(() => live ? payload.value?.my_rank : {
   claim_status: state.rankClaimed ? 'claimed' : rankStatus.value === 'closed' ? 'expired' : rankStatus.value === 'active' ? 'pending' : 'claimable',
 })
 const scoreboard = computed(() => live ? { podium: payload.value?.podium ?? [], rankings: payload.value?.rankings ?? [] } : { podium: rankEntries.slice(0, 3), rankings: rankEntries })
-const rankLabels = { claimed: ['已领取', 'Claimed'], expired: ['已过期', 'Expired'], pending: ['待结算', 'Pending'], claimable: ['可领取', 'Available'], none: ['无奖金', 'No prize'] }
-const countdown = computed(() => {
-  const date = rankStatus.value === 'active' ? contest.value?.ends_at : rankStatus.value === 'upcoming' ? contest.value?.starts_at : contest.value?.next_starts_at
-  const target = typeof date === 'number' ? date : Date.parse(date)
-  if (!Number.isFinite(target)) return '—'
-  const seconds = Math.max(0, Math.ceil((target - clock.value) / 1000))
-  return [Math.floor(seconds / 3600), Math.floor(seconds % 3600 / 60), seconds % 60].map((part) => String(part).padStart(2, '0')).join(':')
-})
 const teamMembers = computed(() => {
   if (!live) return team[level.value]
   if (payload.value?.level !== level.value + 1 || payload.value?.pagination?.page !== teamPage.value) return []
@@ -241,7 +234,7 @@ function moreRecent() {
         <div class="events-tasks-header">
           <h2 id="events-tasks-heading">{{ l('邀请任务', 'Invite tasks') }}</h2>
           <span v-if="claimableTasks" class="events-task-status" data-status="claimable">
-            {{ l(claimableTasks + ' 项可领取', claimableTasks + ' ready to claim') }}
+            {{ l('{count} 项可领取', '{count} ready to claim', { count: claimableTasks }) }}
           </span>
         </div>
         <LoadState v-if="live" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
@@ -339,34 +332,9 @@ function moreRecent() {
     <template v-else-if="route.name === 'agents'">
       <PageTitle :title="t('agents')" fallback="events" />
       <p v-if="live && payload && !contest" class="empty-state">{{ l('比赛暂未开放', 'No contest is available') }}</p>
-      <template v-if="contest">
-        <section class="panel-card detail-panel detail-contest" aria-labelledby="contest-heading">
-          <div class="row-between"><h2 id="contest-heading">{{ l('本期概况', 'Current period') }}</h2><span class="tag">{{ contest.number }}</span></div>
-          <dl class="detail-stat-grid detail-contest-headline">
-            <div><dt>{{ l('奖金池', 'Prize pool') }}</dt><dd class="positive">{{ money(contest.prize_cents) }} USD</dd></div>
-            <div><dt>{{ rankStatus === 'active' ? l('本期结束倒计时', 'Time until close') : l('距离下期开启', 'Time until next period') }}</dt><dd>{{ countdown }}</dd></div>
-          </dl>
-          <dl class="stats-list">
-            <div v-for="[date, zh, en] in [[contest.starts_at, '本期开始', 'Starts'], [contest.ends_at, '本期结束', 'Ends'], [contest.next_starts_at, '下期开启', 'Next period']]" :key="zh"><dt>{{ l(zh, en) }}</dt><dd>{{ date ? dateTime(new Date(date)) : '—' }}</dd></div>
-            <div><dt>{{ l('我的排名', 'My rank') }}</dt><dd>{{ myRank?.rank || l('未上榜', 'Unranked') }}</dd></div>
-            <div v-if="myRank?.prize_cents"><dt>{{ l('本人奖金', 'My prize') }}</dt><dd>{{ money(myRank.prize_cents) }} USD · {{ rankLabels[myRank.claim_status] ? local(rankLabels[myRank.claim_status]) : '—' }}</dd></div>
-          </dl>
-          <button v-if="myRank?.claim_status === 'claimable'" class="button button-primary full" :disabled="actionBusy" @click="claim('contest')">{{ l('领取', 'Claim') }}</button>
-          <button v-if="!live && rankStatus === 'active'" class="text-button" @click="state.rankEnds = Date.now()">{{ l('结束本地测试赛期', 'Close local test period') }}</button>
-        </section>
-        <p v-if="rankStatus === 'confirming'" class="inline-message">{{ l('排名确认中', 'Rankings are being confirmed') }}</p>
-        <section v-if="scoreboard.podium.length && rankStatus !== 'confirming'" class="panel-card detail-panel detail-podium">
-          <h2>{{ l('前三名', 'Top three') }}</h2>
-          <div class="podium"><div v-for="entry in scoreboard.podium" :key="entry.rank">
-            <AppIcon name="trophy" /><span>#{{ entry.rank }}</span><strong>{{ entry.phone || '—' }}</strong><strong class="positive">{{ money(entry.prize_cents) }}</strong>
-          </div></div>
-        </section>
-        <section v-if="scoreboard.rankings.length && rankStatus !== 'confirming'" class="panel-card detail-panel detail-ranking">
-          <h2>{{ rankStatus === 'active' ? l('实时排行榜', 'Live ranking') : l('最终排行榜', 'Final ranking') }}</h2>
-          <ol class="info-list"><li v-for="entry in scoreboard.rankings" :key="entry.rank" class="row-between"><strong>#{{ entry.rank }} · {{ entry.phone }}</strong><span class="muted">{{ entry.activated_count ?? '—' }} {{ l('人', 'people') }}</span></li></ol>
-          <p class="small muted">{{ l('前三名按 50% / 30% / 20% 分配奖金。', 'The top three receive 50%, 30% and 20% of the pool.') }}</p>
-        </section>
-      </template>
+      <AgentContest v-if="contest" :contest="contest" :status="rankStatus" :my-rank="myRank"
+        :podium="scoreboard.podium" :rankings="scoreboard.rankings" :busy="actionBusy" :local-demo="!live"
+        @claim="claim('contest')" @close-demo="state.rankEnds = Date.now()" />
     </template>
 
     <template v-else-if="route.name === 'egg'">
