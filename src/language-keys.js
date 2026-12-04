@@ -240,7 +240,32 @@ export const languageKeys = {
   "待审核": "rental.pendingReview",
   "出租中\nActive": "rental.active",
   "已到期": "rental.expired",
-  "审核未通过": "rental.rejected"
+  "审核未通过": "rental.rejected",
+  "未开始": "contest.upcoming",
+  "进行中\nLive": "contest.live",
+  "排名确认中\nRankings being confirmed": "contest.rankingsPending",
+  "已结算": "contest.settled",
+  "已结束": "contest.ended",
+  "待结算\nPending settlement": "contest.pendingSettlement",
+  "可领取\nAvailable to claim": "contest.availableToClaim",
+  "距离本期开始": "contest.startsIn",
+  "距离本期结束": "contest.endsIn",
+  "距离下期开启\nNext period starts in": "contest.nextPeriodStartsIn",
+  "天": "contest.days",
+  "时": "contest.hours",
+  "分": "contest.minutes",
+  "秒": "contest.seconds",
+  "本期奖金池": "contest.prizePool",
+  "本期无奖金": "contest.noPrize",
+  "邀请好友激活出租账号，参与排名": "contest.inviteToCompete",
+  "空缺": "contest.vacant",
+  "排名": "contest.rank",
+  "参赛账号": "contest.participant",
+  "有效激活": "contest.activations",
+  "暂无人上榜": "contest.noRankedParticipants",
+  "本期安排与规则": "contest.scheduleAndRules",
+  "赛期": "contest.period",
+  "按本期邀请的有效激活人数排名。": "contest.activationRule"
 }
 
 export const apiMessageKeys = {
