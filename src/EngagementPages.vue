@@ -6,6 +6,7 @@ import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
 import RecordPager from './RecordPager.vue'
 import AgentContest from './AgentContest.vue'
+import EggGame, { eggImpactMs } from './EggGame.vue'
 import { articles, rank, team, tiers } from './demo-data.js'
 import { demo } from './demo-platform.js'
 import { api, assetUrl, live, requestIdentity, server, useRemote } from './member-api.js'
@@ -56,12 +57,17 @@ const taskCards = computed(() => tiers.map((task) => {
   return { ...task, position: step + 1, progress: count, target: tier?.[0], reward_cents: tier?.[1], status: !tier ? 'completed' : count >= tier[0] ? 'claimable' : 'in_progress' }
 }))
 const claimableTasks = computed(() => taskCards.value.filter(({ status }) => status === 'claimable').length)
-const egg = computed(() => live ? payload.value?.round : { chances: state.egg.attempts, progress_cents: state.egg.progress, target_cents: state.egg.target })
+const egg = computed(() => live ? payload.value?.round : {
+  chances: state.egg.attempts, progress_cents: state.egg.progress, target_cents: state.egg.target,
+})
 const shareUrl = computed(() => live ? payload.value?.invite_url || inviteUrl.value : inviteUrl.value)
 const hitting = ref(false)
 const canShare = typeof navigator.share === 'function'
-const eggResult = ref(null)
-let eggTimer
+const eggGame = ref(null)
+const eggCredit = ref(0)
+const lastEggAward = ref(null)
+const eggInviteFeedback = ref('')
+let pageUnmounted = false
 let poll
 const actionBusy = ref(false)
 const actionError = ref('')
@@ -73,17 +79,11 @@ const chatList = ref(null)
 const viewportHeight = ref('')
 const chatIntro = ['你好，我可以帮你了解出租、投资和资金操作。', 'Hi, I can help with rentals, investments and balance questions.']
 const recentPrizes = [
-  ['138****1234', 1000],
-  ['139****2841', 930],
-  ['136****7788', 950],
+  { phone: '234***3232', credited_cents: 43400 },
+  { phone: '139****2841', credited_cents: 930 },
+  { phone: '136****7788', credited_cents: 1000 },
 ]
-const prizeIndex = computed(() => Math.floor(clock.value / 5000) % recentPrizes.length)
-const winner = computed(() => {
-  if (!live) return recentPrizes[prizeIndex.value]
-  const entries = payload.value?.recent_winners ?? []
-  const row = entries[Math.floor(clock.value / 5000) % entries.length]
-  return row ? [row.phone, row.credited_cents] : null
-})
+const eggWinners = computed(() => live ? (payload.value?.recent_winners ?? []).filter((row) => row.phone) : recentPrizes)
 const visibleArticles = computed(() => live ? (payload.value ?? []).map((entry) => ({ id: entry.slug, title: entry.title.text })) : articles.map((entry) => ({ id: entry.id, title: local(entry.title) })))
 const articleTitle = computed(() => live ? payload.value?.title?.text : article.value && local(article.value.title))
 const articleBody = computed(() => live ? payload.value?.body?.text : article.value && local(article.value.body))
@@ -94,30 +94,51 @@ const messages = computed(() => live ? (payload.value?.messages ?? []).map((entr
   state.chat.map((entry, index) => ({ id: index, own: entry.own, text: entry.own ? entry.text : local(entry.text) })))
 
 async function crush() {
-  if (hitting.value || !egg.value?.chances) return
-  actionError.value = ''
-  hitting.value = true
-  if (live) {
-    const animation = new Promise((resolve) => { eggTimer = setTimeout(resolve, 480) })
-    try {
-      const body = { request_id: identity.get('egg') }
-      const result = await api('activities/golden-egg/smash', { method: 'POST', body })
-      await animation
-      identity.reset()
-      server.balance = result.balance_cents
-      payload.value = { ...payload.value, round: result.round }
-      eggResult.value = { reward: result.awarded_cents, progress: result.progress_cents, full: result.credited_cents > 0 }
-      panel.value = 'eggResult'
-      remote.reload()
-    } catch (failure) { actionError.value = failure.message; await animation }
-    finally { hitting.value = false }
+  if (hitting.value || !egg.value) return
+  if (!egg.value.chances) {
+    openEggInvite('eggNoChances')
     return
   }
-  eggTimer = setTimeout(() => {
-    eggResult.value = hitEgg()
+  actionError.value = ''
+  hitting.value = true
+  lastEggAward.value = null
+  const previous = egg.value
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const atImpact = reduceMotion ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, eggImpactMs))
+  try {
+    let outcome
+    let nextRound
+    if (live) {
+      const body = { request_id: identity.get('egg') }
+      const result = await api('activities/golden-egg/smash', { method: 'POST', body })
+      identity.reset()
+      server.balance = result.balance_cents
+      nextRound = result.round
+      outcome = { reward: result.awarded_cents, progress: result.progress_cents, credited: result.credited_cents }
+    } else {
+      await atImpact
+      if (pageUnmounted) return
+      const result = hitEgg()
+      if (!result) return
+      outcome = { ...result, credited: result.full ? previous.target_cents : 0 }
+    }
+    await atImpact
+    if (pageUnmounted) return
+    if (!reduceMotion) await eggGame.value.animateReward(outcome, previous)
+    if (pageUnmounted) return
+    lastEggAward.value = outcome.reward
+    eggCredit.value = outcome.credited
+    if (live) {
+      payload.value = { ...payload.value, round: nextRound }
+      remote.reload()
+    }
+  } catch (failure) {
+    await atImpact
+    if (!pageUnmounted) actionError.value = failure.message
+  } finally {
+    eggGame.value?.clearRewardVisuals()
     hitting.value = false
-    if (eggResult.value) panel.value = 'eggResult'
-  }, 480)
+  }
 }
 
 async function claim(kind) {
@@ -143,10 +164,23 @@ async function claim(kind) {
   finally { actionBusy.value = false }
 }
 
+function openEggInvite(view = 'invite') {
+  eggInviteFeedback.value = ''
+  panel.value = view
+}
+
+function copyEggInvite() {
+  return copyText(shareUrl.value, l('邀请链接已复制', 'Invite link copied'), (message) => { eggInviteFeedback.value = message })
+}
+
 async function share() {
-  if (!navigator.share) return
+  if (!shareUrl.value) return
+  if (!canShare) {
+    openEggInvite()
+    return
+  }
   try { await navigator.share({ title: t('brand'), url: shareUrl.value }) } catch (error) {
-    if (error.name !== 'AbortError') notify(l('分享失败，请复制链接', 'Sharing failed. Copy the link instead.'))
+    if (error.name !== 'AbortError') eggInviteFeedback.value = l('分享失败，请复制链接', 'Sharing failed. Copy the link instead.')
   }
 }
 
@@ -197,7 +231,7 @@ onMounted(() => {
   scrollChat()
 })
 onUnmounted(() => {
-  clearTimeout(eggTimer)
+  pageUnmounted = true
   clearInterval(poll)
   window.visualViewport?.removeEventListener('resize', updateHeight)
 })
@@ -207,7 +241,7 @@ function moreRecent() {
 </script>
 
 <template>
-  <section class="page-stack" :class="{ 'events-hub': route.name === 'events', 'team-page': route.name === 'team' }">
+  <section class="page-stack" :class="{ 'events-hub': route.name === 'events', 'team-page': route.name === 'team', 'egg-page': route.name === 'egg' }">
     <LoadState v-if="live && !['events', 'team', 'support'].includes(route.name)" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
     <p v-if="actionError && !['events', 'team', 'support'].includes(route.name)" class="inline-message danger" role="alert">{{ actionError }}</p>
     <template v-if="route.name === 'events'">
@@ -330,39 +364,48 @@ function moreRecent() {
       </DialogSheet>
     </template>
     <template v-else-if="route.name === 'agents'">
-      <PageTitle :title="t('agents')" fallback="events" />
+      <PageTitle :title="t('agents')" fallback="events">
+        <button class="text-button contest-rules-trigger" type="button" aria-haspopup="dialog" @click="panel = 'contestRules'">
+          {{ l('规则', 'Rules') }}
+        </button>
+      </PageTitle>
       <p v-if="live && payload && !contest" class="empty-state">{{ l('比赛暂未开放', 'No contest is available') }}</p>
       <AgentContest v-if="contest" :contest="contest" :status="rankStatus" :my-rank="myRank"
         :podium="scoreboard.podium" :rankings="scoreboard.rankings" :busy="actionBusy" :local-demo="!live"
         @claim="claim('contest')" @close-demo="state.rankEnds = Date.now()" />
+      <DialogSheet v-if="panel === 'contestRules'" :title="l('代理争霸规则', 'Agent contest rules')" class="activity-rules-sheet" @close="panel = ''">
+        <ul class="contest-rules-list">
+          <li>{{ l('按本期邀请的有效激活人数排名。', 'Ranking is based on eligible activations from your referrals this period.') }}</li>
+          <li>{{ l('前三名按 50% / 30% / 20% 分配奖金。', 'The top three receive 50%, 30% and 20% of the pool.') }}</li>
+        </ul>
+      </DialogSheet>
     </template>
 
     <template v-else-if="route.name === 'egg'">
-      <PageTitle :title="t('egg')" fallback="events" />
-      <p v-if="winner" class="inline-message">{{ winner[0] }} {{ l('获得', 'won') }} <span class="positive">{{ money(winner[1]) }}</span></p>
-      <section v-if="egg" class="panel-card detail-panel egg-center detail-egg" :class="{ hitting }">
-        <div class="egg-art"><AppIcon name="egg" class="egg-image" /><AppIcon name="hammer" class="egg-hammer" /></div>
-        <dl class="detail-stat-grid">
-          <div><dt>{{ l('本轮累计', 'Round total') }}</dt><dd class="positive">{{ money(egg.progress_cents) }} / {{ money(egg.target_cents) }} USD</dd></div>
-          <div><dt>{{ l('剩余砸蛋机会', 'Attempts left') }}</dt><dd>{{ egg.chances }}</dd></div>
-        </dl>
-        <progress v-if="egg.target_cents > 0" class="progress" :value="egg.progress_cents" :max="egg.target_cents" :aria-label="l('本轮累计', 'Round total')" />
-        <div class="action-row">
-          <button class="button button-secondary" type="button" :disabled="!shareUrl" @click="panel = 'invite'">{{ l('邀请好友', 'Invite friends') }}</button>
-          <button class="button button-primary" type="button" :disabled="!egg.chances || hitting" @click="crush">{{ hitting ? l('正在砸蛋…', 'Cracking…') : l('砸开', 'Crack the egg') }}</button>
-        </div>
-        <p class="small muted">{{ l('邀请好友加入，获得砸金蛋机会', 'Invite friends to earn more attempts') }}</p>
-      </section>
-      <DialogSheet v-if="panel === 'eggResult'" :title="eggResult.full ? l('本轮奖励已到账', 'Round reward credited') : l('砸蛋结果', 'Egg reward')" @close="panel = ''">
-        <p>{{ l('本次获得', 'You earned') }} <strong class="positive">+{{ money(eggResult.reward) }} USD</strong></p>
-        <p>{{ l('本轮累计', 'Round total') }} {{ money(eggResult.progress) }} USD</p>
-        <button v-if="eggResult.full" class="button button-secondary full" @click="go('withdraw')">{{ t('withdraw') }}</button>
+      <PageTitle :title="t('egg')" fallback="events">
+        <button class="text-button contest-rules-trigger" type="button" aria-haspopup="dialog" @click="panel = 'eggRules'">{{ l('规则', 'Rules') }}</button>
+      </PageTitle>
+      <EggGame v-if="egg" ref="eggGame" :round="egg" :winners="eggWinners" :hitting="hitting" :can-invite="!!shareUrl"
+        :credited-cents="eggCredit" :last-award="lastEggAward" @smash="crush" @invite="openEggInvite()" @withdraw="go('withdraw')" />
+      <DialogSheet v-if="panel === 'eggRules'" :title="l('砸金蛋规则', 'Golden egg rules')" class="activity-rules-sheet egg-sheet" @close="panel = ''">
+        <ul class="contest-rules-list">
+          <li>{{ l('每邀请一位好友注册，可获得一次砸金蛋机会。', 'Each friend who signs up through your invite earns you one smash.') }}</li>
+          <li>{{ l('每次砸中的金额计入本轮累计，达到活动门槛后转入可用余额，可前往提现页面办理。', 'Each smash adds to your round total. At the activity threshold, the reward goes to your available balance. Withdraw from the Withdraw page.') }}</li>
+          <li>{{ l('奖励入账后自动开启下一轮，本轮未用机会清零。', 'A new round starts after payout, and unused chances from the previous round expire.') }}</li>
+        </ul>
       </DialogSheet>
-      <DialogSheet v-if="panel === 'invite'" :title="l('邀请好友', 'Invite friends')" @close="panel = ''">
-        <p class="address">{{ shareUrl }}</p>
-        <button class="button button-primary full" @click="copyText(shareUrl, l('邀请链接已复制', 'Invite link copied'))">{{ l('复制链接', 'Copy link') }}</button>
-        <button v-if="canShare" class="button button-secondary full" @click="share">{{ l('分享链接', 'Share link') }}</button>
-        <button v-if="!live" class="button button-secondary full" @click="state.egg.attempts++; panel = ''; notify(l('已添加本地测试好友，砸蛋机会 +1', 'Local test friend added. One attempt added.'))">{{ l('添加测试好友', 'Add test friend') }}</button>
+      <DialogSheet v-if="panel === 'invite' || panel === 'eggNoChances'" class="egg-sheet egg-invite-sheet"
+        :title="panel === 'eggNoChances' ? l('暂无砸蛋机会', 'No chances left') : l('邀请好友', 'Invite friends')" @close="panel = ''">
+        <p v-if="panel === 'eggNoChances'" class="egg-invite-message">{{ l('当前没有砸蛋机会，邀请好友加入即可获得砸蛋机会', 'You have no chances left. Invite friends to join to earn more chances.') }}</p>
+        <p v-if="shareUrl" class="address egg-invite-link">{{ shareUrl }}</p>
+        <div class="egg-invite-actions">
+          <button class="button button-primary" type="button" :disabled="!shareUrl" @click="copyEggInvite">{{ l('复制链接', 'Copy link') }}</button>
+          <button v-if="panel === 'eggNoChances' || canShare" class="button button-secondary" type="button" :disabled="!shareUrl" @click="share">
+            {{ panel === 'eggNoChances' ? l('邀请好友', 'Invite friends') : l('分享链接', 'Share link') }}
+          </button>
+        </div>
+        <p v-if="eggInviteFeedback" class="egg-invite-message" role="status">{{ eggInviteFeedback }}</p>
+        <button v-if="!live && panel === 'invite'" class="button button-secondary full" @click="state.egg.attempts++; panel = ''; notify(l('已添加本地测试好友，砸蛋机会 +1', 'Local test friend added. One attempt added.'))">{{ l('添加测试好友', 'Add test friend') }}</button>
       </DialogSheet>
     </template>
 
@@ -403,3 +446,43 @@ function moreRecent() {
 <style src="./events.css"></style>
 
 <style src="./team.css"></style>
+
+<style scoped>
+:global(html:has(.egg-page)) { background: #0b291e; }
+:global(#app:has(.egg-page)) {
+  --neon-ink: #fff2d5;
+  --page: #0b291e;
+  --surface: #12392b;
+  --chrome: #0d3023;
+  --muted: #c5d8c4;
+  --line: #476854;
+  --subtle: #21513b;
+  --secondary-surface: #163f2e;
+  --secondary-line: #5b785d;
+  --neon-card-line: #496c53;
+  --accent: #ffca70;
+  --accent-edge: #ffca70;
+  --accent-hover: #ffdb99;
+  --accent-text: #ffda89;
+  --on-accent: #2e1d08;
+  --positive: #aee6b8;
+  --control-icon-filter: brightness(0) invert(.88);
+  --sheet-overlay: #03190fe0;
+  color: var(--neon-ink);
+  color-scheme: dark;
+  background: radial-gradient(ellipse at 50% 38%, #174630, var(--page) 72%);
+}
+.egg-sheet { border-color: var(--secondary-line); background: linear-gradient(160deg, #174630, #0b291e 78%); }
+.egg-sheet :deep(.sheet-header) { background: #174630; color: var(--accent-text); }
+.egg-invite-sheet { inset: 0; width: min(calc(100% - 32px), 400px); margin: auto; border-radius: 16px; }
+.egg-invite-sheet :deep(.sheet-body) { padding-bottom: 16px; }
+.egg-invite-message { margin-block: 5px 11px; color: var(--muted); }
+.egg-invite-link { margin-block: 0 11px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--secondary-surface); font-size: 13px; }
+.egg-invite-actions { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
+.contest-rules-trigger { min-inline-size: var(--touch-size); font-weight: 650; }
+.contest-rules-list { display: grid; gap: 8px; margin: 0; padding-inline-start: 1.25em; color: var(--muted); line-height: 1.65; }
+@media (prefers-reduced-motion: no-preference) {
+  .activity-rules-sheet[open] { animation: activity-rules-enter 240ms ease-out both; }
+  @keyframes activity-rules-enter { from { transform: translateY(100%); } to { transform: translateY(0); } }
+}
+</style>

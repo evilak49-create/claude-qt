@@ -245,12 +245,12 @@ function simulateDeposit(amount, token, network) {
   state.pendingDeposits.push({ id: key(), amount, token, network, due: Date.now() + 6000 })
 }
 
-async function copyText(value, message) {
+async function copyText(value, message, report = notify) {
   try {
     await navigator.clipboard.writeText(value)
-    notify(message)
+    report(message)
   } catch {
-    notify(l('复制失败，请长按文本复制', 'Copy failed. Press and hold the text to copy it.'))
+    report(l('复制失败，请长按文本复制', 'Copy failed. Press and hold the text to copy it.'))
   }
 }
 

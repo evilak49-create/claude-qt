@@ -145,13 +145,6 @@
 .detail-ranking .info-list li { padding-block: 11px; font-size: 13px; }
 .detail-ranking .info-list strong { overflow-wrap: anywhere; }
 
-.standalone-page .detail-egg { background: radial-gradient(ellipse at 50% 16%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 63%), var(--detail-panel); }
-.detail-egg .egg-art { margin-top: 4px; }
-.detail-egg .detail-stat-grid { text-align: start; margin-inline: 2px; }
-.detail-egg .progress { margin-block: 8px 0; }
-.detail-egg .action-row { margin-top: 11px; }
-.detail-egg .action-row .button { font-size: 13px; }
-
 .detail-chat .chat-messages {
   padding: 7px 3px;
   border-radius: 12px;
