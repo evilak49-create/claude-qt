@@ -5,22 +5,32 @@ import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
+import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
 import { demo } from './demo-platform.js'
 import { moneyCents, withdrawalQuote } from './business-rules.js'
 import { withdrawal } from './demo-data.js'
 import { api, live, requestIdentity, server, useRemote } from './member-api.js'
+import './deposit.css'
 
-const { route, go, back, l, t, money, state, balance, drafts, dateTime, notify, copyText, simulateDeposit, submitWithdrawal, settleWithdrawal } = demo
+const { route, go, back, l, local, t, money, state, balance, drafts, dateTime, notify, copyText, submitWithdrawal, settleWithdrawal } = demo
 const localPending = computed(() => state.pendingDeposits[0])
 const token = ref(live ? '' : localPending.value?.token ?? '')
 const network = ref(live ? '' : localPending.value?.network ?? '')
 const qr = ref('')
 const qrError = ref(false)
-const creditAmount = ref('50')
-const creditCents = computed(() => moneyCents(creditAmount.value))
+const depositPicker = ref('')
+const depositCheck = ref(null)
+const submittingDepositCheck = ref(false)
+const depositCheckError = ref('')
 const addressText = ref(drafts.payout ?? (!live && route.value.id === 'change' ? state.address : ''))
 const addressError = ref('')
+const payoutInput = ref(null)
+const payoutTouched = ref(false)
+const validPayoutAddress = computed(() => /^0x[a-fA-F0-9]{40}$/.test(addressText.value))
+const payoutFormatError = computed(() => payoutTouched.value && addressText.value && !validPayoutAddress.value
+  ? l('请输入有效的 BEP20 地址', 'Enter a valid BEP20 address') : '')
+watch(addressText, () => { addressError.value = '' })
 const amount = computed(() => moneyCents(drafts.withdrawal))
 const error = ref('')
 const confirmation = ref(null)
@@ -30,6 +40,10 @@ const submitting = ref(false)
 const identity = requestIdentity()
 const remote = useRemote(() => route.value.name + ':' + direction.value + ':' + page.value, async () => {
   if (route.value.name === 'deposit') return api('deposits/methods')
+  if (route.value.name === 'deposit-records') {
+    const { data, meta } = await api('deposits/records', { envelope: true, query: { page: page.value } })
+    return { records: data, meta }
+  }
   if (route.value.name === 'withdraw') {
     const result = await api('withdrawals/settings')
     server.balance = result.balance_cents
@@ -42,9 +56,13 @@ const remote = useRemote(() => route.value.name + ':' + direction.value + ':' + 
   }
   return api('payout-address')
 })
-const tokens = computed(() => live ? [...new Set((remote.data.value ?? []).map((row) => row.token))] : ['USDT', 'USDC'])
-const networks = computed(() => live ? (remote.data.value ?? []).filter((row) => row.token === token.value).map((row) => row.network) : ['TRC20', 'BEP20'])
-const selection = () => route.value.name === 'deposit' && token.value && network.value ? token.value + ':' + network.value : null
+const tokenNames = { USDT: 'Tether', USDC: 'USD Coin' }
+const networkNames = { TRC20: 'TRON', BEP20: 'BNB Chain' }
+const networkIcons = { TRC20: 'network-tron', BEP20: 'network-bsc' }
+const depositMethods = computed(() => route.value.name === 'deposit' && Array.isArray(remote.data.value) ? remote.data.value : [])
+const tokens = computed(() => Object.keys(tokenNames).filter((coin) => !live || depositMethods.value.some((method) => method.token === coin)))
+const networks = computed(() => Object.keys(networkNames).filter((chain) => !live || depositMethods.value.some((method) => method.network === chain && (!token.value || method.token === token.value))))
+const selection = () => route.value.name === 'deposit' && tokens.value.includes(token.value) && networks.value.includes(network.value) ? token.value + ':' + network.value : null
 const selectParams = (choice) => { const [token, network] = choice.split(':'); return { token, network } }
 const remoteAddress = useRemote(selection, async (choice) => {
   const result = await api('deposits/address', { method: 'POST', body: selectParams(choice) })
@@ -57,14 +75,36 @@ const remoteConfirming = useRemote(selection, async (choice) => {
 const address = computed(() => live ? (remoteAddress.data.value?.choice === selection() ? remoteAddress.data.value.address : '') :
   token.value && network.value ? 'LOCAL-TEST-' + token.value + '-' + network.value + '-RENT2026' : '')
 const pending = computed(() => live ? remoteConfirming.data.value?.choice === selection() && remoteConfirming.data.value?.pending : localPending.value)
+const checkingDeposit = computed(() => submittingDepositCheck.value || ['checking', 'chain_pending'].includes(depositCheck.value?.status))
+const depositCheckMessage = computed(() => {
+  if (depositCheckError.value) return depositCheckError.value
+  if (depositCheck.value?.status === 'credited') {
+    return l('充值已到账', 'Deposit credited') + ' +' + money(depositCheck.value.amount_cents) + ' USD'
+  }
+  if (depositCheck.value?.status === 'timed_out') {
+    return l('暂未查询到到账记录，请核对转账网络和地址。', 'No deposit found yet. Check the transfer network and address.')
+  }
+  if (depositCheck.value?.status === 'chain_pending') {
+    return l('已查到转账，等待链上确认。到账后余额将自动更新。', 'Transfer detected. Your balance will update after network confirmation.')
+  }
+  return ''
+})
 const payout = computed(() => live ? remote.data.value?.address || '' : state.address)
 const settings = computed(() => {
   if (!live) return { ...withdrawal, enabled: true }
   const data = remote.data.value
   return data ? { minimum: data.minimum_cents, fee: data.fee_cents, enabled: data.enabled } : null
 })
+watch([settings, payout], ([loadedSettings, payoutAddress]) => {
+  if (route.value.name === 'withdraw' && loadedSettings && !payoutAddress) go('payout-edit', 'withdraw', true)
+}, { immediate: true })
 const quote = computed(() => amount.value === null || !settings.value ? null : withdrawalQuote(amount.value, settings.value.fee))
 const items = computed(() => live ? remote.data.value?.records ?? [] : state.ledger.filter((item) => direction.value === 'all' || (direction.value === 'income' ? item.amount > 0 : item.amount < 0)))
+const depositHistory = computed(() => live ? remote.data.value?.records ?? [] : [
+  ...state.pendingDeposits.map((item) => ({ ...item, status: 'confirming', detected_at: item.due - 6000 })),
+  ...state.ledger.filter((item) => item.type === 'deposit').map((item) => ({ ...item, status: 'credited', amount_cents: item.amount, detected_at: item.time })),
+])
+const depositStatuses = { confirming: ['确认中', 'Confirming'], credited: ['已到账', 'Credited'], below_precision: ['未入账', 'Not credited'] }
 const types = {
   deposit: ['充值', 'Deposit'], withdraw: ['提现', 'Withdrawal'], refund: ['提现退款', 'Withdrawal refund'], invest: ['投资扣款', 'Investment purchase'],
   rentalIncome: ['出租租金', 'Rent credited'], investmentIncome: ['投资到账', 'Investment payout'], teamReward: ['团队返佣', 'Team commission'],
@@ -91,7 +131,7 @@ async function generate(code) {
   qrError.value = false
   if (!code) return
   try {
-    const image = await QRCode.toDataURL(live ? code : 'RENTAL-LOCAL-TEST:' + code, { width: 172, margin: 2 })
+    const image = await QRCode.toDataURL(live ? code : 'RENTAL-LOCAL-TEST:' + code, { width: 260, margin: 4 })
     if (code === address.value) qr.value = image
   } catch {
     if (code === address.value) qrError.value = true
@@ -100,17 +140,75 @@ async function generate(code) {
 
 watch(address, generate, { immediate: true })
 
+let checkRevision = 0
+let loadingCheck = false
+let demoCheckDeadline = 0
+async function refreshDepositCheck() {
+  const choice = selection()
+  if (!choice || loadingCheck || submittingDepositCheck.value) return
+  if (!live) {
+    if (checkingDeposit.value && Date.now() >= demoCheckDeadline) depositCheck.value = { status: 'timed_out' }
+    return
+  }
+  const revision = checkRevision
+  loadingCheck = true
+  try {
+    const result = await api('deposits/checks', { query: selectParams(choice) })
+    if (revision === checkRevision) depositCheck.value = result
+  } catch { /* A failed status read is retried on the next poll. */ }
+  finally { loadingCheck = false }
+}
+
+watch(selection, () => {
+  checkRevision += 1
+  depositCheck.value = null
+  depositCheckError.value = ''
+  refreshDepositCheck()
+})
+
+async function confirmDepositTransfer() {
+  const choice = selection()
+  if (!choice || !address.value || checkingDeposit.value) return
+  checkRevision += 1
+  depositCheckError.value = ''
+  if (!live) {
+    demoCheckDeadline = Date.now() + 180000
+    depositCheck.value = { status: 'checking' }
+    return
+  }
+  submittingDepositCheck.value = true
+  try {
+    depositCheck.value = await api('deposits/checks', { method: 'POST', body: selectParams(choice) })
+  } catch {
+    depositCheckError.value = l('暂时无法提交链上查询，请稍后重试。', 'Could not submit the transfer check. Try again shortly.')
+  } finally { submittingDepositCheck.value = false }
+}
+
 function changeToken(value) {
   if (value !== token.value) network.value = ''
   token.value = value
 }
 
+const depositSteps = computed(() => [
+  { key: 'token', title: l('选择代币', 'Choose a token'), value: token.value, names: tokenNames, options: tokens.value },
+  { key: 'network', title: l('选择网络', 'Choose a network'), value: network.value, names: networkNames, options: networks.value },
+])
+const activeDepositStep = computed(() => depositSteps.value.find((step) => step.key === depositPicker.value))
+
+function chooseDepositOption(value) {
+  if (depositPicker.value === 'token') changeToken(value)
+  else network.value = value
+  depositPicker.value = ''
+}
+
+function copyDepositAddress() {
+  if (address.value) copyText(address.value, l('地址已复制', 'Address copied'))
+}
+
 async function saveAddress() {
-  if (submitting.value) return
-  if (!/^0x[a-fA-F0-9]{40}$/.test(addressText.value)) {
-    addressError.value = l('请输入有效的 BEP20 地址', 'Enter a valid BEP20 address')
-    return
-  }
+  if (submitting.value || !validPayoutAddress.value) return
+  const addressRoute = route.value
+  addressError.value = ''
   if (live) {
     submitting.value = true
     try { await api('payout-address', { method: 'PUT', body: { address: addressText.value } }) }
@@ -119,7 +217,23 @@ async function saveAddress() {
   } else state.address = addressText.value
   drafts.payout = null
   notify(l('收款地址已保存', 'Payout address saved'))
-  back('payout-account')
+  if (route.value !== addressRoute) return
+  if (addressRoute.id === 'withdraw') go('withdraw', '', true)
+  else back('payout-account')
+}
+
+async function pastePayoutAddress() {
+  try {
+    const value = (await navigator.clipboard.readText()).trim()
+    addressError.value = value ? '' : l('剪贴板中没有可粘贴的文字。', 'There is no text to paste from your clipboard.')
+    if (value) {
+      addressText.value = value
+      payoutTouched.value = true
+    }
+  } catch {
+    addressError.value = l('无法读取剪贴板，请长按地址栏手动粘贴。', 'Clipboard access is unavailable. Press and hold the address field to paste.')
+    payoutInput.value?.focus()
+  }
 }
 
 async function previewWithdrawal() {
@@ -174,6 +288,7 @@ async function withdraw() {
 }
 
 let poll
+let checkPoll
 async function focusRecord() {
   if (route.value.name === 'ledger' && route.value.id) {
     await nextTick()
@@ -182,44 +297,112 @@ async function focusRecord() {
 }
 watch(remote.data, focusRecord)
 onMounted(() => {
-  if (live && route.value.name === 'deposit') poll = setInterval(remoteConfirming.reload, 8000)
-  if (live && route.value.name === 'ledger') poll = setInterval(remote.reload, 12000)
+  if (route.value.name === 'deposit') {
+    if (live) poll = setInterval(remoteConfirming.reload, 8000)
+    refreshDepositCheck()
+    checkPoll = setInterval(refreshDepositCheck, 3000)
+  }
+  if (live && ['ledger', 'deposit-records'].includes(route.value.name)) poll = setInterval(remote.reload, 12000)
   focusRecord()
 })
-onUnmounted(() => clearInterval(poll))
+onUnmounted(() => {
+  checkRevision += 1
+  clearInterval(poll)
+  clearInterval(checkPoll)
+})
 </script>
 
 <template>
-  <section class="page-stack">
+  <section class="page-stack" :class="{ 'deposit-page': route.name === 'deposit', 'payout-edit-page': route.name === 'payout-edit' }">
     <template v-if="route.name === 'deposit'">
-      <PageTitle :title="t('deposit')" />
-      <p v-if="!live" class="inline-message">{{ l('仅本地测试 · 地址与二维码不可转账。', 'Local testing only. Do not transfer funds to this address or QR code.') }}</p>
+      <PageTitle :title="t('deposit')" class="deposit-toolbar">
+        <button class="text-button" type="button" @click="go('deposit-records')">{{ l('充值记录', 'Deposit history') }}</button>
+      </PageTitle>
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <p v-if="live && remote.data.value && !tokens.length" class="empty-state">{{ l('暂无开放的充值方式', 'No deposit methods are enabled') }}</p>
-      <section v-if="!live || tokens.length" class="detail-form form-stack">
-        <div>
-          <h2>{{ l('选择代币', 'Choose a token') }}</h2>
-          <div class="choice-row"><button v-for="item in tokens" :key="item" :disabled="!live && !!pending" :aria-pressed="item === token" @click="changeToken(item)">{{ item }}</button></div>
-        </div>
-        <div v-if="token">
-          <h2>{{ l('选择网络', 'Choose a network') }}</h2>
-          <div class="choice-row"><button v-for="item in networks" :key="item" :disabled="!live && !!pending" :aria-pressed="item === network" @click="network = item">{{ item }}</button></div>
+      <EmptyState v-if="live && remote.data.value && !tokens.length && !remote.busy.value && !remote.error.value"
+        :message="l('暂无开放的充值方式', 'No deposit methods are enabled')" :action-label="t('support')" @action="go('support')" />
+      <section v-if="tokens.length" class="deposit-selection">
+        <div v-for="(step, index) in depositSteps" :key="step.key" class="deposit-step">
+          <h2><span aria-hidden="true">{{ index + 1 }}</span>{{ step.title }}</h2>
+          <button class="deposit-choice" type="button" :data-deposit-trigger="step.key"
+            aria-haspopup="dialog" :aria-expanded="depositPicker === step.key" :aria-label="[step.title, step.value].filter(Boolean).join(' · ')"
+            :disabled="checkingDeposit || (step.key === 'network' && !token) || (!live && !!pending)" @click="depositPicker = step.key">
+            <AppIcon v-if="networkIcons[step.value]" :name="networkIcons[step.value]" class="deposit-option-mark" />
+            <span v-else-if="step.value" class="deposit-option-mark" aria-hidden="true">{{ step.value === 'USDT' ? '₮' : '$' }}</span>
+            <AppIcon v-else :name="step.key === 'token' ? 'wallet' : 'layers'" class="deposit-option-mark deposit-option-placeholder" />
+            <span class="deposit-option-name">
+              <strong>{{ step.value || l('请选择', 'Select') }}</strong>
+              <small v-if="step.value">{{ step.names[step.value] }}</small>
+            </span>
+            <AppIcon name="chevron" class="deposit-choice-chevron" />
+          </button>
         </div>
       </section>
+      <DialogSheet v-if="activeDepositStep" :title="activeDepositStep.title" @close="depositPicker = ''">
+        <div class="deposit-options">
+          <button v-for="item in activeDepositStep.options" :key="item" type="button" class="deposit-choice"
+            :data-deposit-option="item" :aria-pressed="activeDepositStep.value === item" @click="chooseDepositOption(item)">
+            <AppIcon v-if="networkIcons[item]" :name="networkIcons[item]" class="deposit-option-mark" />
+            <span v-else class="deposit-option-mark" aria-hidden="true">{{ item === 'USDT' ? '₮' : '$' }}</span>
+            <span class="deposit-option-name"><strong>{{ item }}</strong><small>{{ activeDepositStep.names[item] }}</small></span>
+            <AppIcon v-if="activeDepositStep.value === item" name="check" class="deposit-option-check" />
+          </button>
+        </div>
+      </DialogSheet>
       <LoadState v-if="live" :busy="remoteAddress.busy.value" :error="remoteAddress.error.value" @retry="remoteAddress.reload" />
-      <section v-if="address" class="detail-panel detail-payment">
-        <h2>{{ token }} · {{ network }}</h2>
-        <img v-if="qr" :src="qr" class="qr" :alt="live ? l('充值二维码', 'Deposit QR code') : l('本地测试充值二维码', 'Local test deposit QR code')" />
-        <p v-else class="small muted">{{ qrError ? l('二维码加载失败', 'QR code failed to load') : l('正在生成二维码…', 'Loading QR code…') }}</p>
-        <p class="address">{{ address }}</p>
-        <button class="button button-secondary full" type="button" @click="copyText(address, l('地址已复制', 'Address copied'))">{{ l('复制地址', 'Copy address') }}</button>
-        <p class="small muted">{{ l('转出平台必须选择相同的代币和网络。', 'The sending platform must use the same token and network.') }}</p>
+      <section v-if="tokens.length" class="deposit-payment" aria-labelledby="deposit-payment-heading">
+        <header class="deposit-payment-header">
+          <h2 id="deposit-payment-heading">{{ token || l('充值地址', 'Deposit address') }}</h2>
+          <span v-if="network" class="tag">{{ network }}</span>
+        </header>
+        <p class="deposit-instruction">{{ l('扫码或复制地址进行充值', 'Scan the code or copy the address to deposit') }}</p>
+        <div class="deposit-qr-slot" :class="{ 'has-qr': qr }">
+          <img v-if="qr" :src="qr" :alt="l('充值二维码', 'Deposit QR code')" />
+          <p v-else-if="address" class="small muted">{{ qrError ? l('二维码加载失败', 'QR code failed to load') : l('正在生成二维码…', 'Loading QR code…') }}</p>
+          <AppIcon v-else name="wallet" />
+        </div>
+        <div class="deposit-address-block">
+          <p class="deposit-address-label">{{ l('充值地址', 'Deposit address') }}</p>
+          <div class="deposit-address-row">
+            <p class="deposit-address" :class="{ address }" dir="auto">{{ address || l('选择代币和网络后显示', 'Select a token and network to show the address') }}</p>
+            <button type="button" class="deposit-copy-icon" :disabled="!address"
+              :aria-label="l('复制充值地址', 'Copy deposit address')" @click="copyDepositAddress">
+              <AppIcon name="copy-address" />
+            </button>
+          </div>
+        </div>
+        <button class="button button-primary full deposit-confirm" type="button"
+          :class="{ 'is-checking': checkingDeposit }" :aria-busy="checkingDeposit"
+          :disabled="!address || checkingDeposit" @click="confirmDepositTransfer">
+          <span>{{ checkingDeposit ? l('确认中', 'Confirming') : l('我已转账', 'I have transferred') }}</span>
+        </button>
+        <p v-if="depositCheckMessage" class="deposit-check-message" :data-status="depositCheckError ? 'error' : depositCheck?.status" role="status">{{ depositCheckMessage }}</p>
+        <p class="deposit-reminder">{{ l('转出平台必须选择相同的代币和网络。', 'The sending platform must use the same token and network.') }}</p>
+        <p v-if="pending && !checkingDeposit && !depositCheckMessage" class="deposit-confirming" role="status">{{ l('充值确认中', 'Deposit confirming') }}</p>
       </section>
-      <p v-if="pending" class="inline-message" role="status">{{ l('充值确认中', 'Deposit confirming') }}</p>
-      <section v-else-if="!live && address" class="detail-form form-stack">
-        <label>{{ l('测试到账金额（USD）', 'Test credit amount (USD)') }}<input v-model="creditAmount" inputmode="decimal" /></label>
-        <button class="button button-primary full" :disabled="!creditCents" @click="simulateDeposit(creditCents, token, network)">{{ l('添加本地测试余额', 'Add local test balance') }}</button>
-      </section>
+    </template>
+
+    <template v-else-if="route.name === 'deposit-records'">
+      <PageTitle :title="l('充值记录', 'Deposit history')" fallback="deposit" />
+      <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
+      <EmptyState v-if="!depositHistory.length && (!live || (remote.data.value && !remote.busy.value && !remote.error.value))"
+        :message="l('暂无充值记录', 'No deposits yet')" :action-label="l('去充值', 'Go to deposit')" @action="back('deposit')" />
+      <article v-for="record in depositHistory" :key="record.id" class="detail-record record-card deposit-record">
+        <header class="row-between">
+          <h2>{{ record.token ? [record.token, record.network].filter(Boolean).join(' · ') : t('deposit') }}</h2>
+          <span class="tag" :data-tone="record.status === 'credited' ? 'positive' : record.status === 'confirming' ? 'pending' : undefined">
+            {{ local(depositStatuses[record.status] ?? depositStatuses.below_precision) }}
+          </span>
+        </header>
+        <div class="row-between">
+          <time v-if="record.detected_at" class="small muted">{{ dateTime(new Date(record.detected_at)) }}</time>
+          <strong v-if="record.amount_cents != null" class="positive">+{{ money(record.amount_cents) }} USD</strong>
+          <small v-else-if="record.status === 'confirming' && record.required_confirmations" class="muted">
+            {{ l('确认进度', 'Confirmations') }} {{ record.confirmations }}/{{ record.required_confirmations }}
+          </small>
+        </div>
+      </article>
+      <RecordPager v-if="live && remote.data.value?.meta" :page="page" :total-pages="remote.data.value.meta.last_page" :busy="remote.busy.value" @change="page = $event" />
     </template>
 
     <template v-else-if="route.name === 'withdraw'">
@@ -228,7 +411,7 @@ onUnmounted(() => clearInterval(poll))
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
       <p v-if="live && settings && !settings.enabled" class="inline-message">{{ l('提现暂未开放', 'Withdrawals are currently unavailable') }}</p>
 
-      <form v-if="settings" class="withdraw-flow" @submit.prevent="previewWithdrawal">
+      <form v-if="settings && payout" class="withdraw-flow" @submit.prevent="previewWithdrawal">
         <div class="withdraw-balance">
           <dl>
             <dt>{{ t('balance') }}</dt>
@@ -241,10 +424,7 @@ onUnmounted(() => clearInterval(poll))
           <span class="withdraw-recipient-icon"><AppIcon name="wallet" /></span>
           <div class="withdraw-recipient-details">
             <h2 id="withdraw-recipient-heading">{{ l('收款地址', 'Payout address') }}</h2>
-            <p v-if="payout" class="address">{{ payout }}</p>
-            <button v-else type="button" class="text-button" @click="drafts.payout = ''; go('payout-edit', 'withdraw')">
-              {{ l('添加收款账户', 'Add payout account') }}
-            </button>
+            <p class="address">{{ payout }}</p>
           </div>
         </section>
 
@@ -297,23 +477,58 @@ onUnmounted(() => clearInterval(poll))
     <template v-else-if="route.name === 'payout-account'">
       <PageTitle :title="l('收款账户', 'Payout account')" fallback="profile" />
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
-      <section class="detail-panel detail-payment">
+      <section v-if="payout" class="detail-panel detail-payment">
         <header class="detail-banner">
           <span class="detail-icon"><AppIcon name="wallet" /></span>
           <h2>BEP20</h2>
         </header>
-        <p v-if="payout" class="address">{{ payout }}</p>
-        <p v-else class="muted">{{ l('尚未绑定收款地址', 'No payout address has been saved') }}</p>
-        <button class="button button-primary full" :disabled="live && remote.busy.value" @click="drafts.payout = payout; go('payout-edit', payout ? 'change' : '')">{{ payout ? l('修改收款地址', 'Edit payout address') : l('添加收款账户', 'Add payout account') }}</button>
+        <p class="address">{{ payout }}</p>
+        <button class="button button-primary full" :disabled="live && remote.busy.value" @click="drafts.payout = payout; go('payout-edit', 'change')">{{ l('修改收款地址', 'Edit payout address') }}</button>
       </section>
+      <EmptyState v-else-if="!live || (remote.data.value && !remote.busy.value && !remote.error.value)"
+        :message="l('尚未绑定收款地址', 'No payout address has been saved')" :action-label="l('添加收款账户', 'Add payout account')"
+        @action="drafts.payout = ''; go('payout-edit')" />
     </template>
     <template v-else-if="route.name === 'payout-edit'">
-      <PageTitle :title="route.id === 'change' ? l('修改收款地址', 'Edit payout address') : l('添加收款账户', 'Add payout account')" :fallback="route.id === 'withdraw' ? 'withdraw' : 'payout-account'" />
-      <form class="detail-form form-stack" @submit.prevent="saveAddress">
-        <label>{{ l('BEP20 收款地址', 'BEP20 payout address') }}<input v-model.trim="addressText" autocomplete="off" placeholder="0x…" required /></label>
-        <button type="button" class="button button-secondary full" @click="drafts.payout = addressText; go('article', 'bep20')">{{ l('如何获得 BEP20 地址', 'How to find a BEP20 address') }}</button>
-        <p v-if="addressError" class="inline-message danger" role="alert">{{ addressError }}</p>
-        <button class="button button-primary full" type="submit" :disabled="submitting">{{ l('保存', 'Save') }}</button>
+      <PageTitle :title="route.id === 'change' ? l('修改收款地址', 'Edit payout address') : l('添加收款账户', 'Add payout account')" :fallback="route.id === 'withdraw' ? 'profile' : 'payout-account'" />
+      <form class="payout-edit-form" @submit.prevent="saveAddress">
+        <section class="payout-network-card" aria-labelledby="payout-network-name">
+          <span class="payout-network-icon"><AppIcon name="network-bsc" /></span>
+          <div><h2 id="payout-network-name">BEP20</h2><p>BNB Smart Chain</p></div>
+          <span class="payout-network-badge">{{ l('收款网络', 'Payout network') }}</span>
+        </section>
+
+        <div class="payout-address-field">
+          <div class="payout-field-heading">
+            <label for="payout-address">{{ l('BEP20 收款地址', 'BEP20 payout address') }}</label>
+            <button type="button" class="payout-address-help" @click="drafts.payout = addressText; go('article', 'bep20')">
+              <AppIcon name="info" />{{ l('如何获得地址', 'Find my address') }}
+            </button>
+          </div>
+          <div class="payout-input-row">
+            <input id="payout-address" ref="payoutInput" v-model.trim="addressText" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false"
+              :placeholder="l('请输入或粘贴 0x 开头的地址', 'Enter or paste an address starting with 0x')"
+              :aria-invalid="Boolean(payoutFormatError)" :aria-describedby="payoutFormatError || addressError ? 'payout-address-format payout-address-error' : 'payout-address-format'"
+              :disabled="submitting" required @blur="payoutTouched = true" />
+            <button type="button" class="payout-paste" :disabled="submitting" @click="pastePayoutAddress">
+              <AppIcon name="copy-address" />{{ l('粘贴', 'Paste') }}
+            </button>
+          </div>
+          <p id="payout-address-format">{{ l('以 0x 开头，共 42 位字符', 'Starts with 0x and contains 42 characters') }}</p>
+          <p v-if="payoutFormatError || addressError" id="payout-address-error" role="alert">{{ addressError || payoutFormatError }}</p>
+        </div>
+
+        <aside class="payout-address-warning">
+          <h2><AppIcon name="info" />{{ l('请仔细核对', 'Double-check your address') }}</h2>
+          <ul>
+            <li>{{ l('仅支持', 'Use only the') }} <strong>BEP20（BNB Smart Chain）</strong>{{ l('网络地址。', ' network.') }}</li>
+            <li>{{ l('地址填写错误可能导致资产无法找回。', 'Funds sent to an incorrect address may be unrecoverable.') }}</li>
+          </ul>
+        </aside>
+
+        <button class="button button-primary full payout-save" type="submit" :disabled="!validPayoutAddress || submitting">
+          {{ submitting ? l('保存中…', 'Saving…') : l('保存', 'Save') }}
+        </button>
       </form>
     </template>
 
@@ -321,7 +536,10 @@ onUnmounted(() => clearInterval(poll))
       <PageTitle :title="l('资金明细', 'Balance history')" fallback="profile" />
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
       <div class="choice-row detail-filter"><button v-for="[id, zh, en] in [['all', '全部', 'All'], ['income', '收入', 'Income'], ['outgo', '支出', 'Outgo']]" :key="id" :aria-pressed="direction === id" @click="direction = id; page = 1">{{ l(zh, en) }}</button></div>
-      <p v-if="!items.length && (!live || remote.data.value)" class="empty-state">{{ l('暂无资金记录', 'No balance records') }}</p>
+      <EmptyState v-if="!items.length && (!live || (remote.data.value && !remote.busy.value && !remote.error.value))"
+        :message="l('暂无资金记录', 'No balance records')"
+        :action-label="direction === 'all' ? l('返回个人中心', 'Back to profile') : l('查看全部记录', 'View all records')"
+        @action="direction === 'all' ? go('profile') : (direction = 'all', page = 1)" />
       <article v-for="item in items" :id="item.id" :key="item.id" class="detail-record record-card" :class="{ focused: item.id === route.id }">
         <div class="row-between"><div class="detail-ledger-label"><span class="detail-icon"><AppIcon :name="item.amount > 0 ? 'deposit' : 'withdraw'" /></span><h2>{{ demo.local(types[item.type] ?? [item.type, item.type]) }}</h2></div><strong :class="{ positive: item.amount > 0 }">{{ item.amount > 0 ? '+' : '−' }}{{ money(Math.abs(item.amount)) }} USD</strong></div>
         <div class="row-between small muted record-subline"><time>{{ dateTime(item.time) }}</time><span v-if="statuses[item.status]" class="tag" :data-tone="statusTone[item.status]">{{ demo.local(statuses[item.status]) }}</span></div>

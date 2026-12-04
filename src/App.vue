@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } fr
 import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
+import EmptyState from './EmptyState.vue'
 import { navigation, rentals } from './demo-home.js'
 import { demo } from './demo-platform.js'
 import { api, live, liveRental, server, signedIn, updateServerBalance, useRemote } from './member-api.js'
@@ -61,7 +62,7 @@ const routeComponents = {
   invest: InvestmentPages, 'investment-records': InvestmentPages,
   events: EngagementPages, team: EngagementPages, agents: EngagementPages, egg: EngagementPages,
   help: EngagementPages, article: EngagementPages, support: EngagementPages,
-  deposit: FundsPages, withdraw: FundsPages, 'payout-account': FundsPages, 'payout-edit': FundsPages, ledger: FundsPages,
+  deposit: FundsPages, 'deposit-records': FundsPages, withdraw: FundsPages, 'payout-account': FundsPages, 'payout-edit': FundsPages, ledger: FundsPages,
   profile: AccountPages, about: AccountPages, security: AccountPages, password: AccountPages, login: AccountPages, register: AccountPages,
 }
 
@@ -83,7 +84,6 @@ async function monitorDeposits() {
   if (!signedIn.value || pollingDeposits) return
   pollingDeposits = true
   try {
-    const source = route.value
     const session = sessionStorage.getItem('rental-api-session')
     let cursor = sessionStorage.getItem('rental-deposit-cursor')
     let hasMore = false
@@ -99,7 +99,6 @@ async function monitorDeposits() {
     } while (hasMore)
     if (amount) {
       demo.notify(l('充值已到账 ', 'Deposit credited ') + '+' + demo.money(amount) + ' USD')
-      if (source.name === 'deposit' && route.value === source) demo.back()
       if (route.value.name === 'home') remoteSummary.reload()
     }
   } catch { /* Transient polling errors retry on the next cycle. */ }
@@ -175,7 +174,8 @@ onUnmounted(() => clearInterval(poll))
         <button class="home-guide" type="button" @click="rentalGuideOpen = true"><AppIcon name="info" />{{ l('如何出租', 'How it works') }}</button>
       </div>
       <LoadState v-if="live" :busy="!visibleRentals.length && projectBusy" :error="projectError" @retry="reloadProjects" />
-      <p v-if="live && remoteShowcase.data.value && !projectBusy && !visibleRentals.length && !projectError" class="empty-state">{{ l('暂无出租项目', 'No rental projects to display') }}</p>
+      <EmptyState v-if="live && remoteShowcase.data.value && !projectBusy && !visibleRentals.length && !projectError"
+        :message="l('暂无出租项目', 'No rental projects to display')" :action-label="t('support')" @action="guest ? go('login', 'support') : go('support')" />
       <div class="project-list">
         <article v-for="project in visibleRentals" :key="project.id" class="project-card">
           <header class="project-header">

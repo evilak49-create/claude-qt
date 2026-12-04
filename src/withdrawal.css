@@ -109,3 +109,83 @@
   .withdraw-flow { gap: 14px; }
   .withdraw-balance, .withdraw-recipient, .withdraw-amount-card { padding: 15px 17px; }
 }
+.main.standalone-page:has(.payout-edit-page) {
+  --payout-footer-inset: calc(10px + var(--safe-bottom));
+  padding-bottom: var(--payout-footer-inset);
+}
+
+.standalone-page .payout-edit-page {
+  min-height: calc(100dvh - var(--payout-footer-inset));
+  grid-template-rows: auto 1fr;
+  gap: 12px;
+}
+
+.payout-edit-page .page-title { border-bottom: 0; background: var(--page); }
+.payout-edit-page .back-button { border-color: transparent; background: transparent; }
+.payout-edit-form { display: flex; min-width: 0; flex-direction: column; gap: 20px; }
+
+.payout-network-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--neon-card-line);
+  border-radius: 19px;
+  background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--accent) 13%, transparent), transparent 66%),
+    linear-gradient(115deg, var(--neon-summary-panel), var(--surface));
+}
+.payout-network-icon { display: grid; height: 44px; place-items: center; border-radius: 13px; background: #f4b700; }
+.payout-network-icon .app-icon { width: 32px; height: 32px; border-radius: 50%; }
+.payout-network-card h2 { font-size: 18px; line-height: 1.2; }
+.payout-network-card p { margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.25; }
+.payout-network-badge {
+  max-width: 96px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--selected-surface);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.payout-address-field { display: grid; min-width: 0; gap: 8px; }
+.payout-field-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.payout-field-heading label { font-size: 15px; font-weight: 730; }
+.payout-address-help, .payout-paste { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.payout-address-help { min-height: 44px; padding: 0 2px; background: transparent; color: var(--muted); font-size: 12px; }
+.payout-address-help:hover { color: var(--accent-text); }
+.payout-address-help .app-icon, .payout-paste .app-icon { width: 15px; height: 15px; }
+.payout-address-help .app-icon { filter: var(--control-icon-filter); }
+.payout-input-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 57px;
+  padding: 5px 6px 5px 13px;
+  border: 1px solid var(--neon-card-line);
+  border-radius: 15px;
+  background: var(--surface);
+}
+.payout-input-row:focus-within { border-color: var(--accent-text); }
+.payout-input-row input { width: 100%; min-width: 0; padding: 5px 0; border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-size: 16px; }
+.payout-input-row input::placeholder { color: var(--muted); font-size: 13px; }
+.payout-paste { min-height: 44px; padding: 0 10px; border-radius: 11px; background: var(--selected-surface); color: var(--accent-text); font-size: 14px; font-weight: 700; }
+#payout-address-format, #payout-address-error { font-size: 13px; line-height: 1.4; }
+#payout-address-format { color: var(--muted); }
+#payout-address-error { color: var(--danger); }
+
+.payout-address-warning {
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--pending) 25%, transparent);
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--pending-surface) 58%, var(--page));
+}
+.payout-address-warning h2 { display: flex; align-items: center; gap: 6px; color: var(--pending); font-size: 14px; }
+.payout-address-warning h2 .app-icon { width: 16px; height: 16px; }
+.payout-address-warning ul { display: grid; gap: 4px; margin: 6px 0 0; padding-inline-start: 18px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.payout-address-warning strong { color: var(--neon-ink); }
+.payout-save { min-height: 52px; margin-top: auto; border-radius: 15px; font-size: 16px; }
+.payout-save:disabled { opacity: 1; background: var(--secondary-surface); color: var(--muted); box-shadow: none; }

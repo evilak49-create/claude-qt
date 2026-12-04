@@ -36,7 +36,7 @@ const dateTime = (timestamp) => new Intl.DateTimeFormat(locale.value, {
   timeZone: 'Asia/Singapore', dateStyle: 'medium', timeStyle: 'short',
 }).format(timestamp)
 
-const routes = new Set('home events invest team profile rent rental-records terms agents egg help article support investment-records about payout-account payout-edit security password deposit withdraw ledger login register'.split(' '))
+const routes = new Set('home events invest team profile rent rental-records terms agents egg help article support investment-records about payout-account payout-edit security password deposit deposit-records withdraw ledger login register'.split(' '))
 function currentRoute() {
   const [name, id = ''] = location.hash.slice(2).split('/')
   return { name: routes.has(name) ? name : 'home', id }
@@ -218,7 +218,7 @@ function tick() {
   clock.value = now
   for (const deposit of state.pendingDeposits.filter((row) => row.due <= now)) {
     state.pendingDeposits.splice(state.pendingDeposits.indexOf(deposit), 1)
-    ledger('deposit', deposit.amount, { id: deposit.id })
+    ledger('deposit', deposit.amount, { id: deposit.id, token: deposit.token, network: deposit.network })
     if (route.value.name === 'deposit') back()
     notify(l('充值已到账 ', 'Deposit credited ') + '+' + money(deposit.amount))
   }

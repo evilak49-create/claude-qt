@@ -4,6 +4,7 @@ import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
+import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
 import { investmentQuote, singaporeDate } from './business-rules.js'
 import { investments } from './demo-data.js'
@@ -29,6 +30,19 @@ const error = ref('')
 const busy = ref(false)
 const identity = requestIdentity()
 const invalidDate = computed(() => start.value && end.value && end.value < start.value)
+const dateReady = computed(() => dateFilter.value !== 'custom' || Boolean(start.value && end.value && !invalidDate.value))
+const filteredRecords = computed(() => dateFilter.value === 'custom' || statusFilter.value !== 'all')
+
+function handleEmptyRecords() {
+  if (!filteredRecords.value) {
+    go('invest')
+    return
+  }
+  statusFilter.value = 'all'
+  dateFilter.value = 'today'
+  page.value = 1
+}
+
 const remote = useRemote(() => {
   if (route.value.name === 'invest') return JSON.stringify({ language: locale.value })
   if (dateFilter.value === 'custom' && (!start.value || !end.value || invalidDate.value)) return null
@@ -140,7 +154,8 @@ watch(remote.data, focusRecord)
       <section class="investment-offers" aria-labelledby="investment-offers-heading">
         <h2 id="investment-offers-heading">{{ l('投资项目', 'Investment plans') }}</h2>
         <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-        <p v-if="live && remote.data.value && !projects.length" class="empty-state">{{ l('暂无投资项目', 'No investment projects') }}</p>
+        <EmptyState v-if="live && remote.data.value && !projects.length && !remote.busy.value && !remote.error.value"
+          :message="l('暂无投资项目', 'No investment projects')" :action-label="t('support')" @action="go('support')" />
         <div v-if="projects.length" class="investment-grid">
           <article v-for="project in projects" :key="project.id" class="investment-card" :data-open="project.open">
             <header class="investment-card-header">
@@ -214,7 +229,9 @@ watch(remote.data, focusRecord)
         <p v-if="invalidDate && dateFilter === 'custom'" class="inline-message danger">{{ l('结束日期不能早于开始日期', 'End date must be on or after start date') }}</p>
       </section>
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <p v-if="!results.length && (!live || (!remote.busy.value && !remote.error.value))" class="empty-state">{{ dateFilter === 'today' ? l('今天暂无投资记录', 'No investments today') : l('所选范围暂无投资记录', 'No records in the selected range') }}</p>
+      <EmptyState v-if="dateReady && !results.length && (!live || (remote.data.value && !remote.busy.value && !remote.error.value))"
+        :message="filteredRecords ? l('所选范围暂无投资记录', 'No records in the selected range') : l('今天暂无投资记录', 'No investments today')"
+        :action-label="filteredRecords ? l('清除筛选', 'Clear filters') : l('查看投资项目', 'Browse investment projects')" @action="handleEmptyRecords" />
       <article v-for="record in results" :id="record.id" :key="record.id" class="detail-record record-card" :class="{ focused: record.id === route.id }">
         <div class="row-between"><h2>{{ local(record.name ?? findInvestment(record.project).name) }}</h2><span class="tag" :data-tone="statusTone[record.status]">{{ local(status[record.status]) }}</span></div>
         <p v-if="record.reason" class="small danger record-subline">{{ local(record.reason) }}</p>

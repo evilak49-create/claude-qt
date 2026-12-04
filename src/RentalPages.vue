@@ -4,6 +4,7 @@ import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
+import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
 import { rentalFields, terms } from './demo-data.js'
 import { demo } from './demo-platform.js'
@@ -127,7 +128,7 @@ onUnmounted(() => clearInterval(poll))
           <button class="button button-primary full" type="submit" :disabled="!draft.agreed || !!result || busy || (live && !project.open)">{{ l('确认出租', 'Confirm rental') }}</button>
         </section>
       </form>
-      <p v-else-if="!live" class="empty-state">{{ l('项目不存在', 'Project not found') }}</p>
+      <EmptyState v-else-if="!live" :message="l('项目不存在', 'Project not found')" :action-label="l('查看出租项目', 'Browse rental projects')" @action="go('home')" />
       <DialogSheet v-if="result" :title="l('已提交', 'Submitted')" @close="result = null; back()">
         <p>{{ l('账号已提交，等待审核。审核通过后，首笔租金将于次日 12:00（新加坡时间）发放。', 'Your account is pending review. The first rental payment is scheduled for noon Singapore time on the day after approval.') }}</p>
         <button class="button button-primary full" type="button" @click="go('rental-records', result.id, true)">{{ l('查看', 'View record') }}</button>
@@ -144,8 +145,11 @@ onUnmounted(() => clearInterval(poll))
     <template v-else>
       <PageTitle :title="l('出租记录', 'Rental records')" fallback="profile" />
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <p v-if="route.id === 'active'" class="inline-message">{{ l('仅显示出租中的账号', 'Showing active rentals') }}</p>
-      <p v-if="(!live || remote.data.value) && !records.length" class="empty-state">{{ l('暂无出租记录', 'No rental records') }}</p>
+      <p v-if="route.id === 'active' && records.length" class="inline-message">{{ l('仅显示出租中的账号', 'Showing active rentals') }}</p>
+      <EmptyState v-if="!records.length && (!live || (remote.data.value && !remote.busy.value && !remote.error.value))"
+        :message="route.id === 'active' ? l('暂无出租中的账号', 'No active rental accounts') : l('暂无出租记录', 'No rental records')"
+        :action-label="route.id === 'active' ? l('查看全部记录', 'View all records') : l('查看出租项目', 'Browse rental projects')"
+        @action="go(route.id === 'active' ? 'rental-records' : 'home')" />
       <article v-for="record in records" :id="record.id" :key="record.id" class="detail-record record-card" :class="{ focused: record.id === recordId }">
         <div class="row-between"><h2>{{ local(record.name ?? findRental(record.project).name) }}</h2><span class="tag" :data-tone="statusTone[record.status]">{{ local(status[record.status]) }}</span></div>
         <template v-if="record.status === 'pending'">

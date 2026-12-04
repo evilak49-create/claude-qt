@@ -5,8 +5,6 @@ import DialogSheet from './DialogSheet.vue'
 import { demo } from './demo-platform.js'
 import { appearance } from './theme.js'
 
-defineProps({ menu: Boolean })
-
 const { l } = demo
 const open = ref(false)
 const modes = [
@@ -18,9 +16,8 @@ const labels = computed(() => Object.fromEntries(modes.map(([mode, zh, en]) => [
 </script>
 
 <template>
-  <button :class="menu ? 'menu-link appearance-menu' : 'appearance-trigger'" type="button" aria-haspopup="dialog" @click="open = true">
-    <span>{{ l('外观', 'Appearance') }}</span>
-    <span v-if="menu" class="appearance-current">{{ labels[appearance] }} <AppIcon name="chevron" /></span>
+  <button class="toolbar-icon" type="button" :aria-label="l('外观', 'Appearance')" :title="l('外观', 'Appearance')" aria-haspopup="dialog" @click="open = true">
+    <AppIcon name="appearance" />
   </button>
 
   <DialogSheet v-if="open" :title="l('外观', 'Appearance')" @close="open = false">

@@ -150,6 +150,7 @@
   border-radius: 12px;
 }
 .detail-chat .chat-messages li { border: 1px solid var(--detail-border); line-height: 1.5; }
+.detail-chat .chat-messages .chat-empty { width: 100%; max-width: none; padding: 0; border: 0; background: transparent; }
 .detail-chat .chat-messages li.own { border-color: color-mix(in srgb, var(--accent-text) 36%, var(--line)); }
 .detail-chat .chat-form {
   padding: 6px;

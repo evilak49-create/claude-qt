@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
+import EmptyState from './EmptyState.vue'
 import { singaporeDate } from './business-rules.js'
 import { demo } from './demo-platform.js'
 
@@ -13,7 +14,7 @@ const props = defineProps({
   busy: Boolean,
   localDemo: Boolean,
 })
-defineEmits(['claim', 'close-demo'])
+defineEmits(['claim', 'close-demo', 'empty-action'])
 
 const { l, local, money, clock } = demo
 const phaseLabels = {
@@ -103,7 +104,7 @@ const showFinal = computed(() => ['settled', 'closed'].includes(props.status))
 
   <p v-if="status === 'confirming'" class="inline-message" role="status">{{ l('排名确认中', 'Rankings are being confirmed') }}</p>
   <template v-else>
-    <section v-if="podium.length" class="contest-podium-section" aria-labelledby="contest-podium-heading">
+    <section v-if="podium.some((entry) => entry.phone)" class="contest-podium-section" aria-labelledby="contest-podium-heading">
       <h2 id="contest-podium-heading">{{ l('前三名', 'Top three') }}</h2>
       <ol class="contest-podium">
         <li v-for="entry in podium" :key="entry.rank" :data-rank="entry.rank">
@@ -130,7 +131,8 @@ const showFinal = computed(() => ['settled', 'closed'].includes(props.status))
           <span class="contest-activations">{{ entry.activated_count ?? '—' }} {{ l('人', 'people') }}</span>
         </li>
       </ol>
-      <p v-else class="muted small">{{ l('暂无人上榜', 'No one ranked yet') }}</p>
+      <EmptyState v-else :message="l('暂无人上榜', 'No one ranked yet')"
+        :action-label="status === 'active' ? l('邀请好友', 'Invite friends') : l('返回活动页', 'Back to activities')" @action="$emit('empty-action')" />
     </section>
   </template>
 

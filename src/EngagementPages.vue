@@ -4,6 +4,7 @@ import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
+import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
 import AgentContest from './AgentContest.vue'
 import EggGame, { eggImpactMs } from './EggGame.vue'
@@ -49,7 +50,22 @@ const teamMembers = computed(() => {
   return payload.value.members.map((entry) => ({ phone: entry.phone, date: dateTime(Date.parse(entry.registered_at)), active: entry.active, total: entry.commission_cents }))
 })
 const teamCount = computed(() => live ? payload.value?.total_members ?? null : team.flat().length)
+const teamActiveCount = computed(() => {
+  if (!live) return team.flat().filter((member) => member.active).length
+  const counts = [1, 2, 3].map((depth) => payload.value?.level_totals?.[depth]?.active_members)
+  return counts.every(Number.isInteger) ? counts.reduce((total, count) => total + count, 0) : null
+})
 const teamAmount = computed(() => live ? payload.value?.claimable_cents ?? null : state.teamReward)
+const teamLevelTotals = computed(() => {
+  const depth = level.value + 1
+  if (!live) {
+    const members = team[level.value]
+    return { total_members: members.length, active_members: members.filter((member) => member.active).length }
+  }
+  return payload.value?.level_totals?.[depth] ?? {
+    total_members: payload.value?.level === depth ? payload.value.pagination?.total : null,
+  }
+})
 const taskCards = computed(() => tiers.map((task) => {
   if (live) return { ...task, ...payload.value?.[task.id] }
   const { step, count } = state.tasks[task.id]
@@ -57,6 +73,7 @@ const taskCards = computed(() => tiers.map((task) => {
   return { ...task, position: step + 1, total_tiers: task.steps.length, progress: count, target: tier?.[0], reward_cents: tier?.[1], status: !tier ? 'completed' : count >= tier[0] ? 'claimable' : 'in_progress' }
 }))
 const claimableTasks = computed(() => taskCards.value.filter(({ status }) => status === 'claimable').length)
+const noInviteTasks = computed(() => taskCards.value.every(({ status }) => status === 'unconfigured'))
 const egg = computed(() => live ? payload.value?.round : {
   chances: state.egg.attempts, progress_cents: state.egg.progress, target_cents: state.egg.target,
 })
@@ -76,6 +93,7 @@ const supportIdentity = requestIdentity()
 const chatRetry = ref(null)
 const chatText = ref('')
 const chatList = ref(null)
+const chatInput = ref(null)
 const viewportHeight = ref('')
 const chatIntro = ['你好，我可以帮你了解出租、投资和资金操作。', 'Hi, I can help with rentals, investments and balance questions.']
 const recentPrizes = [
@@ -173,7 +191,7 @@ function copyInvite() {
   return copyText(shareUrl.value, l('邀请链接已复制', 'Invite link copied'), (message) => { inviteFeedback.value = message })
 }
 
-function inviteForTask() {
+function openMemberInvite() {
   if (shareUrl.value) openInvite()
   else go('profile')
 }
@@ -292,7 +310,9 @@ function moreRecent() {
         </div>
         <LoadState v-if="live" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
         <p v-if="actionError" class="inline-message danger" role="alert">{{ actionError }}</p>
-        <div v-if="!live || payload" class="events-task-grid">
+        <EmptyState v-if="noInviteTasks && !remote.busy.value && !remote.error.value"
+          :message="l('暂无开放的邀请任务', 'No invite tasks are available')" :action-label="l('查看出租项目', 'Browse rental projects')" @action="go('home')" />
+        <div v-else-if="!live || payload" class="events-task-grid">
           <article v-for="task in taskCards" :key="task.id" class="events-task" :data-status="task.status">
             <div v-if="task.target" class="events-task-stub">
               <strong class="events-task-reward">{{ money(task.reward_cents) }}</strong>
@@ -313,7 +333,7 @@ function moreRecent() {
                 <button v-if="task.status === 'claimable'" class="button button-primary" type="button" :disabled="actionBusy" @click="claim(task.id)">
                   {{ actionBusy ? l('领取中…', 'Claiming…') : l('立即领取', 'Claim now') }}
                 </button>
-                <button v-else class="text-button events-task-invite" type="button" @click="inviteForTask">
+                <button v-else class="text-button events-task-invite" type="button" @click="openMemberInvite">
                   <span>{{ l('还差 {count} 人，去邀请', '{count} more needed. Invite friends', { count: task.target - task.progress }) }}</span>
                   <AppIcon name="chevron" />
                 </button>
@@ -333,16 +353,16 @@ function moreRecent() {
       </PageTitle>
 
       <article class="team-summary">
-        <dl class="team-summary-metrics">
-          <div class="team-commission">
+        <div class="team-summary-metrics">
+          <dl class="team-commission">
             <dt>{{ l('可领取返佣', 'Available commission') }}</dt>
             <dd>{{ teamAmount === null ? '—' : money(teamAmount) }} <small v-if="teamAmount !== null">USD</small></dd>
-          </div>
-          <div class="team-count">
-            <dt>{{ l('团队人数', 'Team members') }}</dt>
-            <dd>{{ teamCount ?? '—' }}</dd>
-          </div>
-        </dl>
+          </dl>
+          <dl class="team-count">
+            <div><dt>{{ l('团队总人数', 'Total team members') }}</dt><dd>{{ teamCount ?? '—' }}</dd></div>
+            <div class="team-count-active"><dt>{{ l('已激活人数', 'Active members') }}</dt><dd>{{ teamActiveCount ?? '—' }}</dd></div>
+          </dl>
+        </div>
         <button class="button button-primary team-claim" type="button" :disabled="!teamAmount || actionBusy" @click="claim('team')">
           {{ actionBusy ? l('领取中…', 'Claiming…') : l('领取返佣', 'Claim commission') }}
         </button>
@@ -353,26 +373,31 @@ function moreRecent() {
         <h2 id="team-directory-heading">{{ l('团队成员', 'Team members') }}</h2>
         <div class="team-levels" role="group" :aria-label="l('团队层级', 'Team level')">
           <button
-            v-for="(name, index) in [l('一级', 'Level 1'), l('二级', 'Level 2'), l('三级', 'Level 3')]"
-            :key="index"
+            v-for="depth in 3"
+            :key="depth"
             type="button"
-            :aria-pressed="level === index"
-            @click="level = index; teamPage = 1"
-          >{{ name }}</button>
+            :aria-pressed="level === depth - 1"
+            @click="level = depth - 1; teamPage = 1"
+          >{{ l('{level}级', 'Level {level}', { level: depth }) }}</button>
         </div>
+        <dl class="team-level-metrics" aria-live="polite" aria-atomic="true">
+          <div><dt>{{ l('邀请总人数', 'Total invited') }}</dt><dd>{{ teamLevelTotals.total_members ?? '—' }}</dd></div>
+          <div class="team-level-active"><dt>{{ l('激活人数', 'Active members') }}</dt><dd>{{ teamLevelTotals.active_members ?? '—' }}</dd></div>
+        </dl>
         <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
         <template v-if="!live || (payload && !remote.busy.value && !remote.error.value)">
-          <p v-if="!teamMembers.length" class="empty-state">{{ l('本级暂无成员', 'No members on this level') }}</p>
+          <EmptyState v-if="!teamMembers.length" :message="l('本级暂无成员', 'No members on this level')"
+            :action-label="level > 0 && teamCount ? l('查看1级成员', 'View level 1 members') : l('邀请好友', 'Invite friends')"
+            @action="level > 0 && teamCount ? (level = 0, teamPage = 1) : openMemberInvite()" />
           <ul v-else class="team-members">
             <li v-for="member in teamMembers" :key="member.phone" class="team-member">
-              <span class="team-member-icon"><AppIcon name="user" /></span>
               <div class="team-member-details">
                 <strong>{{ member.phone }}</strong>
                 <time>{{ member.date }}</time>
               </div>
               <div class="team-member-commission">
-                <strong>{{ money(member.total) }} <small>USD</small></strong>
                 <span class="tag" :data-tone="member.active ? 'positive' : undefined">{{ member.active ? l('激活中', 'Active') : l('未激活', 'Inactive') }}</span>
+                <strong>{{ money(member.total) }} <small>USD</small></strong>
               </div>
             </li>
           </ul>
@@ -390,10 +415,11 @@ function moreRecent() {
           {{ l('规则', 'Rules') }}
         </button>
       </PageTitle>
-      <p v-if="live && payload && !contest" class="empty-state">{{ l('比赛暂未开放', 'No contest is available') }}</p>
+      <EmptyState v-if="live && payload && !contest && !remote.busy.value && !remote.error.value"
+        :message="l('比赛暂未开放', 'No contest is available')" :action-label="l('返回活动页', 'Back to activities')" @action="go('events')" />
       <AgentContest v-if="contest" :contest="contest" :status="rankStatus" :my-rank="myRank"
         :podium="scoreboard.podium" :rankings="scoreboard.rankings" :busy="actionBusy" :local-demo="!live"
-        @claim="claim('contest')" @close-demo="state.rankEnds = Date.now()" />
+        @claim="claim('contest')" @close-demo="state.rankEnds = Date.now()" @empty-action="rankStatus === 'active' ? openMemberInvite() : go('events')" />
       <DialogSheet v-if="panel === 'contestRules'" :title="l('代理争霸规则', 'Agent contest rules')" class="activity-rules-sheet" @close="panel = ''">
         <ul class="contest-rules-list">
           <li>{{ l('按本期邀请的有效激活人数排名。', 'Ranking is based on eligible activations from your referrals this period.') }}</li>
@@ -420,7 +446,8 @@ function moreRecent() {
 
     <template v-else-if="route.name === 'help'">
       <PageTitle :title="t('help')" />
-      <p v-if="live && payload && !visibleArticles.length" class="empty-state">{{ l('暂无帮助文章', 'No help articles') }}</p>
+      <EmptyState v-if="live && payload && !visibleArticles.length && !remote.busy.value && !remote.error.value"
+        :message="l('暂无帮助文章', 'No help articles')" :action-label="t('support')" @action="go('support')" />
       <section v-if="visibleArticles.length" class="detail-panel detail-link-list">
         <button v-for="entry in visibleArticles" :key="entry.id" class="menu-link" type="button" @click="go('article', entry.id)">
           <span class="detail-icon"><AppIcon name="book" /></span><span>{{ entry.title }}</span><AppIcon name="chevron" />
@@ -430,7 +457,7 @@ function moreRecent() {
     <template v-else-if="route.name === 'article'">
       <PageTitle :title="articleTitle || t('help')" fallback="help" />
       <article v-if="articleBody" class="detail-document"><p class="content-copy">{{ articleBody }}</p></article>
-      <p v-else-if="!live" class="empty-state">{{ l('文章不存在', 'Article not found') }}</p>
+      <EmptyState v-else-if="!live" :message="l('文章不存在', 'Article not found')" :action-label="t('help')" @action="go('help')" />
     </template>
     <template v-else>
       <section class="chat-layout detail-chat" :style="{ '--chat-viewport': viewportHeight }">
@@ -438,13 +465,16 @@ function moreRecent() {
         <ul ref="chatList" class="chat-messages" aria-live="polite">
           <li v-if="live && (remote.busy.value && !payload || remote.error.value)"><LoadState :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" /></li>
           <li v-if="supportGreeting">{{ supportGreeting }}</li>
+          <li v-if="!supportGreeting && !messages.length && (!live || (payload && !remote.error.value))" class="chat-empty">
+            <EmptyState :message="l('暂无客服消息', 'No support messages yet')" :action-label="l('开始咨询', 'Start a conversation')" @action="chatInput?.focus()" />
+          </li>
           <li v-for="entry in messages" :key="entry.id" :class="{ own: entry.own }">{{ entry.text }}</li>
           <li v-if="actionError || chatRetry" class="small muted">{{ actionError || l('正在等待客服回复', 'Waiting for a reply') }}
             <button v-if="chatRetry && !actionBusy" class="text-button" @click="sendChat(true)">{{ l('重试', 'Retry') }}</button>
           </li>
         </ul>
         <form class="chat-form" @submit.prevent="sendChat()">
-          <input v-model="chatText" :placeholder="l('输入你的问题', 'Enter your message')" :aria-label="l('输入你的问题', 'Enter your message')" maxlength="500" />
+          <input ref="chatInput" v-model="chatText" :placeholder="l('输入你的问题', 'Enter your message')" :aria-label="l('输入你的问题', 'Enter your message')" maxlength="500" />
           <button class="button button-primary" :disabled="!chatText.trim() || actionBusy">{{ l('发送', 'Send') }}</button>
         </form>
       </section>

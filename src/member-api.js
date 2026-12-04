@@ -27,11 +27,12 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
   const session = token.value
   const params = new URLSearchParams(Object.entries(query ?? {}).filter(([, value]) => value !== '' && value != null))
   const headers = { Accept: 'application/json' }
+  const multipart = body instanceof FormData
   if (session) headers.Authorization = 'Bearer ' + session
   if (requestId) headers['Idempotency-Key'] = requestId
-  if (body) headers['Content-Type'] = 'application/json'
+  if (body && !multipart) headers['Content-Type'] = 'application/json'
   const response = await fetch(apiRoot + '/' + path + (params.size ? '?' + params : ''), {
-    method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(22000),
+    method, headers, body: multipart ? body : body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(22000),
   })
   const result = await response.json().catch(() => ({}))
   if (!response.ok) {
