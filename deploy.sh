@@ -23,7 +23,7 @@ if [[ -f $root/maintenance ]]; then
 fi
 
 echo "[1/5] Install runtime dependencies"
-packages=(ca-certificates git curl nginx php8.3-cli php8.3-fpm php8.3-sqlite3 php8.3-mbstring php8.3-xml php8.3-curl php8.3-intl php8.3-zip php8.3-bcmath php8.3-gd composer nodejs npm sqlite3 python3-venv unzip)
+packages=(ca-certificates git curl nginx php8.3-cli php8.3-fpm php8.3-sqlite3 php8.3-mysql php8.3-mbstring php8.3-xml php8.3-curl php8.3-intl php8.3-zip php8.3-bcmath php8.3-gd composer nodejs npm sqlite3 python3-venv unzip)
 missing=()
 for package in "${packages[@]}"; do
     [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true) == "install ok installed" ]] || missing+=("$package")
@@ -91,6 +91,8 @@ install -d -o www-data -g www-data -m 0750 "$release/build-home"
 )
 rm -rf -- "$release/build-home" "$release/frontend/node_modules" "$release/backend/storage.dist"
 chown -hR root:root "$release/frontend" "$release/backend"
+chgrp www-data "$release/backend/bootstrap/cache/config.php"
+chmod 0640 "$release/backend/bootstrap/cache/config.php"
 printf "frontend=%s\nbackend=%s\n" "$front_sha" "$back_sha" >"$release/revisions"
 
 echo "[3/5] Configure HTTPS and services"
@@ -235,7 +237,26 @@ for ((attempt=0; attempt<90; attempt++)); do
     sleep 1
 done
 [[ $state != active && $state != activating ]] || { echo "Previous scheduler is still running." >&2; exit 1; }
-sqlite3 -cmd ".timeout 10000" "$data/db/rental.sqlite" ".backup $data/backups/$(basename "$release").sqlite"
+mapfile -t database < <(php8.3 -r '
+    $config = (require $argv[1])["database"];
+    $connection = $config["connections"][$config["default"]];
+    printf("%s\n%s\n%s\n%s\n", $connection["driver"], $connection["database"],
+        $connection["unix_socket"] ?? "", $connection["url"] ?? "");
+' "$release/backend/bootstrap/cache/config.php")
+backup="$data/backups/$(basename "$release")"
+case "${database[0]:-}" in
+    sqlite)
+        test -f "${database[1]}"
+        sqlite3 -cmd ".timeout 10000" "${database[1]}" ".backup $backup.sqlite"
+        ;;
+    mysql)
+        [[ ${database[1]} =~ ^[a-zA-Z0-9_]+$ && -S ${database[2]} && -z ${database[3]:-} ]]
+        (umask 077; mysqldump --protocol=socket --socket="${database[2]}" --single-transaction \
+            --no-tablespaces --set-gtid-purged=OFF --databases "${database[1]}" | gzip >"$backup.mysql.sql.gz")
+        gzip -t "$backup.mysql.sql.gz"
+        ;;
+    *) echo "Unsupported database driver for backup." >&2; exit 1 ;;
+esac
 (cd "$release/backend"; runuser -u www-data -- php8.3 artisan migrate --force --no-interaction)
 keep_release=1
 ln -sfn "$release" "$root/next"
