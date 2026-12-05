@@ -792,7 +792,7 @@ onUnmounted(() => {
         <div class="payout-address-field">
           <div class="payout-field-heading">
             <label for="payout-address">{{ trcPayout ? l('TRC20 收款地址', 'TRC20 payout address') : l('BEP20 收款地址', 'BEP20 payout address') }}</label>
-            <button type="button" class="payout-address-help" @click="drafts.payout = addressText; go('payout-guide')">
+            <button v-if="!trcPayout" type="button" class="payout-address-help" @click="drafts.payout = addressText; go('payout-guide')">
               <AppIcon name="info" />{{ l('如何获得地址', 'Find my address') }}
             </button>
           </div>
@@ -805,7 +805,7 @@ onUnmounted(() => {
               <AppIcon name="copy-address" />{{ l('粘贴', 'Paste') }}
             </button>
           </div>
-          <p id="payout-address-format">{{ trcPayout ? l('以 T 开头，共 34 位字符', 'Starts with T and contains 34 characters') : l('以 0x 开头，共 42 位字符', 'Starts with 0x and contains 42 characters') }}</p>
+          <p id="payout-address-format">{{ trcPayout ? l('在钱包选择 TRON（TRC20）收款，复制以 T 开头的地址。', 'Choose TRON (TRC20) in your wallet and copy the receiving address that starts with T.') : l('以 0x 开头，共 42 位字符', 'Starts with 0x and contains 42 characters') }}</p>
           <p v-if="payoutFormatError || addressError" id="payout-address-error" role="alert">{{ addressError || payoutFormatError }}</p>
         </div>
 
