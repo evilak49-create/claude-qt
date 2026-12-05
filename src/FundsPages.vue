@@ -121,6 +121,8 @@ const depositCheckMessage = computed(() => {
   return ''
 })
 const paymentPassword = ref('')
+const paymentPasswordOpen = ref(false)
+const paymentPasswordInput = ref(null)
 const paymentSetup = reactive({ current: '', password: '', confirm: '' })
 const payout = computed(() => live ? remote.data.value?.address || '' : state.address)
 const settings = computed(() => {
@@ -413,7 +415,6 @@ async function previewWithdrawal() {
     try {
       const result = await api('withdrawals/quote', { method: 'POST', body: { amount_cents: amount.value } })
       server.balance = result.balance_cents
-      paymentPassword.value = ''
       confirmation.value = { address: result.address, fee: result.fee_cents, canSubmit: result.can_submit, received: result.received_amount_cents, network: result.network, token: result.token }
       identity.reset()
     } catch (failure) { error.value = failure.message }
@@ -428,9 +429,33 @@ function fillWithdrawalMaximum() {
   drafts.withdrawal = (withdrawalMaximum.value / 100).toFixed(2)
 }
 
+function closeWithdrawalConfirmation() {
+  paymentPassword.value = ''
+  paymentPasswordOpen.value = false
+  confirmation.value = null
+}
+
+async function confirmWithdrawal() {
+  if (!live) return withdraw()
+  if (submitting.value || !confirmation.value?.canSubmit) return
+  error.value = ''
+  paymentPasswordOpen.value = true
+  await nextTick()
+  paymentPasswordInput.value?.focus()
+}
+
+function inputPaymentPassword(event) {
+  const input = event.target
+  const digits = input.value.replace(/[^0-9]/g, '').slice(0, 6)
+  input.value = digits
+  paymentPassword.value = digits
+  if (digits.length === 6 && !submitting.value) void withdraw()
+}
+
 async function withdraw() {
   if (submitting.value || !confirmation.value || !quote.value || (live ? !confirmation.value.canSubmit : amountError.value)) return
   if (live) {
+    if (!paymentPasswordOpen.value || !/^[0-9]{6}$/.test(paymentPassword.value)) return
     submitting.value = true
     error.value = ''
     const body = { amount_cents: amount.value, confirmed_address: confirmation.value.address, confirmed_fee_cents: confirmation.value.fee, network: confirmation.value.network, token: confirmation.value.token }
@@ -439,17 +464,21 @@ async function withdraw() {
       const entry = await api('withdrawals', { method: 'POST', body: { ...body, payment_password: paymentPassword.value }, requestId })
       server.balance = entry.balance_cents
       identity.reset()
-      confirmation.value = null
+      closeWithdrawalConfirmation()
       drafts.withdrawal = ''
       go('ledger', String(entry.wallet_entry_id), true)
     } catch (failure) {
       error.value = failure.message
+      paymentPassword.value = ''
       if (failure.code === 'withdrawal_quote_changed' && failure.details) {
+        paymentPasswordOpen.value = false
         const updated = failure.details
         server.balance = updated.balance_cents
         confirmation.value = { address: updated.address, fee: updated.fee_cents, canSubmit: updated.can_submit, received: updated.received_amount_cents, network: updated.network, token: updated.token }
       }
     } finally { submitting.value = false }
+    await nextTick()
+    paymentPasswordInput.value?.focus()
     return
   }
   const result = submitWithdrawal(amount.value, confirmation.value)
@@ -727,7 +756,22 @@ onUnmounted(() => {
         </div>
       </form>
 
-      <DialogSheet v-if="confirmation" class="withdraw-confirmation" :title="l('确认提现', 'Confirm withdrawal')" @close="confirmation = null">
+      <DialogSheet v-if="confirmation" class="withdraw-confirmation" :class="{ 'withdraw-password-dialog': paymentPasswordOpen }"
+        :title="paymentPasswordOpen ? l('支付密码', 'Payment password') : l('确认提现', 'Confirm withdrawal')"
+        :dismissible="!submitting" @close="closeWithdrawalConfirmation">
+        <div v-if="paymentPasswordOpen" class="withdraw-password-content">
+          <p id="withdraw-password-hint">{{ l('请输入 6 位支付密码，输完后自动提交。', 'Enter your six-digit payment password to submit automatically.') }}</p>
+          <div class="withdraw-password-field" dir="ltr">
+            <input ref="paymentPasswordInput" :value="paymentPassword" type="password" inputmode="numeric"
+              autocomplete="off" :aria-label="l('六位数字支付密码', 'Six-digit payment password')"
+              aria-describedby="withdraw-password-hint" :aria-invalid="!!error" :disabled="submitting" @input="inputPaymentPassword" />
+            <span v-for="slot in 6" :key="slot" aria-hidden="true"
+              :class="{ 'is-next': slot === paymentPassword.length + 1 }">{{ slot <= paymentPassword.length ? '●' : '' }}</span>
+          </div>
+          <p v-if="submitting" role="status">{{ l('提交中…', 'Submitting…') }}</p>
+          <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
+        </div>
+        <template v-else>
         <dl class="withdraw-confirmation-receipt">
           <dt>{{ l('实际到账', 'Amount received') }}</dt>
           <dd>{{ money(confirmation.received ?? quote.amount) }} <small>{{ confirmation.token || 'USDT' }}</small></dd>
@@ -739,11 +783,11 @@ onUnmounted(() => {
           <div><dt>{{ l('单笔手续费', 'Fee') }}</dt><dd>{{ money(confirmation.fee) }} USD</dd></div>
           <div class="withdraw-confirmation-debit"><dt>{{ l('总扣款', 'Total debit') }}</dt><dd>{{ money(live ? quote.amount : quote.amount + confirmation.fee) }} USD</dd></div>
         </dl>
-        <label v-if="live">{{ l('支付密码', 'Payment password') }} <input v-model="paymentPassword" type="password" inputmode="numeric" maxlength="6" autocomplete="off" /></label>
         <p v-if="error || amountError" class="inline-message danger" role="alert">{{ error || amountError }}</p>
-        <button class="button button-primary full" type="button" :disabled="submitting || !confirmation.address || (live ? !confirmation.canSubmit || !/^[0-9]{6}$/.test(paymentPassword) : !!amountError)" @click="withdraw">
-          {{ submitting ? l('提交中…', 'Submitting…') : l('确认提现', 'Confirm withdrawal') }}
+        <button class="button button-primary full" type="button" :disabled="submitting || !confirmation.address || (live ? !confirmation.canSubmit : !!amountError)" @click="confirmWithdrawal">
+          {{ l('确认提现', 'Confirm withdrawal') }}
         </button>
+        </template>
       </DialogSheet>
     </template>
 
