@@ -72,7 +72,8 @@ watch(signedIn, load, { immediate: true })
 <template>
   <DialogSheet v-if="active" :key="active.id" class="announcement-popup" :title="active.title"
     :dismissible="!pending" @close="close">
-    <p class="announcement-body">{{ active.body }}</p>
+    <div v-if="active.body_html" class="announcement-body article-rich-body" v-html="active.body_html"></div>
+    <p v-else class="announcement-body">{{ active.body }}</p>
     <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
     <button class="button button-secondary full" type="button" :disabled="pending" @click="dismiss">
       {{ server.languagePack['announcements.hide'] || l('不再显示', 'Don’t show again') }}
@@ -82,5 +83,12 @@ watch(signedIn, load, { immediate: true })
 
 <style scoped>
 .announcement-popup { inset: 0; width: min(calc(100% - 32px), 420px); margin: auto; border-radius: 16px; }
-.announcement-body { margin-block: 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.announcement-body { margin-block: 0 1rem; overflow-wrap: anywhere; }
+p.announcement-body { white-space: pre-wrap; }
+.announcement-body :deep(p + p), .announcement-body :deep(h2), .announcement-body :deep(h3),
+.announcement-body :deep(ol), .announcement-body :deep(ul) { margin-block: .65rem; }
+.announcement-body :deep(h2), .announcement-body :deep(h3) { font-weight: 700; }
+.announcement-body :deep(ol), .announcement-body :deep(ul) { padding-inline-start: 1.4em; }
+.announcement-body :deep(ol) { list-style-type: decimal; }
+.announcement-body :deep(ul) { list-style-type: disc; }
 </style>

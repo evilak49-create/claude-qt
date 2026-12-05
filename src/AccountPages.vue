@@ -331,7 +331,8 @@ async function clearCache() {
         </div>
       </section>
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <p v-if="!live || remote.data.value" class="content-copy about-description">{{ live ? remote.data.value.text : l('租赁网为会员提供账号出租、商城购买和收益明细。出租租金按项目约定按天结算。', 'RentHub offers account rentals, shop purchases and earnings records. Rent is paid daily according to the project terms.') }}</p>
+      <div v-if="live && remote.data.value?.html" class="article-rich-body about-description" v-html="remote.data.value.html"></div>
+      <p v-else-if="!live || remote.data.value" class="content-copy about-description">{{ live ? remote.data.value.text : l('租赁网为会员提供账号出租、商城购买和收益明细。出租租金按项目约定按天结算。', 'RentHub offers account rentals, shop purchases and earnings records. Rent is paid daily according to the project terms.') }}</p>
       <dl class="about-facts">
         <div><dt>{{ l('常见收益周期', 'Typical term') }}</dt><dd>{{ l('30 天', '30 days') }}</dd></div>
         <div><dt>{{ l('每日发放（新加坡时间）', 'Daily payout (Singapore time)') }}</dt><dd><time datetime="12:00">12:00</time></dd></div>

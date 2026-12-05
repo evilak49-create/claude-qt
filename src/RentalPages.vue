@@ -238,6 +238,7 @@ onUnmounted(() => clearInterval(poll))
               {{ l('没有账号？点击查看账号注册教程', 'No account? See the registration guide') }}
             </a>
           </header>
+          <div v-if="project.description?.html" class="article-rich-body" v-html="project.description.html"></div>
           <dl class="rental-application-earnings"><dt>{{ t('projectTotal') }}</dt><dd>{{ dollars(draft.quote.daily * draft.quote.days) }}</dd></dl>
           <dl class="rental-application-stats">
             <div>
@@ -317,7 +318,8 @@ onUnmounted(() => clearInterval(poll))
       <PageTitle :title="l('租赁条款', 'Rental terms')" />
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
       <article v-if="live ? remote.data.value : true" class="detail-document">
-        <p v-if="live" class="content-copy">{{ remote.data.value.text }}</p>
+        <div v-if="live && remote.data.value.html" class="article-rich-body" v-html="remote.data.value.html"></div>
+        <p v-else-if="live" class="content-copy">{{ remote.data.value.text }}</p>
         <ol v-else class="info-list"><li v-for="line in terms" :key="line[0]">{{ local(line) }}</li></ol>
       </article>
     </template>

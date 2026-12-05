@@ -238,6 +238,7 @@ if (live) updateServerBalance(locale.value).catch(() => {})
             <div class="shop-product-art"><img v-if="picture(dialog.item)" :src="picture(dialog.item)" alt="" /><AppIcon v-else name="game" /></div>
             <div><strong>{{ dialog.item.name }}</strong><p class="shop-subtitle">{{ l('每个账号提货费', 'Pickup fee per account') }} {{ money(dialog.item.pickup_fee_cents) }} USD</p></div>
           </div>
+          <div v-if="dialog.type === 'buy' && dialog.item.description_html" class="article-rich-body" v-html="dialog.item.description_html"></div>
           <div v-if="dialog.type === 'pickup'" class="shop-pickup-summary">
             <p class="shop-price shop-pickup-fee">{{ money(dialog.item.pickup_fee_cents) }} <small>USD</small></p>
             <p>{{ l('这是本账号的提货费。确认付款后进入待交付。', 'This pickup fee is for one account. After payment, your account will await delivery.') }}</p>

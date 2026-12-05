@@ -54,6 +54,9 @@
 .detail-document .content-copy { line-height: 1.75; }
 .article-rich-body { line-height: 1.75; overflow-wrap: anywhere; }
 .article-rich-body img { display: block; height: auto; max-width: 100%; border-radius: 8px; }
+.article-rich-body :is(ol, ul) { padding-inline-start: 1.4em; }
+.article-rich-body ol { list-style: decimal; }
+.article-rich-body ul { list-style: disc; }
 .article-rich-body li + li { margin-top: .4em; }
 .article-rich-body a { text-decoration: underline; }
 .detail-document .info-list li { padding-block: 10px; line-height: 1.65; }
