@@ -1,6 +1,10 @@
 // Maps built-in copy to the backend language pack.
 export const languageKeys = {
   "返回": "common.back",
+  "复制订单编号": "common.copyOrderNumber",
+  "订单编号已复制": "common.orderNumberCopied",
+  "搜索订单编号": "common.searchOrderNumber",
+  "未找到该订单": "common.orderNotFound",
   "登录失败，请重试": "account.signInFailedTryAgain",
   "两次输入的新密码不一致": "account.theNewPasswordsDoNotMatch",
   "新密码至少需要 8 位": "account.useAtLeastEightCharacters",

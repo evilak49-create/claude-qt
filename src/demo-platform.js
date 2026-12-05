@@ -11,13 +11,16 @@ function restoreDemo() {
 }
 const state = reactive({ ...initialDemo(), ...restoreDemo() })
 state.shopItems ??= []
-const orderAlphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+const orderAlphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
+const paymentOrderPrefixes = { deposit: 'CZ', withdraw: 'TX', shop_purchase: 'GM' }
 const existingOrderNumbers = new Set([...state.rentalRecords, ...state.shopItems, ...state.ledger, ...state.pendingDeposits]
   .flatMap(({ order_no, purchase_order_no }) => [order_no, purchase_order_no]).filter(Boolean))
-function newOrderNumber() {
+function newOrderNumber(prefix) {
+  const date = singaporeDate().slice(2).replaceAll('-', '')
   let number
   do {
-    number = 'AI' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (value) => orderAlphabet[value % orderAlphabet.length]).join('')
+    const shortCode = Array.from(crypto.getRandomValues(new Uint8Array(6)), (value) => orderAlphabet[value % orderAlphabet.length]).join('')
+    number = prefix + '-' + date + '-' + shortCode
   } while (existingOrderNumbers.has(number))
   existingOrderNumbers.add(number)
   return number
@@ -29,10 +32,14 @@ if (!live && ('investmentRecords' in state || 'investment' in state.tasks || sta
   localStorage.setItem(version, JSON.stringify(state))
 }
 if (!live) {
-  const paymentOrders = state.ledger.filter(({ type }) => ['deposit', 'withdraw', 'shop_purchase'].includes(type))
-  const records = [...state.rentalRecords, ...state.shopItems, ...paymentOrders, ...state.pendingDeposits].filter(({ order_no }) => !order_no)
-  for (const record of records) record.order_no = newOrderNumber()
-  if (records.length) localStorage.setItem(version, JSON.stringify(state))
+  const groups = [
+    [state.rentalRecords, 'ZL'], [state.shopItems, 'GM'], [state.pendingDeposits, 'CZ'],
+    ...Object.entries(paymentOrderPrefixes).map(([type, prefix]) => [state.ledger.filter((row) => row.type === type), prefix]),
+  ]
+  for (const [records, prefix] of groups) {
+    for (const record of records) record.order_no ??= newOrderNumber(prefix)
+  }
+  localStorage.setItem(version, JSON.stringify(state))
 }
 watch(state, () => localStorage.setItem(version, JSON.stringify(state)), { flush: 'sync' })
 
@@ -136,7 +143,7 @@ const findRental = (id) => rentals.find((item) => item.id === id)
 
 function ledger(type, amount, options = {}) {
   const row = { id: key(), type, amount, time: Date.now(), ...options }
-  if (['deposit', 'withdraw', 'shop_purchase'].includes(type) && !row.order_no) row.order_no = newOrderNumber()
+  if (paymentOrderPrefixes[type] && !row.order_no) row.order_no = newOrderNumber(paymentOrderPrefixes[type])
   state.balance += amount
   state.ledger.unshift(row)
   return row
@@ -146,7 +153,7 @@ function submitRental(project, snapshot, details) {
   if (!project || project.daily !== snapshot.daily || project.days !== snapshot.days) {
     return { error: l('项目条件已更新，请重新确认', 'Project terms changed. Review and confirm again.') }
   }
-  const record = { id: key(), order_no: newOrderNumber(), project: project.id, daily: snapshot.daily, days: snapshot.days, details: { ...details }, status: 'pending', time: Date.now() }
+  const record = { id: key(), order_no: newOrderNumber('ZL'), project: project.id, daily: snapshot.daily, days: snapshot.days, details: { ...details }, status: 'pending', time: Date.now() }
   state.rentalRecords.unshift(record)
   return record
 }
@@ -164,9 +171,9 @@ function buyShop(product, quantity) {
   const total = product.unit_price_cents * quantity
   if (total > state.balance) throw new Error(l('可用余额不足', 'Insufficient balance'))
   const purchased = Date.now()
-  const purchaseNumber = newOrderNumber()
+  const purchaseNumber = newOrderNumber('GM')
   const items = Array.from({ length: quantity }, () => ({ ...product, project_id: product.id, id: key(), status: 'owned',
-    order_no: newOrderNumber(), purchase_order_no: purchaseNumber,
+    order_no: newOrderNumber('GM'), purchase_order_no: purchaseNumber,
     purchased_at: new Date(purchased).toISOString(), action_deadline: new Date(purchased + 30 * 86_400_000).toISOString() }))
   ledger('shop_purchase', -total, { order_no: purchaseNumber })
   state.shopItems.unshift(...items)
@@ -281,7 +288,7 @@ function tick() {
 
 function simulateDeposit(amount, token, network) {
   if (state.pendingDeposits.length) return
-  state.pendingDeposits.push({ id: key(), order_no: newOrderNumber(), amount, token, network, due: Date.now() + 6000 })
+  state.pendingDeposits.push({ id: key(), order_no: newOrderNumber('CZ'), amount, token, network, due: Date.now() + 6000 })
 }
 
 async function copyText(value, message, report = notify) {

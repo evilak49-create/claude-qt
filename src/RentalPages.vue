@@ -1,6 +1,8 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import OrderNumber from './OrderNumber.vue'
+import OrderNumberSearch from './OrderNumberSearch.vue'
 import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
@@ -20,10 +22,11 @@ const hosted = computed(() => route.value.name === 'shop-rent')
 const application = computed(() => hosted.value || route.value.name === 'rent')
 const recordId = computed(() => route.value.id === 'active' ? '' : route.value.id)
 const page = ref(1)
+const orderNumber = ref('')
 const recordFilter = ref(route.value.id === 'active' ? 'active' : '')
 const recordRange = ref({ key: 'all', from: '', to: '' })
 const rangeOpen = ref(false)
-const recordsKey = () => [locale.value, page.value, recordFilter.value, recordRange.value.from, recordRange.value.to].join(':')
+const recordsKey = () => [locale.value, page.value, recordFilter.value, recordRange.value.from, recordRange.value.to, orderNumber.value].join(':')
 const hasGuideArticle = computed(() => live && route.value.name === 'registration-guide' && Boolean(route.value.id))
 const remote = useRemote(() => route.value.name === 'registration-guide' && !hasGuideArticle.value ? null : recordsKey(), async (queryKey) => {
   const query = { language: locale.value }
@@ -36,9 +39,9 @@ const remote = useRemote(() => route.value.name === 'registration-guide' && !has
   const focus = recordId.value
   const { from, to } = recordRange.value
   const { data, meta } = await api('rentals/applications', { envelope: true, query: {
-    ...query, status: status === 'ended' ? 'expired' : status, date_from: from, date_to: to, page: requestedPage, per_page: 25,
+    ...query, status: status === 'ended' ? 'expired' : status, date_from: from, date_to: to, order_no: orderNumber.value, page: requestedPage, per_page: 25,
   } })
-  if (requestedPage === 1 && focus && !status && !from && !to && !data.some((entry) => String(entry.id) === focus)) {
+  if (requestedPage === 1 && focus && !status && !from && !to && !orderNumber.value && !data.some((entry) => String(entry.id) === focus)) {
     data.unshift(await api('rentals/applications/' + focus, { query }))
   }
   return { records: data.map(liveRentalRecord), meta, queryKey }
@@ -56,8 +59,9 @@ const fields = computed(() => live || hosted.value ? project.value.fields : demo
 const recordResponse = computed(() => remote.data.value?.queryKey === recordsKey() ? remote.data.value : null)
 const localRangeRecords = computed(() => {
   const { from, to } = recordRange.value
-  if (!from && !to) return state.rentalRecords
   return state.rentalRecords.filter((record) => {
+    if (orderNumber.value && record.order_no !== orderNumber.value) return false
+    if (!from && !to) return true
     const day = singaporeDate(new Date(record.time))
     return day >= from && day <= to
   })
@@ -111,6 +115,11 @@ function applyRange(range) {
 }
 
 function resetRecords() {
+  searchRecords('')
+}
+
+function searchRecords(number) {
+  orderNumber.value = number
   recordFilter.value = ''
   applyRange({ key: 'all', from: '', to: '' })
 }
@@ -298,6 +307,7 @@ onUnmounted(() => clearInterval(poll))
           {{ l('账号已提交，等待审核', 'Account submitted for review') }}
         </template>
         <p>{{ l('审核通过后，首笔租金将于次日 12:00（新加坡时间）发放。', 'The first rental payment is scheduled for noon Singapore time on the day after approval.') }}</p>
+        <OrderNumber :number="result.order_no" />
         <button class="button button-primary full" type="button" @click="go('rental-records', result.id, true)">{{ l('查看', 'View record') }}</button>
       </DialogSheet>
     </template>
@@ -340,6 +350,7 @@ onUnmounted(() => clearInterval(poll))
           </button>
         </div>
       </div>
+      <OrderNumberSearch :model-value="orderNumber" @update:model-value="searchRecords" />
       <DateRangeSheet v-if="rangeOpen" :range="recordRange" :custom-label="l('自定义日期（按提交时间）', 'Custom submission dates')"
         @close="rangeOpen = false" @apply="applyRange" />
       <dl v-if="summary" class="ledger-summary rental-record-summary">
@@ -348,9 +359,9 @@ onUnmounted(() => clearInterval(poll))
       </dl>
       <LoadState v-if="live" :busy="remote.busy.value && !recordResponse" :error="remote.error.value" @retry="remote.reload" />
       <EmptyState v-if="!records.length && (!live || (recordResponse && !remote.busy.value && !remote.error.value))"
-        :message="l('暂无出租记录', 'No rental records')"
-        :action-label="recordFilter || recordRange.key !== 'all' ? l('查看全部记录', 'View all records') : l('查看出租项目', 'Browse rental projects')"
-        @action="recordFilter || recordRange.key !== 'all' ? resetRecords() : go('home')" />
+        :message="orderNumber ? l('未找到该订单', 'Order not found') : l('暂无出租记录', 'No rental records')"
+        :action-label="orderNumber || recordFilter || recordRange.key !== 'all' ? l('查看全部记录', 'View all records') : l('查看出租项目', 'Browse rental projects')"
+        @action="orderNumber || recordFilter || recordRange.key !== 'all' ? resetRecords() : go('home')" />
       <article v-for="record in records" :id="record.id" :key="record.id" class="rental-record-card" :class="{ 'is-focused': record.id === recordId }">
         <header class="rental-record-card-head">
           <span v-if="record.iconUrl" class="rental-record-icon">
@@ -359,7 +370,7 @@ onUnmounted(() => clearInterval(poll))
           <div>
             <h2>{{ local(record.name ?? findRental(record.project)?.name ?? ['出租账号', 'Rental account']) }}</h2>
             <p>{{ l('提交于', 'Submitted') }} <time>{{ dateTime(record.time) }}</time></p>
-            <p v-if="record.order_no" class="order-number">{{ record.order_no }}</p>
+            <OrderNumber class="small muted" :number="record.order_no" />
           </div>
           <span class="rental-record-status" :data-status="record.status">{{ local(status[record.status] ?? [record.status, record.status]) }}</span>
         </header>

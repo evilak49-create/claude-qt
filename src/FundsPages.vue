@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import QRCode from 'qrcode'
 import AppIcon from './AppIcon.vue'
+import OrderNumber from './OrderNumber.vue'
+import OrderNumberSearch from './OrderNumberSearch.vue'
 import DialogSheet from './DialogSheet.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
@@ -42,9 +44,10 @@ const ledgerRange = ref({ key: 'all', from: '', to: '' })
 const ledgerRangeOpen = ref(false)
 const ledgerQueryKey = () => [direction.value, page.value, ledgerRange.value.from, ledgerRange.value.to].join(':')
 const paymentRecordStatus = ref('')
+const orderNumber = ref('')
 const paymentRecordRange = ref({ key: 'all', from: '', to: '' })
 const paymentRecordRangeOpen = ref(false)
-const paymentRecordsKey = () => [paymentRecordStatus.value, page.value, paymentRecordRange.value.from, paymentRecordRange.value.to].join(':')
+const paymentRecordsKey = () => [paymentRecordStatus.value, page.value, paymentRecordRange.value.from, paymentRecordRange.value.to, orderNumber.value].join(':')
 const isWithdrawalRecords = computed(() => route.value.name === 'withdrawal-records')
 const isPaymentRecords = computed(() => isWithdrawalRecords.value || route.value.name === 'deposit-records')
 const submitting = ref(false)
@@ -56,7 +59,7 @@ const remote = useRemote(() => route.value.name + ':' + (isPaymentRecords.value 
     const { from, to } = paymentRecordRange.value
     const endpoint = isWithdrawalRecords.value ? 'withdrawals/records' : 'deposits/records'
     const { data, meta } = await api(endpoint, { envelope: true, query: {
-      page: page.value, status: paymentRecordStatus.value, date_from: from, date_to: to,
+      page: page.value, status: paymentRecordStatus.value, date_from: from, date_to: to, order_no: orderNumber.value,
     } })
     return { records: data, meta, queryKey }
   }
@@ -196,6 +199,7 @@ const demoPaymentRecords = computed(() => {
     ]
   const { from, to } = paymentRecordRange.value
   return records.filter((record) => {
+    if (orderNumber.value && record.order_no !== orderNumber.value) return false
     if (!from && !to) return true
     const day = singaporeDate(new Date(record.detected_at ?? record.created_at))
     return day >= from && day <= to
@@ -239,6 +243,12 @@ function paymentRecordAmount(record) {
 function changePaymentRecordsPage(value) {
   page.value = value
   window.scrollTo(0, 0)
+}
+
+function searchPaymentRecords(number) {
+  orderNumber.value = number
+  paymentRecordStatus.value = ''
+  applyPaymentRange({ key: 'all', from: '', to: '' })
 }
 
 function applyPaymentRange(range) {
@@ -586,6 +596,7 @@ onUnmounted(() => {
             @click="paymentRecordStatus = status; changePaymentRecordsPage(1)">{{ local(label) }}</button>
         </div>
       </div>
+      <OrderNumberSearch :model-value="orderNumber" @update:model-value="searchPaymentRecords" />
       <LedgerRangeSheet v-if="paymentRecordRangeOpen" :range="paymentRecordRange" month-presets @close="paymentRecordRangeOpen = false" @apply="applyPaymentRange" />
       <dl v-if="paymentSummary" class="ledger-summary">
         <div><dt>{{ local(paymentStatusLabels[completedStatus]) }}</dt><dd class="is-credit">{{ money(paymentSummary.completed ?? 0) }}</dd></div>
@@ -593,16 +604,16 @@ onUnmounted(() => {
       </dl>
       <LoadState v-if="live" :busy="remote.busy.value && !paymentRecordsResponse" :error="remote.error.value" @retry="remote.reload" />
       <EmptyState v-if="!paymentHistory.length && (!live || (paymentRecordsResponse && !remote.busy.value && !remote.error.value))"
-        :message="isWithdrawalRecords ? l('暂无提现记录', 'No withdrawals yet') : l('暂无充值记录', 'No deposits yet')"
-        :action-label="isWithdrawalRecords ? l('去提现', 'Go to withdrawal') : l('去充值', 'Go to deposit')"
-        @action="go(isWithdrawalRecords ? 'withdraw' : 'deposit')" />
+        :message="orderNumber ? l('未找到该订单', 'Order not found') : isWithdrawalRecords ? l('暂无提现记录', 'No withdrawals yet') : l('暂无充值记录', 'No deposits yet')"
+        :action-label="orderNumber ? l('查看全部记录', 'View all records') : isWithdrawalRecords ? l('去提现', 'Go to withdrawal') : l('去充值', 'Go to deposit')"
+        @action="orderNumber ? searchPaymentRecords('') : go(isWithdrawalRecords ? 'withdraw' : 'deposit')" />
       <article v-for="record in paymentHistory" :key="record.id" class="deposit-record" :data-status="record.status">
         <header class="deposit-record-head">
           <span class="deposit-record-icon"><AppIcon :name="isWithdrawalRecords ? 'withdraw' : 'deposit'" /></span>
           <div class="deposit-record-details">
             <h2>{{ t(isWithdrawalRecords ? 'withdraw' : 'deposit') }}</h2>
             <time v-if="record.detected_at || record.created_at">{{ dateTime(new Date(record.detected_at ?? record.created_at)) }}</time>
-            <small v-if="record.order_no" class="order-number">{{ record.order_no }}</small>
+            <OrderNumber class="small muted" :number="record.order_no" />
             <small v-if="record.token || record.network">{{ [record.token, record.network].filter(Boolean).join(' · ') }}</small>
           </div>
           <div class="deposit-record-value">

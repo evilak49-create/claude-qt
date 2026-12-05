@@ -1,6 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import OrderNumber from './OrderNumber.vue'
+import OrderNumberSearch from './OrderNumberSearch.vue'
 import DialogSheet from './DialogSheet.vue'
 import EmptyState from './EmptyState.vue'
 import LoadState from './LoadState.vue'
@@ -19,6 +21,7 @@ const statusNames = {
 }
 const orderFilters = ['', 'owned', 'rented', 'delivered']
 const filter = ref('')
+const orderNumber = ref('')
 const page = ref(1)
 const busy = ref(false)
 const error = ref('')
@@ -28,10 +31,10 @@ const identity = requestIdentity()
 const maxQuantity = 100
 const isOrders = computed(() => route.value.name === 'shop-orders')
 const endpoint = computed(() => isOrders.value ? 'shop/orders' : 'shop/products')
-const remote = useRemote(() => [endpoint.value, locale.value, filter.value, page.value].join('|'), async () => {
+const remote = useRemote(() => [endpoint.value, locale.value, filter.value, page.value, orderNumber.value].join('|'), async () => {
   const query = { language: locale.value }
   return isOrders.value
-    ? api(endpoint.value, { query: { ...query, status: filter.value, page: page.value }, envelope: true })
+    ? api(endpoint.value, { query: { ...query, status: filter.value, page: page.value, order_no: orderNumber.value }, envelope: true })
     : api(endpoint.value, { query })
 })
 const demoProducts = computed(() => rentals.map((project, i) => ({
@@ -51,7 +54,8 @@ const demoItems = computed(() => state.shopItems.map((item) => {
     : item.status === 'rented' && rental?.status === 'ended' ? 'rental_ended' : item.status
   return { ...item, status }
 }))
-const items = computed(() => live ? remote.data.value?.data ?? [] : demoItems.value.filter((item) => !filter.value || item.status === filter.value))
+const items = computed(() => live ? remote.data.value?.data ?? [] : demoItems.value.filter((item) =>
+  (!filter.value || item.status === filter.value) && (!orderNumber.value || [item.order_no, item.purchase_order_no].includes(orderNumber.value))))
 const validQuantity = computed(() => Number.isInteger(quantity.value) && quantity.value >= 1 && quantity.value <= maxQuantity)
 const cost = computed(() => dialog.value?.type === 'pickup' ? dialog.value.item.pickup_fee_cents
   : validQuantity.value && dialog.value?.item ? dialog.value.item.unit_price_cents * quantity.value : 0)
@@ -68,6 +72,11 @@ function show(type, item) {
   error.value = ''
   quantity.value = 1
   dialog.value = { type, item }
+}
+
+function searchOrders(number) {
+  orderNumber.value = number
+  changeFilter('')
 }
 
 function changeFilter(value) {
@@ -141,6 +150,7 @@ if (live) updateServerBalance(locale.value).catch(() => {})
         <button v-for="value in orderFilters" :key="value" type="button" :aria-pressed="filter === value" @click="changeFilter(value)">{{ value ? local(statusNames[value]) : l('全部', 'All') }}</button>
       </div>
     </div>
+    <OrderNumberSearch v-if="isOrders" :model-value="orderNumber" @update:model-value="searchOrders" />
     <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
     <p v-if="error && !dialog" class="inline-message danger" role="alert">{{ error }}</p>
 
@@ -194,7 +204,7 @@ if (live) updateServerBalance(locale.value).catch(() => {})
               </div>
               <p class="shop-order-meta">
                 <time v-if="item.purchased_at" :datetime="item.purchased_at">{{ dateTime(Date.parse(item.purchased_at)) }}</time>
-                <span v-if="item.order_no">{{ item.order_no }}</span>
+                <OrderNumber :number="item.order_no" />
               </p>
               <p class="shop-price">{{ money(item.unit_price_cents) }} <small>USD</small></p>
             </div>
@@ -220,8 +230,8 @@ if (live) updateServerBalance(locale.value).catch(() => {})
           </div>
         </article>
       </div>
-      <EmptyState v-else-if="!remote.busy.value && !remote.error.value" :message="filter ? l('暂无此状态的购买记录', 'No purchases with this status') : l('暂无购买记录', 'No purchases yet')"
-        :action-label="filter ? l('查看全部', 'Show all') : l('去商城看看', 'Browse the shop')" @action="filter ? changeFilter('') : go('shop')" />
+      <EmptyState v-else-if="!remote.busy.value && !remote.error.value" :message="orderNumber ? l('未找到该订单', 'Order not found') : filter ? l('暂无此状态的购买记录', 'No purchases with this status') : l('暂无购买记录', 'No purchases yet')"
+        :action-label="orderNumber || filter ? l('查看全部', 'Show all') : l('去商城看看', 'Browse the shop')" @action="orderNumber || filter ? searchOrders('') : go('shop')" />
       <RecordPager v-if="live && remote.data.value?.meta.last_page > 1" :page="page" :total-pages="remote.data.value.meta.last_page" :busy="remote.busy.value" @change="page = $event" />
     </template>
 
@@ -264,7 +274,7 @@ if (live) updateServerBalance(locale.value).catch(() => {})
       </template>
       <template v-else-if="dialog.type === 'success'">
         <p class="shop-success-copy">{{ l('已购买 {count} 个「{name}」，共 {amount}。30 天内可以分别出租或提货。', 'Purchased {count} × {name} for {amount}. Rent them out or request pickup within 30 days.', { count: dialog.count, name: dialog.item.name, amount: money(dialog.total) + ' USD' }) }}</p>
-        <p v-if="dialog.orderNo" class="shop-success-copy order-number">{{ l('订单编号', 'Order number') }} {{ dialog.orderNo }}</p>
+        <p v-if="dialog.orderNo" class="shop-success-copy">{{ l('订单编号', 'Order number') }} <OrderNumber :number="dialog.orderNo" /></p>
         <div class="shop-actions"><button type="button" class="button button-secondary" @click="go('shop-orders')">{{ l('查看记录', 'View purchases') }}</button><button type="button" class="button button-primary" @click="go('shop-rent', String(dialog.ids[0]))">{{ l('去出租', 'Rent out') }}</button></div>
       </template>
       <div v-else class="content-copy shop-delivery">{{ dialog.details }}</div>
