@@ -17,11 +17,11 @@ import './ledger.css'
 
 const { route, go, back, l, local, t, money, state, balance, drafts, dateTime, notify, copyText, submitWithdrawal, settleWithdrawal } = demo
 const localPending = computed(() => state.pendingDeposits[0])
-const token = ref(live ? '' : localPending.value?.token ?? '')
+const depositToken = 'USDT'
 const network = ref(live ? '' : localPending.value?.network ?? '')
 const qr = ref('')
 const qrError = ref(false)
-const depositPicker = ref('')
+const depositPicker = ref(false)
 const depositCheck = ref(null)
 const submittingDepositCheck = ref(false)
 const depositCheckError = ref('')
@@ -78,14 +78,13 @@ const remote = useRemote(() => route.value.name + ':' + (isPaymentRecords.value 
   }
   return api('payout-address')
 })
-const tokenNames = { USDT: 'Tether', USDC: 'USD Coin' }
 const networkNames = { TRC20: 'TRON', BEP20: 'BNB Chain' }
 const networkIcons = { TRC20: 'network-tron', BEP20: 'network-bsc' }
 const depositMethods = computed(() => route.value.name === 'deposit' && Array.isArray(remote.data.value) ? remote.data.value : [])
-const tokens = computed(() => Object.keys(tokenNames).filter((coin) => !live || depositMethods.value.some((method) => method.token === coin)))
-const networks = computed(() => Object.keys(networkNames).filter((chain) => !live || depositMethods.value.some((method) => method.network === chain && (!token.value || method.token === token.value))))
-const selection = () => route.value.name === 'deposit' && tokens.value.includes(token.value) && networks.value.includes(network.value) ? token.value + ':' + network.value : null
-const selectParams = (choice) => { const [token, network] = choice.split(':'); return { token, network } }
+const networks = computed(() => Object.keys(networkNames).filter((chain) =>
+  !live || depositMethods.value.some((method) => method.network === chain && method.token === depositToken)))
+const selection = () => route.value.name === 'deposit' && networks.value.includes(network.value) ? network.value : null
+const selectParams = (choice) => ({ token: depositToken, network: choice })
 const remoteAddress = useRemote(selection, async (choice) => {
   const result = await api('deposits/address', { method: 'POST', body: selectParams(choice) })
   return { choice, address: result.address }
@@ -95,7 +94,7 @@ const remoteConfirming = useRemote(selection, async (choice) => {
   return { choice, pending: result.confirming.length > 0 }
 })
 const address = computed(() => live ? (remoteAddress.data.value?.choice === selection() ? remoteAddress.data.value.address : '') :
-  token.value && network.value ? 'LOCAL-TEST-' + token.value + '-' + network.value + '-RENT2026' : '')
+  network.value ? 'LOCAL-TEST-' + depositToken + '-' + network.value + '-RENT2026' : '')
 const pending = computed(() => live ? remoteConfirming.data.value?.choice === selection() && remoteConfirming.data.value?.pending : localPending.value)
 const checkingDeposit = computed(() => submittingDepositCheck.value || ['checking', 'chain_pending'].includes(depositCheck.value?.status))
 const depositCheckMessage = computed(() => {
@@ -334,21 +333,9 @@ async function confirmDepositTransfer() {
   } finally { submittingDepositCheck.value = false }
 }
 
-function changeToken(value) {
-  if (value !== token.value) network.value = ''
-  token.value = value
-}
-
-const depositSteps = computed(() => [
-  { key: 'token', title: l('选择代币', 'Choose a token'), value: token.value, names: tokenNames, options: tokens.value },
-  { key: 'network', title: l('选择网络', 'Choose a network'), value: network.value, names: networkNames, options: networks.value },
-])
-const activeDepositStep = computed(() => depositSteps.value.find((step) => step.key === depositPicker.value))
-
 function chooseDepositOption(value) {
-  if (depositPicker.value === 'token') changeToken(value)
-  else network.value = value
-  depositPicker.value = ''
+  network.value = value
+  depositPicker.value = false
 }
 
 function copyDepositAddress() {
@@ -505,40 +492,38 @@ onUnmounted(() => {
         <button class="text-button" type="button" @click="go('deposit-records')">{{ l('充值记录', 'Deposit history') }}</button>
       </PageTitle>
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <EmptyState v-if="live && remote.data.value && !tokens.length && !remote.busy.value && !remote.error.value"
+      <EmptyState v-if="live && remote.data.value && !networks.length && !remote.busy.value && !remote.error.value"
         :message="l('暂无开放的充值方式', 'No deposit methods are enabled')" :action-label="t('support')" @action="go('support')" />
-      <section v-if="tokens.length" class="deposit-selection">
-        <div v-for="(step, index) in depositSteps" :key="step.key" class="deposit-step">
-          <h2><span aria-hidden="true">{{ index + 1 }}</span>{{ step.title }}</h2>
-          <button class="deposit-choice" type="button" :data-deposit-trigger="step.key"
-            aria-haspopup="dialog" :aria-expanded="depositPicker === step.key" :aria-label="[step.title, step.value].filter(Boolean).join(' · ')"
-            :disabled="checkingDeposit || (step.key === 'network' && !token) || (!live && !!pending)" @click="depositPicker = step.key">
-            <AppIcon v-if="networkIcons[step.value]" :name="networkIcons[step.value]" class="deposit-option-mark" />
-            <span v-else-if="step.value" class="deposit-option-mark" aria-hidden="true">{{ step.value === 'USDT' ? '₮' : '$' }}</span>
-            <AppIcon v-else :name="step.key === 'token' ? 'wallet' : 'layers'" class="deposit-option-mark deposit-option-placeholder" />
+      <section v-if="networks.length" class="deposit-selection">
+        <div class="deposit-step">
+          <h2>{{ l('USDT 充值网络', 'USDT deposit network') }}</h2>
+          <button class="deposit-choice" type="button" data-deposit-trigger="network"
+            aria-haspopup="dialog" :aria-expanded="depositPicker" :aria-label="[l('选择 USDT 充值网络', 'Choose USDT deposit network'), network].filter(Boolean).join(' · ')"
+            :disabled="checkingDeposit || (!live && !!pending)" @click="depositPicker = true">
+            <AppIcon v-if="network" :name="networkIcons[network]" class="deposit-option-mark" />
+            <AppIcon v-else name="layers" class="deposit-option-mark deposit-option-placeholder" />
             <span class="deposit-option-name">
-              <strong>{{ step.value || l('请选择', 'Select') }}</strong>
-              <small v-if="step.value">{{ step.names[step.value] }}</small>
+              <strong>{{ network || l('请选择', 'Select') }}</strong>
+              <small v-if="network">{{ networkNames[network] }}</small>
             </span>
             <AppIcon name="chevron" class="deposit-choice-chevron" />
           </button>
         </div>
       </section>
-      <DialogSheet v-if="activeDepositStep" :title="activeDepositStep.title" @close="depositPicker = ''">
+      <DialogSheet v-if="depositPicker" :title="l('选择网络', 'Choose a network')" @close="depositPicker = false">
         <div class="deposit-options">
-          <button v-for="item in activeDepositStep.options" :key="item" type="button" class="deposit-choice"
-            :data-deposit-option="item" :aria-pressed="activeDepositStep.value === item" @click="chooseDepositOption(item)">
-            <AppIcon v-if="networkIcons[item]" :name="networkIcons[item]" class="deposit-option-mark" />
-            <span v-else class="deposit-option-mark" aria-hidden="true">{{ item === 'USDT' ? '₮' : '$' }}</span>
-            <span class="deposit-option-name"><strong>{{ item }}</strong><small>{{ activeDepositStep.names[item] }}</small></span>
-            <AppIcon v-if="activeDepositStep.value === item" name="check" class="deposit-option-check" />
+          <button v-for="item in networks" :key="item" type="button" class="deposit-choice"
+            :data-deposit-option="item" :aria-pressed="network === item" @click="chooseDepositOption(item)">
+            <AppIcon :name="networkIcons[item]" class="deposit-option-mark" />
+            <span class="deposit-option-name"><strong>{{ item }}</strong><small>{{ networkNames[item] }}</small></span>
+            <AppIcon v-if="network === item" name="check" class="deposit-option-check" />
           </button>
         </div>
       </DialogSheet>
       <LoadState v-if="live" :busy="remoteAddress.busy.value" :error="remoteAddress.error.value" @retry="remoteAddress.reload" />
-      <section v-if="tokens.length" class="deposit-payment" aria-labelledby="deposit-payment-heading">
+      <section v-if="networks.length" class="deposit-payment" aria-labelledby="deposit-payment-heading">
         <header class="deposit-payment-header">
-          <h2 id="deposit-payment-heading">{{ token || l('充值地址', 'Deposit address') }}</h2>
+          <h2 id="deposit-payment-heading">{{ depositToken }}</h2>
           <span v-if="network" class="tag">{{ network }}</span>
         </header>
         <p class="deposit-instruction">{{ l('扫码或复制地址进行充值', 'Scan the code or copy the address to deposit') }}</p>
@@ -550,7 +535,7 @@ onUnmounted(() => {
         <div class="deposit-address-block">
           <p class="deposit-address-label">{{ l('充值地址', 'Deposit address') }}</p>
           <div class="deposit-address-row">
-            <p class="deposit-address" :class="{ address }" dir="auto">{{ address || l('选择代币和网络后显示', 'Select a token and network to show the address') }}</p>
+            <p class="deposit-address" :class="{ address }" dir="auto">{{ address || l('选择网络后显示', 'Select a network to show the address') }}</p>
             <button type="button" class="deposit-copy-icon" :disabled="!address"
               :aria-label="l('复制充值地址', 'Copy deposit address')" @click="copyDepositAddress">
               <AppIcon name="copy-address" />
@@ -563,7 +548,7 @@ onUnmounted(() => {
           <span>{{ checkingDeposit ? l('确认中', 'Confirming') : l('我已转账', 'I have transferred') }}</span>
         </button>
         <p v-if="depositCheckMessage" class="deposit-check-message" :data-status="depositCheckError ? 'error' : depositCheck?.status" role="status">{{ depositCheckMessage }}</p>
-        <p class="deposit-reminder">{{ l('转出平台必须选择相同的代币和网络。', 'The sending platform must use the same token and network.') }}</p>
+        <p class="deposit-reminder">{{ l('请转入 USDT，并在转出平台选择相同网络。', 'Send USDT using the same network on the sending platform.') }}</p>
         <p v-if="pending && !checkingDeposit && !depositCheckMessage" class="deposit-confirming" role="status">{{ l('充值确认中', 'Deposit confirming') }}</p>
       </section>
     </template>
