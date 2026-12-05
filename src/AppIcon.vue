@@ -9,5 +9,5 @@ const images = import.meta.glob('./assets/icons/*.webp', {
 </script>
 
 <template>
-  <img class="app-icon" :src="images['./assets/icons/' + name + '.webp']" width="24" height="24" alt="" aria-hidden="true" />
+  <img class="app-icon" :class="{ 'app-icon-chevron': name === 'chevron' }" :src="images['./assets/icons/' + name + '.webp']" width="24" height="24" alt="" aria-hidden="true" />
 </template>

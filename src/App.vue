@@ -290,7 +290,7 @@ onUnmounted(() => clearInterval(poll))
     <div class="language-options">
       <button v-for="language in languages" :key="language.code" type="button" :aria-pressed="locale === language.code" :disabled="localePending"
         @click="selectLanguage(language.code)">
-        {{ language.label }} <AppIcon v-if="locale === language.code" name="check" />
+        <bdi :lang="language.code">{{ language.label }}</bdi> <AppIcon v-if="locale === language.code" name="check" />
       </button>
     </div>
   </DialogSheet>

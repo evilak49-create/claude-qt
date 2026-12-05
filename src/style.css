@@ -164,7 +164,7 @@ button { border: 0; }
 
 .metrics { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr) minmax(0, 1fr); border-top: 1px solid var(--summary-line); }
 .metric { position: relative; display: grid; min-width: 0; grid-row: span 2; grid-template-rows: subgrid; gap: 3px; padding: 8px 7px; text-align: center; }
-.metric + .metric { border-left: 1px solid var(--summary-line); }
+.metric + .metric { border-inline-start: 1px solid var(--summary-line); }
 .metric dt { align-self: end; color: var(--summary-muted); font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
 .metric dd { align-self: center; font-size: clamp(16px, 4.4vw, 20px); line-height: 1.12; font-weight: 720; font-variant-numeric: tabular-nums; letter-spacing: -.027em; overflow-wrap: anywhere; }
 .metric-today dt { color: var(--summary-ink); font-weight: 650; }
@@ -261,6 +261,9 @@ button { border: 0; }
 .language-options button, .active-list li { display: flex; min-height: var(--touch-size); align-items: center; justify-content: space-between; gap: 14px; padding: 12px; border-radius: 8px; background: var(--subtle); text-align: start; overflow-wrap: anywhere; }
 .language-options button[aria-pressed="true"] { color: var(--accent-text); background: var(--selected-surface); }
 .language-options .app-icon { width: 20px; height: 20px; }
+
+[dir="rtl"] .app-icon-chevron { scale: -1 1; }
+[dir="rtl"] :is(.order-number, input[type="tel"], input[inputmode="numeric"], input[inputmode="decimal"]) { direction: ltr; }
 .active-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 
 :is(.language-button, .home-support, .home-guide, .active-count, .sheet-close, .language-options, .toolbar-icon, .menu-link, .profile-copy) .app-icon {

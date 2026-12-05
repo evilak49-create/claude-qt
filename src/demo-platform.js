@@ -56,6 +56,7 @@ const balance = computed(() => live ? server.balance : state.balance)
 const authenticated = computed(() => live ? signedIn.value : state.signedIn)
 watch(locale, (value) => {
   document.documentElement.lang = value
+  document.documentElement.dir = new Intl.Locale(value).maximize().script === 'Arab' ? 'rtl' : 'ltr'
   localStorage.setItem('rental-locale', value)
 }, { immediate: true })
 watch(() => t('brand'), (title) => { document.title = title }, { immediate: true })
