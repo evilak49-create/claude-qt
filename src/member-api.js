@@ -1,6 +1,7 @@
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { apiMessageKeys, languageKeys } from './language-keys.js'
 import { createPromotionTracker, promotionClickIds } from './promotion-tracking.js'
+import { createDepositAddressLoader } from './deposit-address.js'
 
 const search = new URLSearchParams(location.search)
 const mode = search.get('mode')
@@ -43,6 +44,10 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
     const copyKey = apiMessageKeys[fallback] ?? languageKeys[fallback]
     const error = new Error(server.languagePack[copyKey] ?? fallback)
     error.status = response.status
+    if (response.status === 429) {
+      const retryAfter = Number(response.headers.get('Retry-After'))
+      if (Number.isFinite(retryAfter) && retryAfter >= 1) error.retryAfterSeconds = retryAfter
+    }
     error.code = result.code
     error.fields = result.errors
     error.details = result.data
@@ -53,6 +58,13 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
   }
   if (path === 'me' && session && token.value === session) void syncPromotionEvents()
   return envelope ? result : result.data
+}
+
+const loadDepositAddress = createDepositAddressLoader((currency, network) =>
+  api('deposits/address', { method: 'POST', body: { token: currency, network } }))
+
+export function getDepositAddress(currency, network) {
+  return loadDepositAddress(token.value, currency, network)
 }
 
 const promotionTracking = live ? createPromotionTracker({

@@ -13,7 +13,7 @@ import LedgerRangeSheet from './LedgerRangeSheet.vue'
 import { demo } from './demo-platform.js'
 import { moneyCents, singaporeDate, withdrawalQuote } from './business-rules.js'
 import { withdrawal } from './demo-data.js'
-import { api, live, requestIdentity, server, useRemote } from './member-api.js'
+import { api, getDepositAddress, live, requestIdentity, server, useRemote } from './member-api.js'
 import './deposit.css'
 import './ledger.css'
 
@@ -89,7 +89,7 @@ const networks = computed(() => Object.keys(networkNames).filter((chain) =>
 const selection = () => route.value.name === 'deposit' && networks.value.includes(network.value) ? network.value : null
 const selectParams = (choice) => ({ token: depositToken, network: choice })
 const remoteAddress = useRemote(selection, async (choice) => {
-  const result = await api('deposits/address', { method: 'POST', body: selectParams(choice) })
+  const result = await getDepositAddress(depositToken, choice)
   return { choice, address: result.address }
 })
 const remoteConfirming = useRemote(selection, async (choice) => {
