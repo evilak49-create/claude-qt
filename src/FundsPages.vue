@@ -13,7 +13,7 @@ import LedgerRangeSheet from './LedgerRangeSheet.vue'
 import { demo } from './demo-platform.js'
 import { moneyCents, singaporeDate, withdrawalQuote } from './business-rules.js'
 import { withdrawal } from './demo-data.js'
-import { api, getDepositAddress, live, requestIdentity, server, useRemote } from './member-api.js'
+import { api, getApiRetryAfter, getDepositAddress, live, requestIdentity, server, useRemote } from './member-api.js'
 import './deposit.css'
 import './ledger.css'
 
@@ -123,6 +123,8 @@ const depositCheckMessage = computed(() => {
 const paymentPassword = ref('')
 const paymentPasswordOpen = ref(false)
 const paymentPasswordInput = ref(null)
+const withdrawalRetrySeconds = ref(0)
+let withdrawalRetryTimer
 const paymentSetup = reactive({ current: '', password: '', confirm: '' })
 const payout = computed(() => live ? remote.data.value?.address || '' : state.address)
 const settings = computed(() => {
@@ -440,8 +442,22 @@ async function confirmWithdrawal() {
   if (submitting.value || !confirmation.value?.canSubmit) return
   error.value = ''
   paymentPasswordOpen.value = true
+  trackWithdrawalRetry()
   await nextTick()
   paymentPasswordInput.value?.focus()
+}
+
+function trackWithdrawalRetry() {
+  clearInterval(withdrawalRetryTimer)
+  withdrawalRetrySeconds.value = getApiRetryAfter('withdrawals', 'POST')
+  if (!withdrawalRetrySeconds.value) return
+  withdrawalRetryTimer = setInterval(() => {
+    withdrawalRetrySeconds.value = getApiRetryAfter('withdrawals', 'POST')
+    if (!withdrawalRetrySeconds.value) {
+      clearInterval(withdrawalRetryTimer)
+      if (paymentPasswordOpen.value) void nextTick(() => paymentPasswordInput.value?.focus())
+    }
+  }, 250)
 }
 
 function inputPaymentPassword(event) {
@@ -449,7 +465,7 @@ function inputPaymentPassword(event) {
   const digits = input.value.replace(/[^0-9]/g, '').slice(0, 6)
   input.value = digits
   paymentPassword.value = digits
-  if (digits.length === 6 && !submitting.value) void withdraw()
+  if (digits.length === 6 && !submitting.value && !withdrawalRetrySeconds.value) void withdraw()
 }
 
 async function withdraw() {
@@ -468,7 +484,8 @@ async function withdraw() {
       drafts.withdrawal = ''
       go('ledger', String(entry.wallet_entry_id), true)
     } catch (failure) {
-      error.value = failure.message
+      if (failure.status === 429) trackWithdrawalRetry()
+      else error.value = failure.message
       paymentPassword.value = ''
       if (failure.code === 'withdrawal_quote_changed' && failure.details) {
         paymentPasswordOpen.value = false
@@ -528,6 +545,7 @@ onUnmounted(() => {
   checkRevision += 1
   clearInterval(poll)
   clearInterval(checkPoll)
+  clearInterval(withdrawalRetryTimer)
 })
 </script>
 
@@ -764,11 +782,15 @@ onUnmounted(() => {
           <div class="withdraw-password-field" dir="ltr">
             <input ref="paymentPasswordInput" :value="paymentPassword" type="password" inputmode="numeric"
               autocomplete="off" :aria-label="l('六位数字支付密码', 'Six-digit payment password')"
-              aria-describedby="withdraw-password-hint" :aria-invalid="!!error" :disabled="submitting" @input="inputPaymentPassword" />
+              :aria-describedby="withdrawalRetrySeconds ? 'withdraw-password-retry' : 'withdraw-password-hint'"
+              :aria-invalid="!!error" :disabled="submitting || !!withdrawalRetrySeconds" @input="inputPaymentPassword" />
             <span v-for="slot in 6" :key="slot" aria-hidden="true"
               :class="{ 'is-next': slot === paymentPassword.length + 1 }">{{ slot <= paymentPassword.length ? '●' : '' }}</span>
           </div>
           <p v-if="submitting" role="status">{{ l('提交中…', 'Submitting…') }}</p>
+          <p v-if="withdrawalRetrySeconds" id="withdraw-password-retry" class="inline-message danger">
+            {{ l('请在 {seconds} 秒后重试。', 'Try again in {seconds} seconds.', { seconds: withdrawalRetrySeconds }) }}
+          </p>
           <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
         </div>
         <template v-else>

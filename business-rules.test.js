@@ -2,6 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { moneyCents, investmentQuote, withdrawalQuote, eggReward, singaporeDate } from './src/business-rules.js'
 import { createDepositAddressLoader } from './src/deposit-address.js'
+import { createRequestCooldowns } from './src/request-cooldowns.js'
+
+test('API cooldown respects retry timing without blocking other endpoints or sessions', () => {
+  let now = 0
+  const cooldowns = createRequestCooldowns(() => now)
+  const error = Object.assign(new Error('Rate limited'), { status: 429 })
+  cooldowns.record('POST withdrawals', '5', error)
+  assert.equal(error.retryAfterSeconds, 5)
+  assert.equal(cooldowns.failure('GET withdrawals/settings'), null)
+  assert.equal(createRequestCooldowns(() => now).failure('POST withdrawals'), null)
+  now = 2500
+  assert.equal(cooldowns.failure('POST withdrawals').retryAfterSeconds, 3)
+  now = 5000
+  assert.equal(cooldowns.failure('POST withdrawals'), null)
+  cooldowns.record('POST withdrawals', new Date(9000).toUTCString(), error)
+  assert.equal(cooldowns.failure('POST withdrawals').retryAfterSeconds, 4)
+})
 
 test('deposit addresses share pending and recent requests only within the same session and network', async () => {
   let now = 0

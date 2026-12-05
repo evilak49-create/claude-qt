@@ -2,6 +2,7 @@ import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { apiMessageKeys, languageKeys } from './language-keys.js'
 import { createPromotionTracker, promotionClickIds } from './promotion-tracking.js'
 import { createDepositAddressLoader } from './deposit-address.js'
+import { createRequestCooldowns } from './request-cooldowns.js'
 
 const search = new URLSearchParams(location.search)
 const mode = search.get('mode')
@@ -9,6 +10,7 @@ export const live = import.meta.env.PROD || mode === 'api' ||
   (mode !== 'demo' && (import.meta.env.VITE_RENTAL_MODE === 'api' || search.has('invite')))
 const apiRoot = (import.meta.env.VITE_RENTAL_API_BASE || '/api/v1').replace(/\/$/, '')
 const token = ref(live ? sessionStorage.getItem('rental-api-session') : null)
+let requestCooldowns = createRequestCooldowns()
 export const signedIn = computed(() => Boolean(token.value))
 export const server = reactive({ balance: 0, profile: null, home: null, languagePack: {}, languages: [] })
 
@@ -21,12 +23,17 @@ export function endSession() {
 }
 
 watch(token, (value) => {
+  requestCooldowns = createRequestCooldowns()
   if (value) sessionStorage.setItem('rental-api-session', value)
   else sessionStorage.removeItem('rental-api-session')
 }, { flush: 'sync' })
 
 export async function api(path, { method = 'GET', body, query, requestId, envelope = false } = {}) {
   const session = token.value
+  const cooldowns = requestCooldowns
+  const key = method.toUpperCase() + ' ' + path
+  const blocked = cooldowns.failure(key)
+  if (blocked) throw blocked
   const params = new URLSearchParams(Object.entries(query ?? {}).filter(([, value]) => value !== '' && value != null))
   const headers = { Accept: 'application/json' }
   const multipart = body instanceof FormData
@@ -44,13 +51,10 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
     const copyKey = apiMessageKeys[fallback] ?? languageKeys[fallback]
     const error = new Error(server.languagePack[copyKey] ?? fallback)
     error.status = response.status
-    if (response.status === 429) {
-      const retryAfter = Number(response.headers.get('Retry-After'))
-      if (Number.isFinite(retryAfter) && retryAfter >= 1) error.retryAfterSeconds = retryAfter
-    }
     error.code = result.code
     error.fields = result.errors
     error.details = result.data
+    if (response.status === 429) cooldowns.record(key, response.headers.get('Retry-After'), error)
     throw error
   }
   if (!Object.hasOwn(result, 'data')) {
@@ -58,6 +62,10 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
   }
   if (path === 'me' && session && token.value === session) void syncPromotionEvents()
   return envelope ? result : result.data
+}
+
+export function getApiRetryAfter(path, method = 'GET') {
+  return requestCooldowns.failure(method.toUpperCase() + ' ' + path)?.retryAfterSeconds ?? 0
 }
 
 const loadDepositAddress = createDepositAddressLoader((currency, network) =>
