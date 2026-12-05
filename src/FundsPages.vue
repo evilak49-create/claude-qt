@@ -21,7 +21,7 @@ const depositToken = 'USDT'
 const network = ref(live ? '' : localPending.value?.network ?? '')
 const qr = ref('')
 const qrError = ref(false)
-const depositPicker = ref(false)
+const depositPicker = ref('')
 const depositCheck = ref(null)
 const submittingDepositCheck = ref(false)
 const depositCheckError = ref('')
@@ -334,8 +334,8 @@ async function confirmDepositTransfer() {
 }
 
 function chooseDepositOption(value) {
-  network.value = value
-  depositPicker.value = false
+  if (depositPicker.value === 'network') network.value = value
+  depositPicker.value = ''
 }
 
 function copyDepositAddress() {
@@ -496,10 +496,20 @@ onUnmounted(() => {
         :message="l('暂无开放的充值方式', 'No deposit methods are enabled')" :action-label="t('support')" @action="go('support')" />
       <section v-if="networks.length" class="deposit-selection">
         <div class="deposit-step">
-          <h2>{{ l('USDT 充值网络', 'USDT deposit network') }}</h2>
+          <h2><span aria-hidden="true">1</span>{{ l('选择币种', 'Choose a currency') }}</h2>
+          <button class="deposit-choice" type="button" data-deposit-trigger="token"
+            aria-haspopup="dialog" :aria-expanded="depositPicker === 'token'" :aria-label="l('选择币种 · USDT', 'Choose a currency · USDT')"
+            :disabled="checkingDeposit || (!live && !!pending)" @click="depositPicker = 'token'">
+            <span class="deposit-option-mark" aria-hidden="true">₮</span>
+            <span class="deposit-option-name"><strong>{{ depositToken }}</strong><small>Tether</small></span>
+            <AppIcon name="chevron" class="deposit-choice-chevron" />
+          </button>
+        </div>
+        <div class="deposit-step">
+          <h2><span aria-hidden="true">2</span>{{ l('选择网络', 'Choose a network') }}</h2>
           <button class="deposit-choice" type="button" data-deposit-trigger="network"
-            aria-haspopup="dialog" :aria-expanded="depositPicker" :aria-label="[l('选择 USDT 充值网络', 'Choose USDT deposit network'), network].filter(Boolean).join(' · ')"
-            :disabled="checkingDeposit || (!live && !!pending)" @click="depositPicker = true">
+            aria-haspopup="dialog" :aria-expanded="depositPicker === 'network'" :aria-label="[l('选择网络', 'Choose a network'), network].filter(Boolean).join(' · ')"
+            :disabled="checkingDeposit || (!live && !!pending)" @click="depositPicker = 'network'">
             <AppIcon v-if="network" :name="networkIcons[network]" class="deposit-option-mark" />
             <AppIcon v-else name="layers" class="deposit-option-mark deposit-option-placeholder" />
             <span class="deposit-option-name">
@@ -510,8 +520,16 @@ onUnmounted(() => {
           </button>
         </div>
       </section>
-      <DialogSheet v-if="depositPicker" :title="l('选择网络', 'Choose a network')" @close="depositPicker = false">
-        <div class="deposit-options">
+      <DialogSheet v-if="depositPicker"
+        :title="depositPicker === 'token' ? l('选择币种', 'Choose a currency') : l('选择网络', 'Choose a network')" @close="depositPicker = ''">
+        <div v-if="depositPicker === 'token'" class="deposit-options">
+          <button type="button" class="deposit-choice" :data-deposit-option="depositToken" aria-pressed="true" @click="chooseDepositOption(depositToken)">
+            <span class="deposit-option-mark" aria-hidden="true">₮</span>
+            <span class="deposit-option-name"><strong>{{ depositToken }}</strong><small>Tether</small></span>
+            <AppIcon name="check" class="deposit-option-check" />
+          </button>
+        </div>
+        <div v-else class="deposit-options">
           <button v-for="item in networks" :key="item" type="button" class="deposit-choice"
             :data-deposit-option="item" :aria-pressed="network === item" @click="chooseDepositOption(item)">
             <AppIcon :name="networkIcons[item]" class="deposit-option-mark" />
