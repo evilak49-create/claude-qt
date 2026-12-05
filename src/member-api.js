@@ -1,5 +1,6 @@
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { apiMessageKeys, languageKeys } from './language-keys.js'
+import { createPromotionTracker, promotionClickIds } from './promotion-tracking.js'
 
 const search = new URLSearchParams(location.search)
 const mode = search.get('mode')
@@ -50,20 +51,80 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
   if (!Object.hasOwn(result, 'data')) {
     throw new Error(server.languagePack['api.unexpectedResponse'] ?? 'Unexpected API response')
   }
+  if (path === 'me' && session && token.value === session) void syncPromotionEvents()
   return envelope ? result : result.data
 }
 
+const promotionTracking = live ? createPromotionTracker({
+  window, document, storage: {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+  },
+}) : null
 let promotionVisitor
 let promotionVisit = Promise.resolve()
+let pendingVisitTracking = null
+let promotionSyncSession = null
+let promotionPoll
+
+async function trackPromotionVisit() {
+  const event = pendingVisitTracking
+  if (event && await promotionTracking.emit(event) && pendingVisitTracking === event) {
+    pendingVisitTracking = null
+  }
+}
+
+async function syncPromotionEvents() {
+  const session = token.value
+  if (!promotionTracking || !session || promotionSyncSession === session) return
+  promotionSyncSession = session
+  const stillCurrent = () => token.value === session
+  let outboxChecked = false
+  try {
+    const events = await api('promotion/events')
+    if (!Array.isArray(events) || !stillCurrent()) return
+    outboxChecked = true
+    const eventIds = []
+    for (const event of events) {
+      if (!stillCurrent()) return
+      if (await promotionTracking.emit(event, stillCurrent)) eventIds.push(event.event_id)
+    }
+    if (eventIds.length && stillCurrent()) {
+      await api('promotion/events/ack', { method: 'POST', body: { event_ids: eventIds } })
+    }
+  } catch { /* The next poll or reconnect retries pending events. */ }
+  finally {
+    if (promotionSyncSession === session) promotionSyncSession = null
+    if (outboxChecked && stillCurrent()) void trackPromotionVisit()
+  }
+}
+
 if (live) {
   try {
     promotionVisitor = localStorage.getItem('rental-promotion-visitor') || crypto.randomUUID()
     localStorage.setItem('rental-promotion-visitor', promotionVisitor)
     const channel = search.get('c')
     if (/^[1-9][0-9]{0,8}$/.test(channel || '')) {
-      promotionVisit = api('promotion/visit', { method: 'POST', body: { channel: Number(channel), visitor: promotionVisitor } }).catch(() => {})
+      const body = { channel: Number(channel), visitor: promotionVisitor, ...promotionClickIds(search) }
+      promotionVisit = api('promotion/visit', { method: 'POST', body })
+        .then((result) => {
+          pendingVisitTracking = result?.tracking ?? null
+          if (pendingVisitTracking) resumePromotionTracking()
+        }).catch(() => {})
     }
   } catch { /* Browser storage can be unavailable. */ }
+
+  function resumePromotionTracking() {
+    if (token.value) void syncPromotionEvents()
+    else void trackPromotionVisit()
+  }
+  window.addEventListener('online', resumePromotionTracking)
+  watch(token, (session) => {
+    clearInterval(promotionPoll)
+    if (!session) return
+    resumePromotionTracking()
+    promotionPoll = setInterval(resumePromotionTracking, 15000)
+  }, { immediate: true })
 }
 
 export async function authenticate(kind, values) {
