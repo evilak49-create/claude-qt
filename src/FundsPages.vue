@@ -31,9 +31,14 @@ const addressText = ref(drafts.payout ?? (!live && route.value.id === 'change' ?
 const addressError = ref('')
 const payoutInput = ref(null)
 const payoutTouched = ref(false)
-const validPayoutAddress = computed(() => /^0x[a-fA-F0-9]{40}$/.test(addressText.value))
+const payoutNetwork = computed(() => live ? remote.data.value?.network || 'BEP20' : 'BEP20')
+const trcPayout = computed(() => payoutNetwork.value === 'TRC20')
+const validPayoutAddress = computed(() => trcPayout.value
+  ? /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(addressText.value)
+  : /^0x[a-fA-F0-9]{40}$/.test(addressText.value))
 const payoutFormatError = computed(() => payoutTouched.value && addressText.value && !validPayoutAddress.value
-  ? l('请输入有效的 BEP20 地址', 'Enter a valid BEP20 address') : '')
+  ? (trcPayout.value ? l('请输入有效的 TRC20 地址', 'Enter a valid TRC20 address')
+    : l('请输入有效的 BEP20 地址', 'Enter a valid BEP20 address')) : '')
 watch(addressText, () => { addressError.value = '' })
 const amount = computed(() => moneyCents(drafts.withdrawal))
 const error = ref('')
@@ -83,6 +88,8 @@ const remote = useRemote(() => route.value.name + ':' + (isPaymentRecords.value 
 })
 const networkNames = { TRC20: 'TRON', BEP20: 'BNB Chain' }
 const networkIcons = { TRC20: 'network-tron', BEP20: 'network-bsc' }
+const payoutChainName = computed(() => trcPayout.value ? 'TRON' : 'BNB Smart Chain')
+const payoutNetworkReady = computed(() => !live || (remote.data.value?.network && !remote.busy.value && !remote.error.value))
 const depositMethods = computed(() => route.value.name === 'deposit' && Array.isArray(remote.data.value) ? remote.data.value : [])
 const networks = computed(() => Object.keys(networkNames).filter((chain) =>
   !live || depositMethods.value.some((method) => method.network === chain && method.token === depositToken)))
@@ -353,7 +360,7 @@ function copyDepositAddress() {
 }
 
 async function saveAddress() {
-  if (submitting.value || !validPayoutAddress.value) return
+  if (submitting.value || !payoutNetworkReady.value || !validPayoutAddress.value) return
   const addressRoute = route.value
   addressError.value = ''
   if (live) {
@@ -665,8 +672,8 @@ onUnmounted(() => {
         <div class="withdraw-section">
           <h2 class="withdraw-label">{{ l('提现至', 'Withdraw to') }}</h2>
           <button class="withdraw-recipient" type="button" :disabled="submitting"
-            :aria-label="l('收款账户', 'Payout account') + ' · BEP20 · ' + payout" @click="go('payout-account')">
-            <span class="payout-network-icon"><AppIcon name="network-bsc" /></span>
+            :aria-label="l('收款账户', 'Payout account') + ' · ' + payoutNetwork + ' · ' + payout" @click="go('payout-account')">
+            <span class="payout-network-icon"><AppIcon :name="networkIcons[payoutNetwork]" /></span>
             <span class="withdraw-recipient-details">
               <strong>{{ settings.token || 'USDT' }} <span class="tag">{{ settings.network || 'BEP20' }}</span></strong>
               <bdi class="address" dir="ltr" :title="payout">{{ payout.slice(0, 6) }}…{{ payout.slice(-6) }}</bdi>
@@ -748,8 +755,8 @@ onUnmounted(() => {
           <header class="payout-account-network">
             <span class="payout-network-icon"><AppIcon name="network-bsc" /></span>
             <div>
-              <h2 id="payout-account-network">BEP20</h2>
-              <p>BNB Smart Chain</p>
+              <h2 id="payout-account-network">{{ payoutNetwork }}</h2>
+              <p>{{ payoutChainName }}</p>
             </div>
             <span class="payout-bound-badge"><AppIcon name="check" />{{ l('已绑定', 'Linked') }}</span>
           </header>
@@ -774,37 +781,38 @@ onUnmounted(() => {
     </template>
     <template v-else-if="route.name === 'payout-edit'">
       <PageTitle :title="route.id === 'change' ? l('修改收款地址', 'Edit payout address') : l('添加收款账户', 'Add payout account')" :fallback="route.id === 'withdraw' ? 'profile' : 'payout-account'" />
-      <form class="payout-edit-form" @submit.prevent="saveAddress">
+      <LoadState v-if="live && !payoutNetworkReady" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
+      <form v-if="payoutNetworkReady" class="payout-edit-form" @submit.prevent="saveAddress">
         <section class="payout-network-card" aria-labelledby="payout-network-name">
-          <span class="payout-network-icon"><AppIcon name="network-bsc" /></span>
-          <div><h2 id="payout-network-name">BEP20</h2><p>BNB Smart Chain</p></div>
+          <span class="payout-network-icon"><AppIcon :name="networkIcons[payoutNetwork]" /></span>
+          <div><h2 id="payout-network-name">{{ payoutNetwork }}</h2><p>{{ payoutChainName }}</p></div>
           <span class="payout-network-badge">{{ l('收款网络', 'Payout network') }}</span>
         </section>
 
         <div class="payout-address-field">
           <div class="payout-field-heading">
-            <label for="payout-address">{{ l('BEP20 收款地址', 'BEP20 payout address') }}</label>
+            <label for="payout-address">{{ trcPayout ? l('TRC20 收款地址', 'TRC20 payout address') : l('BEP20 收款地址', 'BEP20 payout address') }}</label>
             <button type="button" class="payout-address-help" @click="drafts.payout = addressText; go('payout-guide')">
               <AppIcon name="info" />{{ l('如何获得地址', 'Find my address') }}
             </button>
           </div>
           <div class="payout-input-row">
             <input id="payout-address" ref="payoutInput" v-model.trim="addressText" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false"
-              :placeholder="l('请输入或粘贴 0x 开头的地址', 'Enter or paste an address starting with 0x')"
+              :placeholder="trcPayout ? l('请输入或粘贴 T 开头的地址', 'Enter or paste an address starting with T') : l('请输入或粘贴 0x 开头的地址', 'Enter or paste an address starting with 0x')"
               :aria-invalid="Boolean(payoutFormatError)" :aria-describedby="payoutFormatError || addressError ? 'payout-address-format payout-address-error' : 'payout-address-format'"
               :disabled="submitting" required @blur="payoutTouched = true" />
             <button type="button" class="payout-paste" :disabled="submitting" @click="pastePayoutAddress">
               <AppIcon name="copy-address" />{{ l('粘贴', 'Paste') }}
             </button>
           </div>
-          <p id="payout-address-format">{{ l('以 0x 开头，共 42 位字符', 'Starts with 0x and contains 42 characters') }}</p>
+          <p id="payout-address-format">{{ trcPayout ? l('以 T 开头，共 34 位字符', 'Starts with T and contains 34 characters') : l('以 0x 开头，共 42 位字符', 'Starts with 0x and contains 42 characters') }}</p>
           <p v-if="payoutFormatError || addressError" id="payout-address-error" role="alert">{{ addressError || payoutFormatError }}</p>
         </div>
 
         <aside class="payout-address-warning">
           <h2><AppIcon name="info" />{{ l('请仔细核对', 'Double-check your address') }}</h2>
           <ul>
-            <li>{{ l('仅支持', 'Use only the') }} <strong>BEP20（BNB Smart Chain）</strong>{{ l('网络地址。', ' network.') }}</li>
+            <li>{{ l('仅支持', 'Use only the') }} <strong>{{ payoutNetwork }}（{{ payoutChainName }}）</strong>{{ l('网络地址。', ' network.') }}</li>
             <li>{{ l('地址填写错误可能导致资产无法找回。', 'Funds sent to an incorrect address may be unrecoverable.') }}</li>
           </ul>
         </aside>
