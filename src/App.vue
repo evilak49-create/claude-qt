@@ -1,6 +1,7 @@
 <script setup>
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import AnnouncementPopups from './AnnouncementPopups.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
 import MenuIcon from './MenuIcon.vue'
@@ -37,6 +38,7 @@ const authCountry = ref('')
 let countryLookupStarted = false
 let languageManuallySelected = localStorage.getItem('rental-language-manual') === '1'
 let languageRequest = 0
+let activePackVersion = null
 const authLanguage = () => !languageManuallySelected && authCountry.value
   ? languageForCountry(authCountry.value, languages.value)
   : ''
@@ -46,21 +48,16 @@ const homeLanguage = () => route.value.name === 'home' ? locale.value : null
 const memberHomeLanguage = () => signedIn.value ? homeLanguage() : null
 const remoteSummary = useRemote(memberHomeLanguage, updateServerBalance)
 const remoteTagline = useRemote(homeLanguage, async (language) => (await api('content', { query: { language } })).home.tagline.text)
-const remoteHome = useRemote(memberHomeLanguage, async (language) => {
-  const projects = await api('rentals/projects', { query: { language } })
-  return projects.map(liveRental)
-})
 const remoteShowcase = useRemote(homeLanguage, async (language) => {
   const projects = await api('rentals/showcase', { query: { language } })
   return projects.map(liveRental)
 })
-const visibleRentals = computed(() => live ? [...(remoteHome.data.value ?? []), ...(remoteShowcase.data.value ?? [])] : rentals)
-const projectBusy = computed(() => remoteHome.busy.value || remoteShowcase.busy.value)
-const projectError = computed(() => remoteHome.error.value || remoteShowcase.error.value)
+const visibleRentals = computed(() => live ? (remoteShowcase.data.value ?? []) : rentals)
+const projectBusy = computed(() => remoteShowcase.busy.value)
+const projectError = computed(() => remoteShowcase.error.value)
 const tagline = computed(() => remoteTagline.data.value ||
   l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns'))
 function reloadProjects() {
-  remoteHome.reload()
   remoteShowcase.reload()
 }
 const metrics = computed(() => [
@@ -86,7 +83,10 @@ async function selectLanguage(code, close = true) {
   try {
     const pack = live ? await api('languages/' + encodeURIComponent(code) + '/pack') : null
     if (request !== languageRequest) return
-    if (pack) server.languagePack = pack.messages
+    if (pack) {
+      server.languagePack = pack.messages
+      activePackVersion = pack.version
+    }
     locale.value = code
     if (close) {
       localStorage.setItem('rental-language-manual', '1')
@@ -113,6 +113,16 @@ watch(authPage, async (active) => {
 }, { immediate: true })
 
 let poll
+async function refreshLanguagePack() {
+  try {
+    const config = await api('languages')
+    server.languages = config.languages
+    const language = config.languages.find((item) => item.code === locale.value)
+    if (!localePending.value && language?.pack_version !== activePackVersion) {
+      await selectLanguage(language?.code ?? config.default, false)
+    }
+  } catch { /* Keep the currently loaded language during a transient outage. */ }
+}
 let pollingDeposits = false
 async function monitorDeposits() {
   if (!signedIn.value || pollingDeposits) return
@@ -150,6 +160,7 @@ onMounted(async () => {
   await monitorDeposits()
   poll = setInterval(() => {
     monitorDeposits()
+    refreshLanguagePack()
     if (route.value.name === 'home' && locale.value !== 'zh-CN') {
       remoteSummary.reload()
       remoteTagline.reload()
@@ -161,6 +172,7 @@ onUnmounted(() => clearInterval(poll))
 </script>
 
 <template>
+  <AnnouncementPopups v-if="live && route.name === 'home'" />
   <header v-if="route.name === 'home'" class="topbar">
     <div class="topbar-inner frame">
       <button class="brand" type="button" :aria-label="t('home')" @click="go('home')">
@@ -217,6 +229,7 @@ onUnmounted(() => clearInterval(poll))
             <span v-if="project.iconUrl" class="project-icon" :class="project.tone"><img class="app-icon" :src="project.iconUrl" alt="" /></span>
             <div class="project-details">
               <h3>{{ projectName(project) }}</h3>
+              <p v-if="project.description?.text" class="muted small">{{ project.description.text }}</p>
               <dl class="project-facts">
                 <div><dt>{{ t('cost') }}<span aria-hidden="true">{{ l('：', ':') }}</span></dt><dd>{{ money(project.cost) }}</dd></div>
                 <div><dt>{{ t('daily') }}<span aria-hidden="true">{{ l('：', ':') }}</span></dt><dd>{{ money(project.daily) }}</dd></div>

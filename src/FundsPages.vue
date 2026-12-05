@@ -111,20 +111,27 @@ const depositCheckMessage = computed(() => {
   }
   return ''
 })
+const paymentPassword = ref('')
+const paymentSetup = reactive({ current: '', password: '', confirm: '' })
 const payout = computed(() => live ? remote.data.value?.address || '' : state.address)
 const settings = computed(() => {
   if (!live) return { ...withdrawal, enabled: true }
   const data = remote.data.value
-  return data ? { minimum: data.minimum_cents, fee: data.fee_cents, enabled: data.enabled } : null
+  return data ? { minimum: data.minimum_cents, fee: data.fee_cents, enabled: data.enabled, feeType: data.fee_type, feeBps: data.fee_bps, token: data.token, network: data.network, paymentPasswordSet: data.payment_password_set } : null
 })
 watch([settings, payout], ([loadedSettings, payoutAddress]) => {
   if (route.value.name === 'withdraw' && loadedSettings && !payoutAddress) go('payout-edit', 'withdraw', true)
 }, { immediate: true })
-const quote = computed(() => amount.value === null || !settings.value ? null : withdrawalQuote(amount.value, settings.value.fee))
+const quote = computed(() => {
+  if (amount.value === null || !settings.value) return null
+  if (!live) return withdrawalQuote(amount.value, settings.value.fee)
+  const fee = settings.value.feeType === 'percent' ? Math.round(amount.value * settings.value.feeBps / 10_000) : settings.value.fee
+  return { amount: amount.value, fee, total: amount.value, received: Math.max(0, amount.value - fee) }
+})
 // Match the single-withdrawal limit in the member payments API.
 const withdrawalLimitCents = 999_999_999_999
 const withdrawalMaximum = computed(() => settings.value
-  ? Math.max(0, Math.min(withdrawalLimitCents, balance.value - settings.value.fee)) : 0)
+  ? Math.max(0, Math.min(withdrawalLimitCents, balance.value - (live ? 0 : settings.value.fee))) : 0)
 const ledgerResponse = computed(() => {
   const result = remote.data.value
   return result?.queryKey === ledgerQueryKey() ? result : null
@@ -264,7 +271,8 @@ const amountError = computed(() => {
   if (amount.value === null) return l('请输入最多两位小数的金额', 'Enter an amount with at most two decimals')
   if (amount.value < settings.value.minimum) return l('低于最低提现金额', 'Below the minimum withdrawal')
   if (amount.value > withdrawalLimitCents) return l('超出单笔提现上限', 'Above the single-withdrawal limit')
-  if (amount.value + settings.value.fee > balance.value) return l('可用余额不足以支付金额和手续费', 'Balance cannot cover the amount and the fee')
+  if ((quote.value?.total ?? amount.value) > balance.value) return l('可用余额不足', 'Insufficient available balance')
+  if (live && quote.value?.received === 0) return l('申请金额必须大于手续费', 'The withdrawal amount must exceed the fee')
   return ''
 })
 
@@ -378,6 +386,21 @@ async function pastePayoutAddress() {
   }
 }
 
+async function setPaymentPassword() {
+  if (submitting.value) return
+  submitting.value = true
+  error.value = ''
+  try {
+    await api('me/payment-password', { method: 'PUT', body: {
+      current_password: paymentSetup.current, payment_password: paymentSetup.password,
+      payment_password_confirmation: paymentSetup.confirm,
+    } })
+    Object.assign(paymentSetup, { current: '', password: '', confirm: '' })
+    remote.reload()
+  } catch (failure) { error.value = failure.message }
+  finally { submitting.value = false }
+}
+
 async function previewWithdrawal() {
   if (submitting.value || !payout.value || !quote.value || amountError.value || !settings.value?.enabled) return
   error.value = ''
@@ -386,7 +409,8 @@ async function previewWithdrawal() {
     try {
       const result = await api('withdrawals/quote', { method: 'POST', body: { amount_cents: amount.value } })
       server.balance = result.balance_cents
-      confirmation.value = { address: result.address, fee: result.fee_cents, canSubmit: result.can_submit }
+      paymentPassword.value = ''
+      confirmation.value = { address: result.address, fee: result.fee_cents, canSubmit: result.can_submit, received: result.received_amount_cents, network: result.network, token: result.token }
       identity.reset()
     } catch (failure) { error.value = failure.message }
     finally { submitting.value = false }
@@ -405,9 +429,10 @@ async function withdraw() {
   if (live) {
     submitting.value = true
     error.value = ''
-    const body = { amount_cents: amount.value, confirmed_address: confirmation.value.address, confirmed_fee_cents: confirmation.value.fee }
+    const body = { amount_cents: amount.value, confirmed_address: confirmation.value.address, confirmed_fee_cents: confirmation.value.fee, network: confirmation.value.network, token: confirmation.value.token }
+    const requestId = identity.get(body)
     try {
-      const entry = await api('withdrawals', { method: 'POST', body, requestId: identity.get(body) })
+      const entry = await api('withdrawals', { method: 'POST', body: { ...body, payment_password: paymentPassword.value }, requestId })
       server.balance = entry.balance_cents
       identity.reset()
       confirmation.value = null
@@ -418,7 +443,7 @@ async function withdraw() {
       if (failure.code === 'withdrawal_quote_changed' && failure.details) {
         const updated = failure.details
         server.balance = updated.balance_cents
-        confirmation.value = { address: updated.address, fee: updated.fee_cents, canSubmit: updated.can_submit }
+        confirmation.value = { address: updated.address, fee: updated.fee_cents, canSubmit: updated.can_submit, received: updated.received_amount_cents, network: updated.network, token: updated.token }
       }
     } finally { submitting.value = false }
     return
@@ -614,14 +639,22 @@ onUnmounted(() => {
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
       <p v-if="live && settings && !settings.enabled" class="inline-message">{{ l('提现暂未开放', 'Withdrawals are currently unavailable') }}</p>
 
-      <form v-if="settings && payout" class="withdraw-flow" @submit.prevent="previewWithdrawal">
+      <form v-if="live && settings && !settings.paymentPasswordSet" class="detail-form form-stack" @submit.prevent="setPaymentPassword">
+        <h2>{{ l('设置支付密码', 'Set payment password') }}</h2>
+        <label>{{ l('当前登录密码', 'Current login password') }}<input v-model="paymentSetup.current" type="password" autocomplete="current-password" required /></label>
+        <label>{{ l('六位数字支付密码', 'Six-digit payment password') }}<input v-model="paymentSetup.password" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="new-password" required /></label>
+        <label>{{ l('确认支付密码', 'Confirm payment password') }}<input v-model="paymentSetup.confirm" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="new-password" required /></label>
+        <p v-if="error" role="alert" class="inline-message danger">{{ error }}</p>
+        <button class="button button-primary full" type="submit" :disabled="submitting">{{ l('保存支付密码', 'Save payment password') }}</button>
+      </form>
+      <form v-else-if="settings && payout" class="withdraw-flow" @submit.prevent="previewWithdrawal">
         <div class="withdraw-section">
           <h2 class="withdraw-label">{{ l('提现至', 'Withdraw to') }}</h2>
           <button class="withdraw-recipient" type="button" :disabled="submitting"
             :aria-label="l('收款账户', 'Payout account') + ' · BEP20 · ' + payout" @click="go('payout-account')">
             <span class="payout-network-icon"><AppIcon name="network-bsc" /></span>
             <span class="withdraw-recipient-details">
-              <strong>USDT <span class="tag">BEP20</span></strong>
+              <strong>{{ settings.token || 'USDT' }} <span class="tag">{{ settings.network || 'BEP20' }}</span></strong>
               <bdi class="address" dir="ltr" :title="payout">{{ payout.slice(0, 6) }}…{{ payout.slice(-6) }}</bdi>
             </span>
             <AppIcon name="chevron" class="withdraw-recipient-arrow" />
@@ -645,7 +678,7 @@ onUnmounted(() => {
               dir="ltr"
               @input="error = ''"
             />
-            <span class="withdraw-amount-unit">USDT</span>
+            <span class="withdraw-amount-unit">{{ settings.token || 'USDT' }}</span>
             <button class="withdraw-max" type="button" :disabled="submitting || !settings.enabled || !withdrawalMaximum"
               @click="fillWithdrawalMaximum">{{ l('全部', 'All') }}</button>
           </div>
@@ -655,8 +688,8 @@ onUnmounted(() => {
           </div>
           <dl class="withdraw-amount-breakdown">
             <div><dt>{{ l('提现金额', 'Withdrawal amount') }}</dt><dd>{{ money(quote?.amount ?? 0) }}</dd></div>
-            <div><dt>{{ l('手续费', 'Fee') }}</dt><dd>{{ money(settings.fee) }} USD</dd></div>
-            <div class="withdraw-amount-net"><dt>{{ l('实际到账', 'Amount received') }}</dt><dd>{{ money(quote?.amount ?? 0) }} <small>USDT</small></dd></div>
+            <div><dt>{{ l('手续费', 'Fee') }}</dt><dd>{{ money(quote?.fee ?? settings.fee) }} USD</dd></div>
+            <div class="withdraw-amount-net"><dt>{{ l('实际到账', 'Amount received') }}</dt><dd>{{ money(quote?.received ?? quote?.amount ?? 0) }} <small>{{ settings.token || 'USDT' }}</small></dd></div>
           </dl>
           </div>
           <ul class="withdraw-amount-limits">
@@ -676,17 +709,18 @@ onUnmounted(() => {
       <DialogSheet v-if="confirmation" class="withdraw-confirmation" :title="l('确认提现', 'Confirm withdrawal')" @close="confirmation = null">
         <dl class="withdraw-confirmation-receipt">
           <dt>{{ l('实际到账', 'Amount received') }}</dt>
-          <dd>{{ money(quote.amount) }} <small>USDT</small></dd>
+          <dd>{{ money(confirmation.received ?? quote.amount) }} <small>{{ confirmation.token || 'USDT' }}</small></dd>
         </dl>
         <dl class="stats-list withdraw-confirmation-details">
-          <div><dt>{{ l('代币与网络', 'Token and network') }}</dt><dd>USDT · BEP20</dd></div>
+          <div><dt>{{ l('代币与网络', 'Token and network') }}</dt><dd>{{ confirmation.token || 'USDT' }} · {{ confirmation.network || 'BEP20' }}</dd></div>
           <div class="withdraw-confirmation-address"><dt>{{ l('收款地址', 'Payout address') }}</dt><dd class="address">{{ confirmation.address }}</dd></div>
           <div><dt>{{ l('提现金额', 'Withdrawal amount') }}</dt><dd>{{ money(quote.amount) }} USDT</dd></div>
           <div><dt>{{ l('单笔手续费', 'Fee') }}</dt><dd>{{ money(confirmation.fee) }} USD</dd></div>
-          <div class="withdraw-confirmation-debit"><dt>{{ l('总扣款', 'Total debit') }}</dt><dd>{{ money(quote.amount + confirmation.fee) }} USD</dd></div>
+          <div class="withdraw-confirmation-debit"><dt>{{ l('总扣款', 'Total debit') }}</dt><dd>{{ money(live ? quote.amount : quote.amount + confirmation.fee) }} USD</dd></div>
         </dl>
+        <label v-if="live">{{ l('支付密码', 'Payment password') }} <input v-model="paymentPassword" type="password" inputmode="numeric" maxlength="6" autocomplete="off" /></label>
         <p v-if="error || amountError" class="inline-message danger" role="alert">{{ error || amountError }}</p>
-        <button class="button button-primary full" type="button" :disabled="submitting || !confirmation.address || (live ? !confirmation.canSubmit : !!amountError)" @click="withdraw">
+        <button class="button button-primary full" type="button" :disabled="submitting || !confirmation.address || (live ? !confirmation.canSubmit || !/^[0-9]{6}$/.test(paymentPassword) : !!amountError)" @click="withdraw">
           {{ submitting ? l('提交中…', 'Submitting…') : l('确认提现', 'Confirm withdrawal') }}
         </button>
       </DialogSheet>

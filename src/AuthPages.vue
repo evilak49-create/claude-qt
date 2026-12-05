@@ -190,7 +190,7 @@ async function submit() {
       }
       state.signedIn = true
     }
-    go(nextPage.value, '', true)
+    go(live && server.profile?.password_reset_required ? 'password' : nextPage.value, '', true)
   } catch (failure) {
     error.value = failure.fields?.captcha_answer || failure.fields?.captcha_id
       ? invalidCaptcha()

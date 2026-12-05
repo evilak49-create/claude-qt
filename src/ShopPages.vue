@@ -15,6 +15,7 @@ const { route, go, l, local, t, money, dateTime, locale, state, balance, clock, 
 const statusNames = {
   owned: ['已购买', 'Purchased'], rented: ['出租中', 'Renting'], rental_ended: ['出租期满', 'Rental ended'],
   awaiting_delivery: ['待交付', 'Awaiting delivery'], delivered: ['已交付', 'Delivered'], expired: ['已过期', 'Expired'],
+  cancelled: ['已取消', 'Cancelled'],
 }
 const orderFilters = ['', 'owned', 'rented', 'delivered']
 const filter = ref('')
@@ -141,6 +142,7 @@ if (live && ['shop', 'shop-orders'].includes(route.value.name)) updateServerBala
           <div class="shop-product-art"><img v-if="picture(item)" :src="picture(item)" alt="" /><AppIcon v-else name="game" /></div>
           <div class="shop-product-body">
             <h2>{{ item.name }}</h2>
+            <p v-if="item.description" class="shop-subtitle">{{ item.description }}</p>
             <p class="shop-subtitle" :title="l('每个账号提货费', 'Pickup fee per account') + ' ' + money(item.pickup_fee_cents)">{{ l('提货费', 'Pickup fee') }} {{ money(item.pickup_fee_cents) }} / {{ l('个', 'account') }}</p>
             <p class="shop-price">{{ money(item.unit_price_cents) }} <small>USD</small></p>
           </div>

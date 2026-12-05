@@ -53,7 +53,24 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
   return envelope ? result : result.data
 }
 
+let promotionVisitor
+let promotionVisit = Promise.resolve()
+if (live) {
+  try {
+    promotionVisitor = localStorage.getItem('rental-promotion-visitor') || crypto.randomUUID()
+    localStorage.setItem('rental-promotion-visitor', promotionVisitor)
+    const channel = search.get('c')
+    if (/^[1-9][0-9]{0,8}$/.test(channel || '')) {
+      promotionVisit = api('promotion/visit', { method: 'POST', body: { channel: Number(channel), visitor: promotionVisitor } }).catch(() => {})
+    }
+  } catch { /* Browser storage can be unavailable. */ }
+}
+
 export async function authenticate(kind, values) {
+  if (kind === 'register' && promotionVisitor) {
+    await promotionVisit
+    values = { ...values, promotion_visitor: promotionVisitor }
+  }
   const result = await api('auth/' + kind, { method: 'POST', body: values })
   server.profile = result.member
   server.balance = result.member.balance_cents
@@ -135,6 +152,7 @@ export const liveRental = (project) => ({
   cost: project.cost_cents / 100, daily: project.daily_cents / 100, days: project.days, open: project.is_open,
   returnPercent: project.return_percent, terms: project.terms, fields: project.application_fields ?? [],
   tutorialSlug: project.registration_tutorial_slug,
+  description: project.description,
 })
 export const liveRentalRecord = (record) => ({
   id: String(record.id), project: String(record.project_id), name: textPair(record.name), status: record.status === 'expired' ? 'ended' : record.status,

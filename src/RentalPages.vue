@@ -64,10 +64,10 @@ const localRangeRecords = computed(() => {
 })
 const records = computed(() => live ? recordResponse.value?.records ?? [] : localRangeRecords.value
   .filter((record) => !recordFilter.value || record.status === recordFilter.value))
-const status = { pending: ['审核中', 'In review'], active: ['出租中', 'Active'], ended: ['已到期', 'Expired'], rejected: ['审核未通过', 'Rejected'] }
+const status = { pending: ['审核中', 'In review'], active: ['出租中', 'Active'], ended: ['已到期', 'Expired'], rejected: ['审核未通过', 'Rejected'], cancelled: ['已取消', 'Cancelled'] }
 const filters = [
   ['', '全部', 'All'], ['active', '出租中', 'Active'], ['pending', '审核中', 'In review'],
-  ['ended', '已到期', 'Expired'], ['rejected', '未通过', 'Rejected'],
+  ['ended', '已到期', 'Expired'], ['rejected', '未通过', 'Rejected'], ['cancelled', '已取消', 'Cancelled'],
 ]
 const settledDays = (record) => Math.min(record.days, Math.max(0, record.elapsed ?? (record.status === 'ended' ? record.days : 0)))
 const received = (record) => record.received ?? settledDays(record) * Math.round(record.daily * 100)
@@ -304,7 +304,8 @@ onUnmounted(() => clearInterval(poll))
       <PageTitle :title="remote.data.value?.title?.text || l('账号注册教程', 'Account registration guide')" />
       <LoadState v-if="hasGuideArticle" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
       <article v-if="!hasGuideArticle || remote.data.value" class="detail-document registration-guide">
-        <p v-if="hasGuideArticle" class="content-copy">{{ remote.data.value?.body?.text }}</p>
+        <div v-if="hasGuideArticle && remote.data.value?.body_html" class="article-rich-body" v-html="remote.data.value.body_html"></div>
+        <p v-else-if="hasGuideArticle" class="content-copy">{{ remote.data.value?.body?.text }}</p>
         <ol v-else class="info-list">
           <li>{{ l('打开该游戏的官方客户端或官网，找到账号注册入口。', 'Open the official game client or website and find the account registration page.') }}</li>
           <li>{{ l('按提示完成注册和验证。如申请要求指定区服，请选择对应区服。', 'Follow the registration and verification steps. Choose the required server if the application specifies one.') }}</li>
@@ -363,13 +364,13 @@ onUnmounted(() => clearInterval(poll))
         <dl class="rental-record-stats">
           <div><dt>{{ t('daily') }}</dt><dd>{{ dollars(record.daily) }}</dd></div>
           <div><dt>{{ t('days') }}</dt><dd>{{ record.days }} <small>{{ t('unit') }}</small></dd></div>
-          <div><dt>{{ l('已获收益', 'Earnings received') }}</dt><dd :class="{ 'is-earned': received(record) > 0 }">{{ ['active', 'ended'].includes(record.status) ? money(received(record)) : '—' }}</dd></div>
+          <div><dt>{{ l('已获收益', 'Earnings received') }}</dt><dd :class="{ 'is-earned': received(record) > 0 }">{{ ['active', 'ended', 'cancelled'].includes(record.status) ? money(received(record)) : '—' }}</dd></div>
         </dl>
-        <div v-if="record.status === 'active' || record.status === 'ended'" class="rental-record-progress" :class="{ 'is-ended': record.status === 'ended' }">
+        <div v-if="['active', 'ended', 'cancelled'].includes(record.status)" class="rental-record-progress" :class="{ 'is-ended': record.status !== 'active' }">
           <progress :value="settledDays(record)" :max="record.days" :aria-label="l('已结算天数', 'Days settled')"></progress>
           <div>
             <span>{{ l('已结算', 'Settled') }} <strong>{{ settledDays(record) }} / {{ record.days }}</strong> {{ t('unit') }}</span>
-            <span v-if="expiry(record)">{{ expiryFormat.format(expiry(record)) }} {{ record.status === 'ended' ? l('已到期', 'expired') : l('预计到期', 'expected expiry') }}</span>
+            <span v-if="record.status !== 'cancelled' && expiry(record)">{{ expiryFormat.format(expiry(record)) }} {{ record.status === 'ended' ? l('已到期', 'expired') : l('预计到期', 'expected expiry') }}</span>
           </div>
         </div>
         <p v-else-if="record.status === 'rejected' && record.reason?.[0]" class="rental-record-reason">

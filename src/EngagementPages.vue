@@ -17,6 +17,15 @@ import { api, assetUrl, live, requestIdentity, server, useRemote } from './membe
 const { route, go, l, local, t, money, state, locale, dateTime, notify, clock, claimRank, claimTask, claimTeam, hitEgg, inviteUrl, copyText, authenticated } = demo
 const panel = ref('')
 const guestSupport = computed(() => !authenticated.value)
+function supportSessionId() {
+  const key = 'rental-guest-support-session'
+  let id = sessionStorage.getItem(key)
+  if (!id) {
+    id = crypto.randomUUID()
+    sessionStorage.setItem(key, id)
+  }
+  return id
+}
 const activities = [
   { id: 'agents', icon: 'trophy', description: ['邀请好友激活账号，参与排名', 'Invite friends to activate accounts and compete'] },
   { id: 'egg', icon: 'egg', description: ['邀请好友，获得砸蛋机会', 'Invite friends to earn chances'] },
@@ -34,8 +43,8 @@ const article = computed(() => articles.find((entry) => entry.id === (route.valu
 const remotePages = ['events', 'team', 'agents', 'egg', 'help', 'article', 'payout-guide']
 const remoteKey = () => {
   const { name, id } = route.value
-  if (!remotePages.includes(name) && !(name === 'support' && !guestSupport.value)) return null
-  return [name, id, locale.value, level.value, teamPage.value].join('|')
+  if (!remotePages.includes(name) && name !== 'support') return null
+  return [name, id, locale.value, level.value, teamPage.value, guestSupport.value].join('|')
 }
 const remote = useRemote(remoteKey, async () => {
   const query = { language: locale.value }
@@ -55,7 +64,9 @@ const remote = useRemote(remoteKey, async () => {
         throw failure
       }
     }
-    default: return api('support/conversation', { query })
+    default: return guestSupport.value
+      ? api('support/guest/conversation', { query: { ...query, session_id: supportSessionId() } })
+      : api('support/conversation', { query })
   }
 })
 const payload = remote.data
@@ -91,7 +102,12 @@ const teamLevelTotals = computed(() => {
     total_members: payload.value?.level === depth ? payload.value.pagination?.total : null,
   }
 })
-const taskCards = computed(() => tiers.map((task) => {
+const activityTiers = live ? [...tiers, {
+  id: 'purchase',
+  name: ['邀请好友购买', 'Invite friends to purchase'],
+  rule: ['好友首次购买成功', 'A friend completes a first purchase'],
+}] : tiers
+const taskCards = computed(() => activityTiers.map((task) => {
   if (live) return { ...task, ...payload.value?.[task.id] }
   const { step, count } = state.tasks[task.id]
   const tier = task.steps[step]
@@ -122,6 +138,14 @@ const chatList = ref(null)
 const chatInput = ref(null)
 const viewportHeight = ref('')
 const chatIntro = ['你好，我可以帮你了解出租、商城和资金操作。', 'Hi, I can help with rentals, purchases and balance questions.']
+watch(guestSupport, () => {
+  if (route.value.name !== 'support') return
+  payload.value = null
+  chatText.value = ''
+  chatRetry.value = null
+  actionError.value = ''
+  supportIdentity.reset()
+}, { flush: 'sync' })
 const recentPrizes = [
   { phone: '234***3232', credited_cents: 43400 },
   { phone: '139****2841', credited_cents: 930 },
@@ -146,11 +170,15 @@ const visibleArticles = computed(() => {
 const articleTitle = computed(() => live ? payload.value?.title?.text : article.value && local(article.value.title))
 const articleBody = computed(() => live ? payload.value?.body?.text : article.value && local(article.value.body))
 const supportName = computed(() => live ? payload.value?.name?.text || t('support') : t('support'))
-const supportGreeting = computed(() => guestSupport.value
+const supportGreeting = computed(() => live ? payload.value?.greeting?.text || '' : guestSupport.value
   ? l('你可以咨询注册、登录和其他公开问题。', 'Ask about registration, signing in, or other general topics.')
-  : live ? payload.value?.greeting?.text || '' : local(chatIntro))
+  : local(chatIntro))
 const supportAvatar = computed(() => live ? assetUrl(payload.value?.avatar_url) : '')
-const messages = computed(() => guestSupport.value ? guestMessages.value : live ? (payload.value?.messages ?? []).map((entry) => ({ id: entry.id, own: entry.role === 'member', text: entry.message, status: entry.state, requestId: entry.request_id, at: entry.created_at })) :
+const messages = computed(() => live ? (payload.value?.messages ?? []).map((entry) => ({
+  id: entry.id, exchangeId: entry.exchange_id, own: entry.role === 'member', text: entry.message,
+  status: entry.state, requestId: entry.request_id, at: entry.created_at,
+  handoffUrl: entry.handoff_url, handoffLabel: entry.handoff_label,
+})) : guestSupport.value ? guestMessages.value :
   state.chat.map((entry, index) => ({ ...entry, id: index, text: entry.own ? entry.text : local(entry.text) })))
 const chatRows = computed(() => {
   const today = singaporeDate()
@@ -266,14 +294,12 @@ async function share() {
 async function sendChat(retry = false) {
   const text = retry ? chatRetry.value?.text : chatText.value.trim()
   if (!text || actionBusy.value) return
-  if (guestSupport.value) {
+  if (!live && guestSupport.value) {
     actionBusy.value = true
     actionError.value = ''
     try {
-      const match = live ? null : articles.find((entry) => entry.keywords.test(text))
-      const reply = live
-        ? (await api('support/guest', { method: 'POST', body: { message: text, language: locale.value } })).reply
-        : local(match?.body ?? ['暂未找到相关说明。', 'No matching help article was found.'])
+      const match = articles.find((entry) => entry.keywords.test(text))
+      const reply = local(match?.body ?? ['暂未找到相关说明。', 'No matching help article was found.'])
       const id = guestMessages.value.length
       const at = Date.now()
       guestMessages.value.push({ id, own: true, text, at }, { id: id + 1, own: false, text: reply, at, articleId: match?.id })
@@ -293,8 +319,10 @@ async function sendChat(retry = false) {
     chatText.value = ''
     chatRetry.value = { text, language, id: requestId }
     try {
-      const result = await api('support/messages', { method: 'POST', body: { message: text, language, request_id: requestId } })
-      if (result.state === 'answered') { chatRetry.value = null; supportIdentity.reset() }
+      const body = { message: text, language, request_id: requestId }
+      if (guestSupport.value) body.session_id = supportSessionId()
+      const result = await api(guestSupport.value ? 'support/guest' : 'support/messages', { method: 'POST', body })
+      if (result.state !== 'processing') { chatRetry.value = null; supportIdentity.reset() }
     } catch (failure) { actionError.value = failure.message }
     finally { await remote.reload(); actionBusy.value = false }
     return
@@ -304,6 +332,12 @@ async function sendChat(retry = false) {
   chatText.value = ''
   const match = articles.find((entry) => entry.keywords.test(text))
   state.chat.push({ own: false, text: match?.body ?? ['暂时没有找到匹配的帮助文章，你可以在帮助中心浏览相关主题。', 'I could not find a matching article. You can browse topics in the Help Center.'], at, articleId: match?.id })
+}
+
+function recordHandoff(entry) {
+  const visitor = guestSupport.value
+  const path = 'support/' + (visitor ? 'guest/' : '') + 'handoff/' + entry.exchangeId
+  api(path, { method: 'POST', body: visitor ? { session_id: supportSessionId() } : undefined }).catch(() => {})
 }
 
 function updateHeight() {
@@ -316,7 +350,8 @@ async function scrollChat() {
 }
 watch([() => messages.value.length, actionBusy, chatRetry, actionError, viewportHeight], scrollChat)
 watch(messages, (value) => {
-  if (!chatRetry.value || !value.some((message) => message.requestId === chatRetry.value.id && message.status === 'answered')) return
+  if (!chatRetry.value || !value.some((message) => message.requestId === chatRetry.value.id &&
+    ['answered', 'handoff', 'failed'].includes(message.status))) return
   chatRetry.value = null
   actionError.value = ''
   supportIdentity.reset()
@@ -569,7 +604,10 @@ function moreRecent() {
     </template>
     <template v-else-if="route.name === 'article' || route.name === 'payout-guide'">
       <PageTitle :title="articleTitle || t('help')" fallback="help" />
-      <article v-if="articleBody" class="detail-document"><p class="content-copy">{{ articleBody }}</p></article>
+      <article v-if="articleBody" class="detail-document">
+        <div v-if="live && payload?.body_html" class="article-rich-body" v-html="payload.body_html"></div>
+        <p v-else class="content-copy">{{ articleBody }}</p>
+      </article>
       <EmptyState v-else-if="!live" :message="l('文章不存在', 'Article not found')" :action-label="t('help')" @action="go('help')" />
     </template>
     <template v-else-if="route.name === 'support'">
@@ -593,6 +631,10 @@ function moreRecent() {
               <span v-if="!entry.own" class="support-avatar"><img v-if="supportAvatar" :src="supportAvatar" alt="" /><MenuIcon v-else name="headset" /></span>
               <div class="chat-bubble">
                 <p>{{ entry.text }}</p>
+                <a v-if="entry.handoffUrl" class="chat-article" :href="entry.handoffUrl"
+                  target="_blank" rel="noopener noreferrer" @click="recordHandoff(entry)">
+                  <strong>{{ entry.handoffLabel }}</strong><AppIcon name="chevron" />
+                </a>
                 <a v-if="entry.articleTitle" class="chat-article" :href="'#/article/' + entry.articleId" @click.exact.prevent="go('article', entry.articleId)">
                   <span><strong>{{ entry.articleTitle }}</strong><small>{{ l('查看完整帮助文章', 'Read the full help article') }}</small></span>
                   <AppIcon name="chevron" />
