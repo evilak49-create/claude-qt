@@ -1,7 +1,12 @@
 .shop-page .shop-title-link { justify-self: end; align-content: center; text-align: end; text-decoration: none; overflow-wrap: anywhere; }
 .shop-products { display: grid; gap: 10px; }
 .shop-product, .shop-order { min-width: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
-.shop-product { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 18px; }
+.shop-product { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px 10px 10px; border-radius: 18px; }
+.shop-product-link, .shop-detail-summary { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 12px; }
+.shop-product-link { min-width: 0; color: inherit; text-decoration: none; border-radius: 12px; }
+.shop-product-link:is(:hover, :focus-visible) h2 { text-decoration: underline; }
+.shop-detail-description { display: grid; gap: 8px; }
+.shop-detail-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .shop-product-art { display: grid; width: 76px; aspect-ratio: 1; overflow: hidden; border-radius: 14px; place-items: center; background: radial-gradient(ellipse at top right, var(--summary-surface), var(--secondary-surface)); }
 .shop-product-art img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .shop-product-art .app-icon { width: 50%; height: 50%; }

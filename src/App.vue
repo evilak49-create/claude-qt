@@ -67,7 +67,7 @@ const metrics = computed(() => [
 ])
 const routeComponents = {
   rent: RentalPages, 'rental-records': RentalPages, 'registration-guide': RentalPages, terms: RentalPages,
-  shop: ShopPages, 'shop-orders': ShopPages, 'shop-rent': RentalPages,
+  shop: ShopPages, 'shop-product': ShopPages, 'shop-orders': ShopPages, 'shop-rent': RentalPages,
   events: EngagementPages, team: EngagementPages, agents: EngagementPages, egg: EngagementPages,
   'team-guide': EngagementPages, 'agent-rules': EngagementPages, 'egg-rules': EngagementPages,
   help: EngagementPages, article: EngagementPages, 'payout-guide': EngagementPages, support: EngagementPages,
@@ -229,7 +229,6 @@ onUnmounted(() => clearInterval(poll))
             <span v-if="project.iconUrl" class="project-icon" :class="project.tone"><img class="app-icon" :src="project.iconUrl" alt="" /></span>
             <div class="project-details">
               <h3>{{ projectName(project) }}</h3>
-              <p v-if="project.description?.text" class="muted small">{{ project.description.text }}</p>
               <dl class="project-facts">
                 <div><dt>{{ t('cost') }}<span aria-hidden="true">{{ l('：', ':') }}</span></dt><dd>{{ money(project.cost) }}</dd></div>
                 <div><dt>{{ t('daily') }}<span aria-hidden="true">{{ l('：', ':') }}</span></dt><dd>{{ money(project.daily) }}</dd></div>

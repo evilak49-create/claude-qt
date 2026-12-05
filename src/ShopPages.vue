@@ -26,18 +26,25 @@ const dialog = ref(null)
 const quantity = ref(1)
 const identity = requestIdentity()
 const maxQuantity = 100
-const endpoint = computed(() => route.value.name === 'shop' ? 'shop/products' : 'shop/orders')
+const isOrders = computed(() => route.value.name === 'shop-orders')
+const endpoint = computed(() => isOrders.value ? 'shop/orders' : 'shop/products')
 const remote = useRemote(() => [endpoint.value, locale.value, filter.value, page.value].join('|'), async () => {
   const query = { language: locale.value }
-  return route.value.name === 'shop-orders'
+  return isOrders.value
     ? api(endpoint.value, { query: { ...query, status: filter.value, page: page.value }, envelope: true })
     : api(endpoint.value, { query })
 })
 const demoProducts = computed(() => rentals.map((project, i) => ({
   id: project.id, name: local(project.name), icon_url: project.iconUrl, unit_price_cents: [4000, 7800, 11900][i], pickup_fee_cents: 2500,
   daily_cents: Math.round(project.daily * 100), days: project.days,
+  description: local([
+    ['标准竞技游戏账号。购买后可在 30 天内申请出租或提货。', 'A standard competitive game account. Request rental or pickup within 30 days of purchase.'],
+    ['高段位游戏账号。选择出租后，按对应项目的周期结算收益。', 'A high-ranked game account. If you rent it out, earnings follow the rental project’s term.'],
+    ['典藏版游戏账号。选择提货时，按账号支付提货费。', 'A collector game account. The pickup fee is charged per account.'],
+  ][i]),
 })))
 const products = computed(() => live ? remote.data.value ?? [] : demoProducts.value)
+const product = computed(() => products.value.find((item) => String(item.id) === route.value.id))
 const demoItems = computed(() => state.shopItems.map((item) => {
   const rental = state.rentalRecords.find(({ id }) => id === item.rental_id)
   const status = item.status === 'owned' && Date.parse(item.action_deadline) <= clock.value ? 'expired'
@@ -119,7 +126,7 @@ async function showDelivery(item) {
   finally { busy.value = false }
 }
 
-if (live && ['shop', 'shop-orders'].includes(route.value.name)) updateServerBalance(locale.value).catch(() => {})
+if (live) updateServerBalance(locale.value).catch(() => {})
 </script>
 
 <template>
@@ -127,6 +134,7 @@ if (live && ['shop', 'shop-orders'].includes(route.value.name)) updateServerBala
     <PageTitle v-if="route.name === 'shop'" class="shop-header" :title="t('shop')">
       <a class="text-button shop-title-link" href="#/shop-orders" @click.exact.prevent="go('shop-orders')">{{ t('shopOrders') }}</a>
     </PageTitle>
+    <PageTitle v-else-if="!isOrders" :title="l('商品详情', 'Product details')" fallback="shop" />
     <div v-else class="shop-orders-heading">
       <PageTitle :title="t('shopOrders')" fallback="shop" />
       <div class="shop-filters" role="group" :aria-label="l('购买状态', 'Purchase status')">
@@ -139,17 +147,39 @@ if (live && ['shop', 'shop-orders'].includes(route.value.name)) updateServerBala
     <template v-if="route.name === 'shop'">
       <div class="shop-products">
         <article v-for="item in products" :key="item.id" class="shop-product">
-          <div class="shop-product-art"><img v-if="picture(item)" :src="picture(item)" alt="" /><AppIcon v-else name="game" /></div>
-          <div class="shop-product-body">
-            <h2>{{ item.name }}</h2>
-            <p v-if="item.description" class="shop-subtitle">{{ item.description }}</p>
-            <p class="shop-subtitle" :title="l('每个账号提货费', 'Pickup fee per account') + ' ' + money(item.pickup_fee_cents)">{{ l('提货费', 'Pickup fee') }} {{ money(item.pickup_fee_cents) }} / {{ l('个', 'account') }}</p>
-            <p class="shop-price">{{ money(item.unit_price_cents) }} <small>USD</small></p>
-          </div>
+          <a class="shop-product-link" :href="'#/shop-product/' + item.id" @click.exact.prevent="go('shop-product', String(item.id))">
+            <div class="shop-product-art"><img v-if="picture(item)" :src="picture(item)" alt="" /><AppIcon v-else name="game" /></div>
+            <div class="shop-product-body">
+              <h2>{{ item.name }}</h2>
+              <p class="shop-subtitle">{{ l('提货费', 'Pickup fee') }} {{ money(item.pickup_fee_cents) }} / {{ l('个', 'account') }}</p>
+              <p class="shop-price">{{ money(item.unit_price_cents) }} <small>USD</small></p>
+            </div>
+          </a>
           <button class="button button-primary shop-buy" type="button" @click="show('buy', item)">{{ l('购买', 'Buy') }}</button>
         </article>
       </div>
       <EmptyState v-if="!products.length && !remote.busy.value && !remote.error.value" :message="l('暂无可购买商品', 'No products available')" :action-label="t('home')" @action="go('home')" />
+    </template>
+
+    <template v-else-if="!isOrders">
+      <template v-if="product">
+        <section class="shop-product shop-detail-summary">
+          <div class="shop-product-art"><img v-if="picture(product)" :src="picture(product)" alt="" /><AppIcon v-else name="game" /></div>
+          <div class="shop-product-body">
+            <h2>{{ product.name }}</h2>
+            <p class="shop-price">{{ money(product.unit_price_cents) }} <small>USD</small></p>
+            <p class="shop-subtitle">{{ l('每个账号提货费', 'Pickup fee per account') }} {{ money(product.pickup_fee_cents) }} USD</p>
+          </div>
+        </section>
+        <section class="detail-document shop-detail-description">
+          <h2>{{ l('商品描述', 'Description') }}</h2>
+          <div v-if="product.description_html" class="article-rich-body" v-html="product.description_html"></div>
+          <p v-else-if="product.description" class="shop-detail-text">{{ product.description }}</p>
+          <p v-else class="muted">{{ l('暂无商品描述', 'No description available') }}</p>
+        </section>
+        <button type="button" class="button button-primary" @click="show('buy', product)">{{ l('购买', 'Buy') }}</button>
+      </template>
+      <EmptyState v-else-if="!remote.busy.value && !remote.error.value" :message="l('该商品已下架或不存在', 'This product is no longer available')" :action-label="l('返回商城', 'Back to shop')" @action="go('shop')" />
     </template>
 
     <template v-else>
