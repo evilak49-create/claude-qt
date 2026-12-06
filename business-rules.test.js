@@ -1,8 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { getCountries } from 'libphonenumber-js/min'
 import { moneyCents, investmentQuote, withdrawalQuote, eggReward, singaporeDate } from './src/business-rules.js'
 import { createDepositAddressLoader } from './src/deposit-address.js'
 import { createRequestCooldowns } from './src/request-cooldowns.js'
+
+test('the avatar gallery ships at most 50 portraits in distinct country pairs', () => {
+  const directory = new URL('./src/assets/country-avatars/', import.meta.url)
+  const files = readdirSync(directory).filter((name) => name.endsWith('.webp'))
+  const regions = new Set(getCountries())
+  const checksums = new Set(files.map((name) => {
+    const contents = readFileSync(new URL(name, directory))
+    return createHash('sha256').update(contents).digest('hex')
+  }))
+  assert.ok(files.length > 0 && files.length * 2 <= 50)
+  assert.ok(files.every((name) => regions.has(name.slice(0, -5))))
+  assert.equal(checksums.size, files.length)
+})
 
 test('API cooldown respects retry timing without blocking other endpoints or sessions', () => {
   let now = 0

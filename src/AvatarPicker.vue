@@ -1,20 +1,23 @@
 <script setup>
-import { onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import DialogSheet from './DialogSheet.vue'
 import RegionAvatar from './RegionAvatar.vue'
 import { demo } from './demo-platform.js'
+import { countryAvatarPresets } from './country-avatars.js'
 
 const props = defineProps({ country: String, photo: String, preset: Number, saving: Boolean, error: String })
 const emit = defineEmits(['close', 'save'])
 const { l } = demo
 const input = ref(null)
-const choice = ref(props.preset ?? null)
+const presets = computed(() => countryAvatarPresets(props.country))
+const choice = ref(presets.value.includes(props.preset) ? props.preset : null)
 const file = ref(null)
 const preview = ref('')
 const reading = ref(false)
 const fileError = ref('')
 const types = ['image/jpeg', 'image/png', 'image/webp']
 let active = true
+watch(() => props.country, () => { choice.value = null })
 
 function clearPhoto() {
   if (preview.value) URL.revokeObjectURL(preview.value)
@@ -74,8 +77,8 @@ onUnmounted(() => { active = false; clearPhoto() })
       <button type="button" class="button button-secondary" :disabled="reading || saving" @click="input.click()">{{ reading ? l('正在读取…', 'Reading…') : l('上传图片', 'Upload image') }}</button>
     </div>
     <div v-if="preview || photo && choice === null" class="region-avatar-upload-preview"><RegionAvatar :photo="preview || photo" /></div>
-    <div class="region-avatar-grid">
-      <button v-for="index in 16" :key="index" type="button" :aria-label="l('头像 {number}', 'Avatar {number}', { number: index })"
+    <div v-if="presets.length" class="region-avatar-grid">
+      <button v-for="index in presets" :key="index" type="button" :aria-label="l('头像 {number}', 'Avatar {number}', { number: index })"
         :aria-pressed="choice === index" :disabled="reading || saving" @click="select(index)">
         <RegionAvatar :country="country" :preset="index" />
       </button>
@@ -90,7 +93,7 @@ onUnmounted(() => { active = false; clearPhoto() })
 .region-avatar-sheet { max-height: calc(100dvh - 12px); }
 .region-avatar-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .region-avatar-options .button { font-size: 13px; }
-.region-avatar-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-block: 12px; }
+.region-avatar-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 86px)); justify-content: center; gap: 12px; margin-block: 12px; }
 .region-avatar-grid button, .region-avatar-upload-preview { width: 100%; aspect-ratio: 1; padding: 3px; border: 1px solid var(--line); border-radius: 16px; background: var(--secondary-surface); }
 .region-avatar-grid button[aria-pressed='true'] { border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
 .region-avatar-grid .region-avatar, .region-avatar-upload-preview .region-avatar { border-radius: 12px; }
