@@ -81,13 +81,80 @@
 .rental-cost-info { display: grid; flex: none; width: 25px; height: 26px; place-items: center; padding: 0; border-radius: 8px; background: transparent; color: var(--accent-text); }
 .rental-cost-info span { display: grid; width: 15px; height: 15px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 10px; font-weight: 750; line-height: 1; }
 .rental-cost-info:hover { background: var(--selected-surface); }
-.rental-application-info :is(p, ol) { color: var(--muted); font-size: 13px; line-height: 1.65; }
-.rental-application-info li + li { margin-top: 6px; }
 .sheet.rental-cost-dialog {
+  --cost-gold: var(--pending);
   inset: 0;
-  width: min(calc(100% - 32px), 360px);
+  width: min(calc(100% - 48px), 340px);
+  max-height: calc(100dvh - 32px);
   margin: auto;
-  border-radius: 18px;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--cost-gold) 10%, transparent), transparent 68%),
+    linear-gradient(175deg, var(--neon-project-panel), var(--surface));
+  box-shadow: 0 24px 60px -12px #000b;
+}
+.rental-cost-dialog::backdrop { backdrop-filter: blur(6px); }
+.rental-cost-dialog .sheet-body { padding: 18px; }
+.rental-cost-dialog .sheet-header { position: relative; display: block; padding-block: 3px 0; padding-inline-end: 26px; background: transparent; }
+.rental-cost-dialog .sheet-header h2 { display: flex; align-items: center; gap: 10px; font-size: 18px; line-height: 1.3; }
+.rental-cost-dialog .sheet-close {
+  position: absolute;
+  inset-block-start: -14px;
+  inset-inline-end: -12px;
+  background: transparent;
+  color: var(--muted);
+}
+.rental-cost-dialog .sheet-close:hover { background: var(--subtle); }
+.rental-cost-dialog .sheet-close .app-icon { width: 15px; height: 15px; }
+.rental-cost-badge {
+  display: grid;
+  flex: 0 0 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--cost-gold) 12%, transparent);
+  color: var(--cost-gold);
+}
+.rental-cost-badge > span {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font: 750 12px/1 system-ui, sans-serif;
+}
+.rental-cost-heading { min-width: 0; overflow-wrap: anywhere; }
+.rental-cost-heading small { display: block; margin-block-start: 2px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.rental-cost-notes {
+  display: grid;
+  gap: 10px;
+  margin-block: 16px 0;
+  padding: 14px 0 0;
+  list-style: none;
+  border-block-start: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.rental-cost-notes li { display: grid; grid-template-columns: 17px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
+.rental-cost-notes li::before {
+  content: '';
+  justify-self: center;
+  width: 6px;
+  height: 11px;
+  margin-block-start: .3em;
+  border: solid var(--accent-text);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.rental-cost-notes strong { color: var(--neon-ink); font-weight: 750; }
+.rental-cost-acknowledge {
+  min-height: 48px;
+  margin-block-start: 18px;
+  border-radius: 14px;
+  font-size: 16px;
+  font-weight: 750;
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 .rental-application-form .rental-terms-row {
   grid-template-columns: auto 1fr;

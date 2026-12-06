@@ -270,7 +270,14 @@ export const languageKeys = {
   "暂无人上榜": "contest.noRankedParticipants",
   "本期安排与规则": "contest.scheduleAndRules",
   "赛期": "contest.period",
-  "按本期邀请的有效激活人数排名。": "contest.activationRule"
+  "按本期邀请的有效激活人数排名。": "contest.activationRule",
+  "按商城购买价计算": "rental.accountCostShopSubtitle",
+  "参考金额，仅用于计算收益率": "rental.accountCostReferenceSubtitle",
+  "该账号在商城的购买价为 {price}，已在购买时支付。": "rental.accountCostShopPaid",
+  "准备一个符合要求的游戏账号时，可参考的大致花费。": "rental.accountCostReferenceExplanation",
+  "提交出租申请时，{policy}。": "rental.accountCostFeeNotice",
+  "平台不会收取这笔费用": "rental.accountCostFeePolicy",
+  "我知道了": "rental.accountCostAcknowledge"
 }
 
 export const apiMessageKeys = {

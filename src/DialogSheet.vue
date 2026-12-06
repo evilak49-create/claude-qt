@@ -27,7 +27,7 @@ function cancel(event) {
         <h2><slot name="heading">{{ title }}</slot></h2>
         <button class="sheet-close" type="button" :aria-label="demo.t('close')" :disabled="!dismissible" @click="close"><AppIcon name="close" /></button>
       </header>
-      <slot />
+      <slot :close="close" />
     </div>
   </dialog>
 </template>

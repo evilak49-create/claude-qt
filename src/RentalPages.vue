@@ -130,6 +130,7 @@ const result = ref(null)
 const error = ref('')
 const busy = ref(false)
 const costInfoOpen = ref(false)
+const feeNotice = computed(() => l('提交出租申请时，{policy}。', 'When you submit a rental application, {policy}.').split('{policy}'))
 const tutorialId = computed(() => encodeURIComponent(project.value?.tutorialSlug || ''))
 const identity = requestIdentity()
 const canSubmit = computed(() => Boolean(project.value && (!live || project.value.open) && !busy.value && !result.value
@@ -263,9 +264,26 @@ onUnmounted(() => clearInterval(poll))
             <div><dt>{{ t('daily') }}</dt><dd>{{ dollars(draft.quote.daily) }}</dd></div>
           </dl>
         </section>
-        <DialogSheet v-if="costInfoOpen" class="rental-application-info rental-cost-dialog" :title="t('cost')" @close="costInfoOpen = false">
-          <p v-if="hosted">{{ l('账号成本为该账号在商城的成交单价。', 'Account cost is the unit price paid in the shop.') }}</p>
-          <p v-else>{{ l('账号成本是准备符合要求的游戏账号时可参考的金额。提交出租申请时，平台不会收取这笔费用。', 'The account cost is a reference for preparing an eligible game account. The platform does not charge it when you submit a rental application.') }}</p>
+        <DialogSheet v-if="costInfoOpen" class="rental-cost-dialog" :title="t('cost')" @close="costInfoOpen = false">
+          <template #heading>
+            <span class="rental-cost-badge" aria-hidden="true"><span>i</span></span>
+            <span class="rental-cost-heading">
+              {{ t('cost') }}
+              <small>{{ hosted ? l('按商城购买价计算', 'Based on the shop purchase price') : l('参考金额，仅用于计算收益率', 'Reference amount, used only to calculate the return rate') }}</small>
+            </span>
+          </template>
+          <template #default="{ close }">
+            <ul class="rental-cost-notes">
+              <li>
+                <span v-if="hosted">{{ l('该账号在商城的购买价为 {price}，已在购买时支付。', 'The shop price for this account was {price}, paid at purchase.', { price: dollars(project.cost) }) }}</span>
+                <span v-else>{{ l('准备一个符合要求的游戏账号时，可参考的大致花费。', 'An estimate of what it costs to obtain an eligible game account.') }}</span>
+              </li>
+              <li>
+                <span>{{ feeNotice[0] }}<strong v-if="feeNotice.length > 1">{{ l('平台不会收取这笔费用', 'the platform does not charge this amount') }}</strong>{{ feeNotice[1] }}</span>
+              </li>
+            </ul>
+            <button type="button" class="button button-primary full rental-cost-acknowledge" @click="close">{{ l('我知道了', 'Got it') }}</button>
+          </template>
         </DialogSheet>
         <form class="rental-application-form" @submit.prevent="submit">
           <fieldset :disabled="busy">
