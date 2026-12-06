@@ -112,7 +112,7 @@
 
 .events-egg {
   display: grid;
-  grid-template-columns: 46px minmax(0, 1fr) auto;
+  grid-template-columns: 46px minmax(0, 1fr) fit-content(43%);
   align-items: center;
   gap: 12px;
   padding: 13px 14px;
@@ -126,13 +126,14 @@
   background: color-mix(in srgb, var(--event-gold) 12%, transparent);
 }
 .events-egg-icon .app-icon { width: 28px; height: 28px; }
-.events-egg-copy, .events-egg-chances, .events-task-reward { display: grid; gap: 2px; }
+.events-egg-copy, .events-egg-prize, .events-task-reward { display: grid; gap: 2px; }
 .events-egg-copy strong, .events-task-header h3 { font-size: 15px; font-weight: 700; }
-.events-egg-copy > span, .events-egg-chances > span, .events-task-reward > span, .events-task-header p { color: var(--muted); font-size: 12px; }
-.events-egg-chances, .events-task-reward { text-align: end; }
-.events-egg-chances strong, .events-task-reward strong { color: var(--accent-text); font-size: 19px; font-weight: 780; line-height: 1.15; }
+.events-egg-copy > span, .events-egg-prize > span, .events-task-reward > span, .events-task-header p { color: var(--muted); font-size: 12px; }
+.events-egg-prize, .events-task-reward { text-align: end; }
+.events-egg-prize { min-width: 0; }
+.events-egg-prize strong, .events-task-reward strong { color: var(--accent-text); font-size: 19px; font-weight: 780; line-height: 1.15; }
 .events-contest, .events-egg, .events-task { overflow-wrap: anywhere; }
-.events-contest-foot dd, .events-egg-chances strong, .events-task-reward strong, .events-task-progress { font-variant-numeric: tabular-nums; }
+.events-contest-foot dd, .events-egg-prize strong, .events-task-reward strong, .events-task-progress { font-variant-numeric: tabular-nums; }
 .events-tasks-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-inline: 2px; }
 .events-tasks-header h2 { font-size: 17px; font-weight: 700; }
 .events-tasks-header .events-task-status { background: var(--positive-surface); color: var(--positive); }

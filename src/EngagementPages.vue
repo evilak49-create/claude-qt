@@ -72,7 +72,7 @@ const remote = useRemote(remoteKey, async () => {
 const payload = remote.data
 const eventContest = computed(() => live ? payload.value?.overview?.agent_contest?.contest : contest.value)
 const eventContestState = computed(() => live ? payload.value?.overview?.agent_contest?.status : rankStatus.value)
-const eventEggChances = computed(() => live ? payload.value?.overview?.egg_chances : demo.demoEggChances.value)
+const eventEggPrize = computed(() => live ? payload.value?.overview?.egg_target_cents : state.egg.target)
 const rankStatus = computed(() => live ? payload.value?.status : clock.value < state.rankEnds ? 'active' : clock.value < state.rankStartsNext ? 'settled' : 'closed')
 const contest = computed(() => live ? payload.value?.contest : {
   number: rank.issue, prize_cents: rank.pool, starts_at: state.rankEnds - 7 * 86400000, ends_at: state.rankEnds, next_starts_at: state.rankStartsNext,
@@ -420,11 +420,11 @@ function moreRecent() {
           <span class="events-egg-icon" aria-hidden="true"><AppIcon name="egg" /></span>
           <span class="events-egg-copy">
             <strong>{{ t('egg') }}</strong>
-            <span>{{ l('每天免费砸一次', 'One free smash every day') }}</span>
+            <span>{{ l('砸金蛋，免费领取奖励', 'Smash a golden egg for free rewards') }}</span>
           </span>
-          <span class="events-egg-chances">
-            <strong>{{ eventEggChances ?? '—' }}</strong>
-            <span>{{ l('次机会', 'Chances') }}</span>
+          <span class="events-egg-prize">
+            <strong><bdi>{{ eventEggPrize == null ? '—' : money(eventEggPrize) }}</bdi></strong>
+            <span>{{ l('奖金', 'Prize') }}</span>
           </span>
         </a>
       </nav>
@@ -564,7 +564,6 @@ function moreRecent() {
       <PageTitle :title="l('代理争霸规则', 'Agent contest rules')" fallback="agents" />
       <article class="detail-document">
         <ul class="contest-rules-list">
-          <li>{{ l('每天免费砸一次，新加坡时间 00:00 刷新，不累积。每轮首砸另外免费。', 'One free smash resets at midnight Singapore time and does not roll over. Each round also starts with a free smash.') }}</li>
           <li>{{ l('按本期邀请的有效激活人数排名。', 'Ranking is based on eligible activations from your referrals this period.') }}</li>
           <li>{{ l('前三名按 50% / 30% / 20% 分配奖金。', 'The top three receive 50%, 30% and 20% of the pool.') }}</li>
         </ul>
@@ -582,6 +581,7 @@ function moreRecent() {
       <PageTitle :title="l('砸金蛋规则', 'Golden egg rules')" fallback="egg" />
       <article class="detail-document">
         <ul class="contest-rules-list">
+          <li>{{ l('每天免费砸一次，新加坡时间 00:00 刷新，不累积。每轮首砸另外免费。', 'One free smash resets at midnight Singapore time and does not roll over. Each round also starts with a free smash.') }}</li>
           <li>{{ l('每邀请一位好友注册，可获得一次砸金蛋机会。', 'Each friend who signs up through your invite earns you one smash.') }}</li>
           <li>{{ l('每次砸中的金额计入本轮累计，达到活动门槛后转入可用余额，可前往提现页面办理。', 'Each smash adds to your round total. At the activity threshold, the reward goes to your available balance. Withdraw from the Withdraw page.') }}</li>
           <li>{{ l('奖励入账后自动开启下一轮，本轮未用的邀请机会清零。', 'A new round starts after payout. Unused invite chances from the previous round expire.') }}</li>

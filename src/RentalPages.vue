@@ -71,7 +71,7 @@ const records = computed(() => live ? recordResponse.value?.records ?? [] : loca
 const status = { pending: ['审核中', 'In review'], active: ['出租中', 'Active'], ended: ['已到期', 'Expired'], rejected: ['审核未通过', 'Rejected'], cancelled: ['已取消', 'Cancelled'] }
 const filters = [
   ['', '全部', 'All'], ['active', '出租中', 'Active'], ['pending', '审核中', 'In review'],
-  ['ended', '已到期', 'Expired'], ['rejected', '未通过', 'Rejected'], ['cancelled', '已取消', 'Cancelled'],
+  ['ended', '已到期', 'Expired'], ['rejected', '未通过', 'Rejected'],
 ]
 const settledDays = (record) => Math.min(record.days, Math.max(0, record.elapsed ?? (record.status === 'ended' ? record.days : 0)))
 const received = (record) => record.received ?? settledDays(record) * Math.round(record.daily * 100)

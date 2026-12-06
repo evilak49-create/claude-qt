@@ -134,6 +134,8 @@ export const languageKeys = {
   "邀请好友": "engagement.inviteFriends",
   "邀请好友加入，获得砸金蛋机会": "engagement.inviteFriendsToEarnMoreAttempts",
   "每天免费砸一次": "engagement.eggDailyFree",
+  "砸金蛋，免费领取奖励": "engagement.eggFreeRewards",
+  "奖金": "engagement.eggPrize",
   "每天免费砸一次，新加坡时间 00:00 刷新，不累积。每轮首砸另外免费。": "engagement.eggFreeRules",
   "奖励入账后自动开启下一轮，本轮未用的邀请机会清零。": "engagement.eggInviteExpiry",
   "本轮奖励已到账": "engagement.roundRewardCredited",
