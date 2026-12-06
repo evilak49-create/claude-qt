@@ -147,20 +147,12 @@ if (live) {
   }, { immediate: true })
 }
 
-export async function authenticate(kind, values, avatarFile = null) {
+export async function authenticate(kind, values) {
   if (kind === 'register' && promotionVisitor) {
     await promotionVisit
     values = { ...values, promotion_visitor: promotionVisitor }
   }
-  let body = values
-  if (kind === 'register' && avatarFile) {
-    body = new FormData()
-    for (const [key, value] of Object.entries(values)) {
-      if (value != null) body.append(key, value)
-    }
-    body.append('avatar', avatarFile, 'avatar.webp')
-  }
-  const result = await api('auth/' + kind, { method: 'POST', body })
+  const result = await api('auth/' + kind, { method: 'POST', body: values })
   server.profile = result.member
   server.balance = result.member.balance_cents
   sessionStorage.removeItem('rental-deposit-cursor')
