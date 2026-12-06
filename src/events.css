@@ -66,8 +66,22 @@
   overflow-wrap: anywhere;
 }
 .events-contest-phase { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
-.events-contest-phase[data-live="true"] { color: var(--positive); }
-.events-contest-phase[data-live="true"]::before { flex: 0 0 8px; height: 8px; border-radius: 50%; background: currentColor; content: ''; }
+.events-contest-phase.contest-live-indicator { color: var(--positive); }
+.contest-live-indicator { display: inline-flex; align-items: center; gap: 6px; }
+.contest-live-indicator::before {
+  flex: 0 0 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contest-live-indicator::before { animation: contest-live-pulse 1.5s ease-in-out infinite; }
+}
+@keyframes contest-live-pulse {
+  0%, 100% { opacity: 1; transform: scale(1.14); }
+  50% { opacity: .35; transform: scale(.8); }
+}
 .events-contest h2 { margin-block: 10px 2px; padding-inline-end: 74px; font-size: 22px; font-weight: 780; }
 .events-contest > p { max-inline-size: min(34ch, calc(100% - 74px)); color: var(--muted); font-size: 13px; }
 .events-contest-foot {

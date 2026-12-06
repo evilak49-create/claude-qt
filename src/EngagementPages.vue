@@ -402,7 +402,7 @@ function moreRecent() {
           <span class="events-contest-cup" aria-hidden="true"><AppIcon name="trophy" /></span>
           <div v-if="eventContest" class="events-contest-status">
             <span class="events-contest-period">{{ l('第 {period} 期', 'Period {period}', { period: eventContest.number }) }}</span>
-            <span v-if="activityStatus[eventContestState]" class="events-contest-phase" :data-live="eventContestState === 'active'">
+            <span v-if="activityStatus[eventContestState]" class="events-contest-phase" :class="{ 'contest-live-indicator': eventContestState === 'active' }">
               {{ local(activityStatus[eventContestState]) }}
             </span>
           </div>

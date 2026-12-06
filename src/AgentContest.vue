@@ -64,7 +64,7 @@ const showFinal = computed(() => ['settled', 'closed'].includes(props.status))
       <h2 id="contest-pool-heading">{{ contest.number != null && contest.number !== ''
         ? l('第{number}期奖金池', 'Period {number} prize pool', { number: contest.number })
         : l('本期奖金池', 'Prize pool') }}</h2>
-      <span v-if="phaseLabels[status]" class="contest-phase">{{ local(phaseLabels[status]) }}</span>
+      <span v-if="phaseLabels[status]" class="contest-phase" :class="{ 'contest-live-indicator': status === 'active' }">{{ local(phaseLabels[status]) }}</span>
     </div>
     <p class="contest-pool">{{ money(contest.prize_cents) }} <small>USD</small></p>
     <div v-if="countdown.length" class="contest-timing">
