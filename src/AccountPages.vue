@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import AppearanceButton from './AppearanceButton.vue'
 import DialogSheet from './DialogSheet.vue'
@@ -10,6 +10,7 @@ import { member } from './demo-data.js'
 import { demo } from './demo-platform.js'
 import { api, assetUrl, endSession, live, server, useRemote } from './member-api.js'
 
+const emit = defineEmits(['passwordUpdated'])
 const { route, go, l, local, t, money, state, balance, locale, inviteUrl, copyText, notify, passwordDigest, signOut } = demo
 const accountLinks = [
   { id: 'payout-account', icon: 'card', tone: 'lime', label: ['收款账户', 'Payout account'] },
@@ -30,10 +31,28 @@ const aboutLinks = [
 const loggingOut = ref(false)
 const error = ref('')
 const pending = ref(false)
-const current = ref('')
-const newPassword = ref('')
-const confirmation = ref('')
+const passwords = reactive({ current: '', next: '', confirmation: '' })
+const passwordVisible = reactive({ current: false, next: false, confirmation: false })
+const invalidCurrent = ref(false)
+const passwordForm = ref(null)
+const passwordRules = computed(() => {
+  const value = passwords.next
+  const length = [...value].length
+  return [
+    { ok: length >= 8 && length <= 20, label: l('8–20 位字符', '8–20 characters') },
+    { ok: /\p{L}/u.test(value) && /\p{N}/u.test(value), label: l('同时包含字母和数字', 'Contains letters and numbers') },
+    { ok: !!passwords.current && !!value && value !== passwords.current, label: l('与当前密码不同', 'Different from your current password') },
+  ]
+})
+const passwordsMatch = computed(() => passwords.next === passwords.confirmation)
+const passwordStrength = computed(() => {
+  if (!passwords.next) return 0
+  if (!passwordRules.value[0].ok || !passwordRules.value[1].ok) return 1
+  return [...passwords.next].length >= 12 || /[^\p{L}\p{N}]/u.test(passwords.next) ? 3 : 2
+})
+const canSavePassword = computed(() => passwordRules.value.every(({ ok }) => ok) && passwordsMatch.value && !pending.value)
 const defaultPassword = 'RentDemo123!'
+watch(passwords, () => { error.value = ''; invalidCurrent.value = false })
 const remote = useRemote(() => ['profile', 'about'].includes(route.value.name) ? locale.value : null, async (language) => {
   if (route.value.name === 'about') return (await api('content', { query: { language } })).about.body
   server.profile = await api('me')
@@ -148,35 +167,39 @@ async function matchesPassword(password) {
 }
 
 async function changePassword() {
-  if (pending.value) return
+  if (!canSavePassword.value) return
   error.value = ''
-  if (newPassword.value !== confirmation.value) {
-    error.value = l('两次输入的新密码不一致', 'The new passwords do not match')
-    return
-  }
-  if (newPassword.value.length < 8) {
-    error.value = l('新密码至少需要 8 位', 'Use at least eight characters')
+  if (new TextEncoder().encode(passwords.next).length > 72 || passwords.next.includes('\0')) {
+    error.value = l('新密码最多支持 72 字节，且不能包含空字符', 'Use up to 72 bytes and no null characters')
     return
   }
   pending.value = true
   try {
     if (live) {
-      await api('me/password', { method: 'PUT', body: { current_password: current.value, password: newPassword.value, password_confirmation: confirmation.value } })
+      await api('me/password', { method: 'PUT', body: { current_password: passwords.current, password: passwords.next, password_confirmation: passwords.confirmation } })
+      emit('passwordUpdated')
       endSession()
       go('login', '', true)
-      notify(l('密码已修改，请重新登录', 'Password updated. Sign in again.'))
       return
     }
-    if (!await matchesPassword(current.value)) {
+    if (!await matchesPassword(passwords.current)) {
       error.value = l('当前密码不正确', 'Incorrect current password')
+      invalidCurrent.value = true
       return
     }
-    state.passwordDigest = await passwordDigest(newPassword.value)
+    state.passwordDigest = await passwordDigest(passwords.next)
+    emit('passwordUpdated')
     signOut()
-    notify(l('密码已修改，请重新登录', 'Password updated. Sign in again.'))
   } catch (failure) {
     error.value = live ? failure.message : l('保存失败，请重试', 'Could not save. Try again.')
-  } finally { pending.value = false }
+    invalidCurrent.value = Boolean(failure.fields?.current_password)
+  } finally {
+    pending.value = false
+    if (invalidCurrent.value) {
+      await nextTick()
+      passwordForm.value?.querySelector('#current-login-password')?.focus()
+    }
+  }
 }
 
 async function logout() {
@@ -393,15 +416,71 @@ async function clearCache() {
       </div>
     </template>
     <template v-else-if="route.name === 'password'">
-      <PageTitle :title="l('修改密码', 'Change password')" fallback="security" />
-      <form class="detail-form form-stack" @submit.prevent="changePassword">
-        <p v-if="!live && !state.passwordDigest" class="small muted">{{ l('初始测试密码', 'Initial test password') }} <strong>{{ defaultPassword }}</strong></p>
-        <label>{{ l('当前密码', 'Current password') }}<input v-model="current" type="password" autocomplete="current-password" required /></label>
-        <label>{{ l('新密码', 'New password') }}<input v-model="newPassword" type="password" autocomplete="new-password" required /></label>
-        <label>{{ l('确认新密码', 'Confirm new password') }}<input v-model="confirmation" type="password" autocomplete="new-password" required /></label>
-        <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
-        <button class="button button-primary" :disabled="pending">{{ l('保存', 'Save') }}</button>
+      <PageTitle class="password-toolbar" :title="l('修改密码', 'Change password')" fallback="security" />
+      <section class="detail-banner password-hero" aria-labelledby="password-hero-title">
+        <span class="menu-icon-tile profile-menu-icon" data-tone="lime"><MenuIcon name="lock" /></span>
+        <div><h2 id="password-hero-title">{{ l('修改登录密码', 'Change login password') }}</h2><p>{{ l('修改成功后，所有设备需要重新登录', 'After changing your password, sign in again on all devices') }}</p></div>
+      </section>
+      <form ref="passwordForm" class="password-form" @submit.prevent="changePassword">
+        <section aria-labelledby="password-current-title">
+          <h2 id="password-current-title"><span aria-hidden="true">1</span>{{ l('验证当前密码', 'Verify your current password') }}</h2>
+          <div class="password-card">
+            <div class="password-field">
+              <div class="password-field-head">
+                <label for="current-login-password">{{ l('当前密码', 'Current password') }}</label>
+                <a href="#/support" @click.exact.prevent="go('support')">{{ l('忘记密码？', 'Forgot password?') }}</a>
+              </div>
+              <div class="password-input">
+                <input id="current-login-password" v-model="passwords.current" :type="passwordVisible.current ? 'text' : 'password'"
+                  autocomplete="current-password" :placeholder="l('输入当前密码', 'Enter current password')" :aria-invalid="invalidCurrent" :disabled="pending" required />
+                <button type="button" :aria-label="passwordVisible.current ? l('隐藏当前密码', 'Hide current password') : l('显示当前密码', 'Show current password')" @click="passwordVisible.current = !passwordVisible.current">
+                  <AppIcon :name="passwordVisible.current ? 'balance-hidden' : 'balance-visible'" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section aria-labelledby="password-new-title">
+          <h2 id="password-new-title"><span aria-hidden="true">2</span>{{ l('设置新密码', 'Set a new password') }}</h2>
+          <div class="password-card">
+            <div class="password-field">
+              <label for="new-login-password">{{ l('新密码', 'New password') }}</label>
+              <div class="password-input">
+                <input id="new-login-password" v-model="passwords.next" :type="passwordVisible.next ? 'text' : 'password'" autocomplete="new-password"
+                  :placeholder="l('8–20 位，含字母和数字', '8–20 characters, letters and numbers')" aria-describedby="password-rules" :disabled="pending" required />
+                <button type="button" :aria-label="passwordVisible.next ? l('隐藏新密码', 'Hide new password') : l('显示新密码', 'Show new password')" @click="passwordVisible.next = !passwordVisible.next">
+                  <AppIcon :name="passwordVisible.next ? 'balance-hidden' : 'balance-visible'" />
+                </button>
+              </div>
+            </div>
+            <div class="password-meter" :data-strength="passwordStrength" role="status">
+              <span v-for="segment in 3" :key="segment" class="password-meter-segment" :class="{ filled: segment <= passwordStrength }" aria-hidden="true"></span>
+              <span>{{ ['', l('弱', 'Weak'), l('中', 'Medium'), l('强', 'Strong')][passwordStrength] }}</span>
+            </div>
+            <ul id="password-rules" class="password-rules">
+              <li v-for="rule in passwordRules" :key="rule.label" :class="{ passed: rule.ok }">
+                <span aria-hidden="true"><AppIcon v-if="rule.ok" name="check" /></span>{{ rule.label }}
+              </li>
+            </ul>
+            <div class="password-field">
+              <label for="confirm-login-password">{{ l('确认新密码', 'Confirm new password') }}</label>
+              <div class="password-input">
+                <input id="confirm-login-password" v-model="passwords.confirmation" :type="passwordVisible.confirmation ? 'text' : 'password'"
+                  autocomplete="new-password" :placeholder="l('再次输入新密码', 'Enter the new password again')" :aria-invalid="!!passwords.confirmation && !passwordsMatch" :disabled="pending" required />
+                <button type="button" :aria-label="passwordVisible.confirmation ? l('隐藏确认密码', 'Hide password confirmation') : l('显示确认密码', 'Show password confirmation')" @click="passwordVisible.confirmation = !passwordVisible.confirmation">
+                  <AppIcon :name="passwordVisible.confirmation ? 'balance-hidden' : 'balance-visible'" />
+                </button>
+              </div>
+            </div>
+            <p v-if="passwords.confirmation" class="password-match" :class="{ matched: passwordsMatch }" role="status">
+              <AppIcon :name="passwordsMatch ? 'check' : 'close'" />{{ passwordsMatch ? l('两次输入一致', 'Passwords match') : l('两次输入的新密码不一致', 'The new passwords do not match') }}
+            </p>
+          </div>
+        </section>
+        <p v-if="error" class="password-error" role="alert"><AppIcon name="info" />{{ error }}</p>
+        <button type="submit" class="button button-primary full" :disabled="!canSavePassword">{{ pending ? l('保存中…', 'Saving…') : l('保存新密码', 'Save new password') }}</button>
       </form>
+      <p v-if="!live && !state.passwordDigest" class="password-demo-tip"><AppIcon name="info" />{{ l('初始测试密码', 'Initial test password') }} <strong>{{ defaultPassword }}</strong></p>
     </template>
   </section>
 </template>
@@ -409,3 +488,4 @@ async function clearCache() {
 <style src="./profile.css"></style>
 <style src="./about.css"></style>
 <style src="./security.css"></style>
+<style src="./password.css"></style>

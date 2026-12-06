@@ -31,6 +31,7 @@ const projectTotal = (project) => project.daily * project.days
 const profit = (project) => live ? (project.returnPercent == null ? '—' : project.returnPercent + '%') : project.cost ? ((projectTotal(project) - project.cost) * 100 / project.cost).toFixed(0) + '%' : '—'
 
 const languageOpen = ref(false)
+const passwordUpdated = ref(false)
 const depositReceipt = ref(null)
 const localePending = ref(false)
 const localeError = ref('')
@@ -291,7 +292,7 @@ onUnmounted(() => clearInterval(poll))
       </article>
     </section>
     <component v-else :is="routeComponents[route.name]" :key="route.name + '/' + route.id"
-      v-on="route.name === 'deposit' ? { depositCheckCredited: monitorDeposits } : {}" />
+      v-on="route.name === 'deposit' ? { depositCheckCredited: monitorDeposits } : route.name === 'password' ? { passwordUpdated: () => passwordUpdated = true } : {}" />
   </main>
 
   <nav v-if="rootPage" class="bottom-bar" :aria-label="l('主导航', 'Main navigation')">
@@ -304,6 +305,12 @@ onUnmounted(() => clearInterval(poll))
       </button>
     </div>
   </nav>
+
+  <DialogSheet v-if="passwordUpdated && route.name === 'login'" class="password-success-sheet" :title="l('密码已修改', 'Password updated')" @close="passwordUpdated = false">
+    <template #heading><span class="password-success-icon"><AppIcon name="check" /></span>{{ l('密码已修改', 'Password updated') }}</template>
+    <p>{{ l('请使用新密码重新登录', 'Sign in again with your new password') }}</p>
+    <button type="button" class="button button-primary full" @click="passwordUpdated = false">{{ l('重新登录', 'Sign in again') }}</button>
+  </DialogSheet>
 
   <DialogSheet v-if="depositReceipt" class="deposit-credit-dialog" :title="l('充值已到账', 'Deposit credited')" @close="depositReceipt = null">
     <template #heading>
