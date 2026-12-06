@@ -216,7 +216,5 @@
 .auth-whatsapp { background: #168443; }
 .auth-form .auth-forgot { justify-self: end; min-height: 36px; margin-block: -6px; color: var(--muted); font-size: 12px; }
 .auth-form-error { color: var(--danger); font-size: 13px; }
-.auth-demo-note, .auth-switch, .auth-geo-credit { color: var(--muted); font-size: 13px; }
-.auth-switch, .auth-geo-credit { text-align: center; }
-.auth-geo-credit { font-size: 11px; }
-.auth-geo-credit a { color: inherit; }
+.auth-demo-note, .auth-switch { color: var(--muted); font-size: 13px; }
+.auth-switch { text-align: center; }

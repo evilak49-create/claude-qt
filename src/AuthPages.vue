@@ -310,7 +310,6 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
         {{ registering ? l('去登录', 'Sign in') : l('立即注册', 'Create an account') }}
       </button>
     </p>
-    <p v-if="countryHint" class="auth-geo-credit"><a href="https://db-ip.com/" target="_blank" rel="noopener noreferrer">IP Geolocation by DB-IP</a></p>
     <DialogSheet v-if="countryPickerOpen" class="auth-country-sheet" :title="l('选择国家或地区', 'Country or region')" @close="closeCountryPicker">
       <label class="auth-country-search">
         <MenuIcon name="search" />
