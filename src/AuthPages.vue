@@ -66,13 +66,14 @@ const countryOptions = computed(() => {
 const selectedCountry = computed(() => countryOptions.value.find((option) => option.code === country.value))
 const avatarOpen = ref(false)
 const avatarChoice = ref(null)
+const avatarPresetCountry = ref(null)
 const avatarFile = ref(null)
 const avatarPhoto = ref('')
-watch(country, () => { avatarChoice.value = null })
 
-function saveRegistrationAvatar({ preset, file }) {
+function saveRegistrationAvatar({ preset, presetCountry = null, file }) {
   if (avatarPhoto.value) URL.revokeObjectURL(avatarPhoto.value)
   avatarChoice.value = preset
+  avatarPresetCountry.value = presetCountry
   avatarFile.value = file
   avatarPhoto.value = file ? URL.createObjectURL(file) : ''
   avatarOpen.value = false
@@ -154,6 +155,7 @@ function registrationData() {
     phone_country: phone.country || (phone.countryCallingCode === getCountryCallingCode(country.value) ? country.value : undefined),
     avatar_country: country.value,
     avatar_preset: avatarChoice.value ?? undefined,
+    avatar_preset_country: avatarPresetCountry.value ?? undefined,
     password: form.password,
     password_confirmation: form.confirmation,
     invite_code: form.invite.trim() || undefined,
@@ -199,6 +201,7 @@ async function submit() {
       }
       state.avatarUrl = await avatarDataUrl(avatarFile.value)
       state.avatarPreset = avatarChoice.value
+      state.avatarPresetCountry = avatarPresetCountry.value
       state.avatarCountry = data.avatar_country
       state.demoPhone = data.phone
       state.passwordDigest = await passwordDigest(form.password)
@@ -253,7 +256,7 @@ onUnmounted(() => { if (avatarPhoto.value) URL.revokeObjectURL(avatarPhoto.value
         <div class="detail-form auth-field-card">
           <h2 v-if="registering">{{ l('账号信息', 'Account information') }}</h2>
           <button v-if="registering" type="button" class="auth-registration-avatar" aria-haspopup="dialog" @click="avatarOpen = true">
-            <span class="auth-registration-avatar-image"><RegionAvatar :country="country" :preset="avatarChoice" :photo="avatarPhoto" /></span>
+            <span class="auth-registration-avatar-image"><RegionAvatar :country="avatarPresetCountry || country" :preset="avatarChoice" :photo="avatarPhoto" /></span>
             {{ l('更换头像', 'Change avatar') }}
           </button>
           <div class="auth-field">
@@ -337,7 +340,7 @@ onUnmounted(() => { if (avatarPhoto.value) URL.revokeObjectURL(avatarPhoto.value
         {{ registering ? l('去登录', 'Sign in') : l('立即注册', 'Create an account') }}
       </button>
     </p>
-    <AvatarPicker v-if="avatarOpen" :country="country" :preset="avatarChoice" :photo="avatarPhoto" @close="avatarOpen = false" @save="saveRegistrationAvatar" />
+    <AvatarPicker v-if="avatarOpen" :country="country" :preset="avatarChoice" :preset-country="avatarPresetCountry" :photo="avatarPhoto" @close="avatarOpen = false" @save="saveRegistrationAvatar" />
     <DialogSheet v-if="countryPickerOpen" class="auth-country-sheet" :title="l('选择国家或地区', 'Country or region')" @close="closeCountryPicker">
       <label class="auth-country-search">
         <MenuIcon name="search" />

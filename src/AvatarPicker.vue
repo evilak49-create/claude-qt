@@ -1,23 +1,25 @@
 <script setup>
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import DialogSheet from './DialogSheet.vue'
 import RegionAvatar from './RegionAvatar.vue'
 import { demo } from './demo-platform.js'
-import { countryAvatarPresets } from './country-avatars.js'
+import { countryAvatarGallery, countryAvatarImage } from './country-avatars.js'
 
-const props = defineProps({ country: String, photo: String, preset: Number, saving: Boolean, error: String })
+const props = defineProps({ country: String, photo: String, preset: Number, presetCountry: String, saving: Boolean, error: String })
 const emit = defineEmits(['close', 'save'])
 const { l } = demo
 const input = ref(null)
-const presets = computed(() => countryAvatarPresets(props.country))
-const choice = ref(presets.value.includes(props.preset) ? props.preset : null)
+const gallery = computed(() => countryAvatarGallery(props.country))
+const countryNames = computed(() => new Intl.DisplayNames([demo.locale.value], { type: 'region' }))
+const currentCountry = props.presetCountry || props.country
+const choice = ref(countryAvatarImage(currentCountry) && [1, 2].includes(props.preset)
+  ? { country: currentCountry, preset: props.preset } : null)
 const file = ref(null)
 const preview = ref('')
 const reading = ref(false)
 const fileError = ref('')
 const types = ['image/jpeg', 'image/png', 'image/webp']
 let active = true
-watch(() => props.country, () => { choice.value = null })
 
 function clearPhoto() {
   if (preview.value) URL.revokeObjectURL(preview.value)
@@ -25,10 +27,10 @@ function clearPhoto() {
   file.value = null
 }
 
-function select(preset) {
+function select(portrait) {
   clearPhoto()
   fileError.value = ''
-  choice.value = preset
+  choice.value = portrait
 }
 
 async function prepare(event) {
@@ -77,15 +79,16 @@ onUnmounted(() => { active = false; clearPhoto() })
       <button type="button" class="button button-secondary" :disabled="reading || saving" @click="input.click()">{{ reading ? l('正在读取…', 'Reading…') : l('上传图片', 'Upload image') }}</button>
     </div>
     <div v-if="preview || photo && choice === null" class="region-avatar-upload-preview"><RegionAvatar :photo="preview || photo" /></div>
-    <div v-if="presets.length" class="region-avatar-grid">
-      <button v-for="index in presets" :key="index" type="button" :aria-label="l('头像 {number}', 'Avatar {number}', { number: index })"
-        :aria-pressed="choice === index" :disabled="reading || saving" @click="select(index)">
-        <RegionAvatar :country="country" :preset="index" />
+    <div class="region-avatar-grid">
+      <button v-for="portrait in gallery" :key="portrait.country + portrait.preset" type="button"
+        :aria-label="`${countryNames.of(portrait.country)} · ${l('头像 {number}', 'Avatar {number}', { number: portrait.preset })}`"
+        :aria-pressed="choice?.country === portrait.country && choice?.preset === portrait.preset" :disabled="reading || saving" @click="select(portrait)">
+        <RegionAvatar :country="portrait.country" :preset="portrait.preset" />
       </button>
     </div>
     <p v-if="fileError || error" class="sheet-message danger" role="alert">{{ fileError || error }}</p>
     <button type="button" class="button button-primary full" :disabled="reading || saving || (!file && !choice)"
-      @click="emit('save', { preset: choice, file })">{{ saving ? l('保存中…', 'Saving…') : l('保存头像', 'Save avatar') }}</button>
+      @click="emit('save', { preset: choice?.preset ?? null, presetCountry: choice?.country ?? null, file })">{{ saving ? l('保存中…', 'Saving…') : l('保存头像', 'Save avatar') }}</button>
   </DialogSheet>
 </template>
 
@@ -93,9 +96,10 @@ onUnmounted(() => { active = false; clearPhoto() })
 .region-avatar-sheet { max-height: calc(100dvh - 12px); }
 .region-avatar-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .region-avatar-options .button { font-size: 13px; }
-.region-avatar-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 86px)); justify-content: center; gap: 12px; margin-block: 12px; }
+.region-avatar-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; max-block-size: min(48dvh, 390px); margin-block: 12px; padding: 2px; overflow-y: auto; overscroll-behavior: contain; }
 .region-avatar-grid button, .region-avatar-upload-preview { width: 100%; aspect-ratio: 1; padding: 3px; border: 1px solid var(--line); border-radius: 16px; background: var(--secondary-surface); }
 .region-avatar-grid button[aria-pressed='true'] { border-color: var(--accent-text); box-shadow: inset 0 0 0 1px var(--accent-text); }
+.region-avatar-grid button:focus-visible { outline-offset: -2px; }
 .region-avatar-grid .region-avatar, .region-avatar-upload-preview .region-avatar { border-radius: 12px; }
 .region-avatar-upload-preview { width: 64px; margin: 10px auto 0; }
 </style>

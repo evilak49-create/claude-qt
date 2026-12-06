@@ -70,6 +70,7 @@ const photo = computed(() => live ? assetUrl(server.profile?.avatar_url) : state
 const profileAccount = computed(() => live ? server.profile?.phone ?? '—' : state.demoPhone || member.account)
 const avatarPreset = computed(() => (live ? server.profile?.avatar_preset : state.avatarPreset) ?? null)
 const avatarCountry = computed(() => live ? server.profile?.avatar_country : state.avatarCountry)
+const avatarPresetCountry = computed(() => live ? server.profile?.avatar_preset_country : state.avatarPresetCountry)
 const balanceHidden = ref(sessionStorage.getItem('rental-balance-hidden') === '1')
 const balanceParts = computed(() => money(balance.value).split('.'))
 function toggleBalance() {
@@ -93,7 +94,7 @@ function closeAvatar() {
   avatarError.value = ''
 }
 
-async function saveAvatar({ preset, file }) {
+async function saveAvatar({ preset, presetCountry = null, file }) {
   if (savingAvatar.value) return
   savingAvatar.value = true
   avatarError.value = ''
@@ -101,7 +102,7 @@ async function saveAvatar({ preset, file }) {
   try {
     if (live) {
       const memberId = server.profile?.id
-      let body = preset ? { avatar_preset: preset } : undefined
+      let body = preset ? { avatar_preset: preset, avatar_preset_country: presetCountry } : undefined
       if (file) {
         body = new FormData()
         body.append('avatar', file, file.type === 'image/webp' ? 'avatar.webp' : 'avatar.png')
@@ -110,10 +111,12 @@ async function saveAvatar({ preset, file }) {
       if (server.profile && server.profile.id === memberId) {
         server.profile.avatar_url = result.avatar_url
         server.profile.avatar_preset = result.avatar_preset
+        server.profile.avatar_preset_country = result.avatar_preset_country
       }
     } else {
       state.avatarUrl = await avatarDataUrl(file)
       state.avatarPreset = preset
+      state.avatarPresetCountry = presetCountry
     }
     closeAvatar()
     notify(reset ? l('已恢复默认头像', 'Default avatar restored') : l('头像已更新', 'Avatar updated'))
@@ -227,7 +230,7 @@ async function clearCache() {
       <section class="profile-overview" :aria-label="l('账户概览', 'Account overview')">
         <div class="profile-member">
           <button class="profile-avatar" type="button" :disabled="live && !server.profile" aria-haspopup="dialog" :aria-label="l('更换头像', 'Change avatar')" @click="avatarOpen = true">
-            <RegionAvatar :country="avatarCountry" :preset="avatarPreset" :photo="photo" />
+            <RegionAvatar :country="avatarPresetCountry || avatarCountry" :preset="avatarPreset" :photo="photo" />
             <span class="profile-avatar-edit" aria-hidden="true"><AppIcon name="avatar-edit" /></span>
           </button>
           <div class="profile-member-info">
@@ -274,7 +277,7 @@ async function clearCache() {
         </section>
       </section>
 
-      <AvatarPicker v-if="avatarOpen" :country="avatarCountry" :preset="avatarPreset" :photo="photo"
+      <AvatarPicker v-if="avatarOpen" :country="avatarCountry" :preset="avatarPreset" :preset-country="avatarPresetCountry" :photo="photo"
         :saving="savingAvatar" :error="avatarError" @close="closeAvatar" @save="saveAvatar" />
 
       <section class="profile-section" aria-labelledby="profile-records-heading">
