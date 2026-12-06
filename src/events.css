@@ -1,6 +1,11 @@
 .events-hub {
   --event-radius: 18px;
-  --event-border: var(--line);
+  --event-card: color-mix(in srgb, var(--neon-project-panel) 76%, var(--page));
+  --event-feature: color-mix(in srgb, var(--neon-project-panel) 82%, var(--event-card));
+  --event-border: color-mix(in srgb, var(--neon-ink) 16%, var(--event-card));
+  --event-inset: color-mix(in srgb, var(--neon-ink) 5%, var(--event-card));
+  --event-track: color-mix(in srgb, var(--neon-ink) 14%, var(--event-card));
+  --event-accent-line: color-mix(in srgb, var(--accent-text) 25%, var(--event-border));
   --event-gold: var(--pending);
   gap: 14px;
 }
@@ -25,25 +30,8 @@
   overflow: hidden;
   display: block;
   padding: 18px 16px 16px;
-  border-color: color-mix(in srgb, var(--accent-text) 23%, var(--event-border));
   border-radius: 22px;
-  background: radial-gradient(80% 110% at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
-    linear-gradient(160deg, var(--neon-project-panel), var(--surface));
-}
-[dir="rtl"] .events-contest {
-  background: radial-gradient(80% 110% at 0% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 62%),
-    linear-gradient(200deg, var(--neon-project-panel), var(--surface));
-}
-.events-contest::before {
-  position: absolute;
-  z-index: -1;
-  inset-block-start: -70px;
-  inset-inline-end: -60px;
-  width: 190px;
-  height: 190px;
-  border: 1px solid color-mix(in srgb, var(--accent-text) 18%, transparent);
-  border-radius: 50%;
-  content: '';
+  background: linear-gradient(180deg, var(--event-feature), var(--event-card));
 }
 .events-contest-cup, .events-egg-icon, .events-task-icon {
   display: grid;
@@ -55,9 +43,9 @@
   inset-inline-end: 16px;
   width: 64px;
   height: 64px;
-  border: 1px solid color-mix(in srgb, var(--event-gold) 26%, transparent);
+  border: 1px solid color-mix(in srgb, var(--event-gold) 18%, var(--event-border));
   border-radius: 20px;
-  background: color-mix(in srgb, var(--event-gold) 14%, transparent);
+  background: color-mix(in srgb, var(--event-gold) 9%, var(--event-feature));
 }
 .events-contest-cup .app-icon { width: 37px; height: 37px; }
 .events-contest-status {
@@ -90,7 +78,7 @@
   gap: 8px 10px;
   margin-block-start: 16px;
   padding-block-start: 12px;
-  border-block-start: 1px solid var(--secondary-line);
+  border-block-start: 1px solid var(--event-border);
 }
 .events-contest-foot dt { color: var(--muted); font-size: 12px; }
 .events-contest-foot dd { margin-block-start: 2px; color: var(--accent-text); font-size: 22px; font-weight: 780; line-height: 1.1; }
@@ -100,14 +88,14 @@
   gap: 4px;
   min-height: 36px;
   padding-inline: 14px;
+  border: 1px solid var(--event-accent-line);
   border-radius: 12px;
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--event-inset);
+  color: var(--accent-text);
   font-size: 13px;
   font-weight: 700;
-  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.events-contest-link .app-icon { width: 15px; height: 15px; filter: var(--primary-icon-filter); }
+.events-contest-link .app-icon { width: 15px; height: 15px; filter: var(--control-icon-filter); }
 .events-contest:hover, .events-egg:hover { border-color: var(--accent-text); }
 
 .events-egg {
@@ -117,13 +105,13 @@
   gap: 12px;
   padding: 13px 14px;
   border-radius: var(--event-radius);
-  background: var(--surface);
+  background: var(--event-card);
 }
 .events-egg-icon {
   width: 46px;
   height: 46px;
   border-radius: 50% 50% 46% 46% / 58% 58% 42% 42%;
-  background: color-mix(in srgb, var(--event-gold) 12%, transparent);
+  background: color-mix(in srgb, var(--event-gold) 10%, var(--event-card));
 }
 .events-egg-icon .app-icon { width: 28px; height: 28px; }
 .events-egg-copy, .events-egg-prize, .events-task-reward { display: grid; gap: 2px; }
@@ -145,11 +133,10 @@
   padding: 14px;
   border: 1px solid var(--event-border);
   border-radius: var(--event-radius);
-  background: var(--surface);
+  background: var(--event-card);
 }
 .events-task[data-status="claimable"] {
-  border-color: color-mix(in srgb, var(--accent-text) 38%, var(--event-border));
-  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 7%, transparent), transparent 55%), var(--surface);
+  border-color: var(--event-accent-line);
 }
 .events-task-header { display: grid; grid-template-columns: 40px minmax(0, 1fr) minmax(0, auto); align-items: center; gap: 10px; }
 .events-task-icon { width: 40px; height: 40px; border-radius: 12px; }
@@ -157,7 +144,7 @@
 .events-task-header h3 { margin: 0; }
 .events-task-header p { margin-block-start: 2px; line-height: 1.45; }
 .events-task-segments { display: flex; gap: 6px; }
-.events-task-segments > span { flex: 1 1 0; min-width: 0; block-size: 6px; overflow: hidden; border-radius: 99px; background: var(--subtle); }
+.events-task-segments > span { flex: 1 1 0; min-width: 0; block-size: 6px; overflow: hidden; border-radius: 99px; background: var(--event-track); }
 .events-task-segments i { display: block; block-size: 100%; border-radius: inherit; background: var(--accent); }
 .events-task-progress { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 10px; margin-block-start: -4px; color: var(--muted); font-size: 12px; }
 .events-task-progress strong { color: var(--neon-ink); }
@@ -168,7 +155,7 @@
   justify-content: space-between;
   gap: 8px;
   padding-inline: 12px;
-  background: var(--subtle);
+  background: var(--event-inset);
   color: var(--muted);
   text-align: start;
 }
