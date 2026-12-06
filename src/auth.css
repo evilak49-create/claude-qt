@@ -218,3 +218,6 @@
 .auth-form-error { color: var(--danger); font-size: 13px; }
 .auth-demo-note, .auth-switch { color: var(--muted); font-size: 13px; }
 .auth-switch { text-align: center; }
+.auth-registration-avatar { display: flex; width: fit-content; min-height: 48px; align-items: center; gap: 10px; padding: 0 5px; border-radius: 10px; background: transparent; color: var(--accent-text); font-size: 13px; font-weight: 650; }
+.auth-registration-avatar-image { display: block; width: 48px; height: 48px; border-radius: 12px; }
+.auth-registration-avatar-image .region-avatar { border-radius: inherit; }

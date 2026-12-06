@@ -1,12 +1,15 @@
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/min'
 import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
+import AvatarPicker from './AvatarPicker.vue'
+import RegionAvatar from './RegionAvatar.vue'
 import MenuIcon from './MenuIcon.vue'
 import { member } from './demo-data.js'
 import { demo } from './demo-platform.js'
 import { api, authenticate, live, server } from './member-api.js'
+import { avatarDataUrl } from './avatar-file.js'
 import './auth.css'
 
 const props = defineProps({ countryHint: { type: String, default: '' } })
@@ -61,6 +64,23 @@ const countryOptions = computed(() => {
   ]
 })
 const selectedCountry = computed(() => countryOptions.value.find((option) => option.code === country.value))
+const registrationAvatarCountry = computed(() => {
+  const phone = form.phone.trim()
+  return (phone.startsWith('+') && parsePhoneNumberFromString(phone, { extract: false })?.country) || country.value
+})
+const avatarOpen = ref(false)
+const avatarChoice = ref(null)
+const avatarFile = ref(null)
+const avatarPhoto = ref('')
+
+function saveRegistrationAvatar({ preset, file }) {
+  if (avatarPhoto.value) URL.revokeObjectURL(avatarPhoto.value)
+  avatarChoice.value = preset
+  avatarFile.value = file
+  avatarPhoto.value = file ? URL.createObjectURL(file) : ''
+  avatarOpen.value = false
+}
+
 const countryPrefix = computed(() => '+' + getCountryCallingCode(country.value))
 const filteredCountries = computed(() => {
   const query = countryQuery.value.normalize('NFKC').trim().toLowerCase()
@@ -135,6 +155,7 @@ function registrationData() {
   return {
     phone: phone.number,
     phone_country: phone.country || (phone.countryCallingCode === getCountryCallingCode(country.value) ? country.value : undefined),
+    avatar_preset: avatarChoice.value ?? undefined,
     password: form.password,
     password_confirmation: form.confirmation,
     invite_code: form.invite.trim() || undefined,
@@ -171,13 +192,16 @@ async function submit() {
   pending.value = true
   try {
     if (live) {
-      await authenticate(registering.value ? 'register' : 'login', data)
+      await authenticate(registering.value ? 'register' : 'login', data, registering.value ? avatarFile.value : null)
     } else if (registering.value) {
       if (captcha.value.answer !== data.captcha_answer) {
         error.value = invalidCaptcha()
         await refreshCaptcha()
         return
       }
+      state.avatarUrl = await avatarDataUrl(avatarFile.value)
+      state.avatarPreset = avatarChoice.value
+      state.avatarCountry = data.phone_country ?? country.value
       state.demoPhone = data.phone
       state.passwordDigest = await passwordDigest(form.password)
       state.signedIn = true
@@ -202,6 +226,7 @@ async function submit() {
 }
 
 onMounted(() => { if (registering.value) refreshCaptcha() })
+onUnmounted(() => { if (avatarPhoto.value) URL.revokeObjectURL(avatarPhoto.value) })
 </script>
 
 <template>
@@ -229,6 +254,10 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
       <fieldset :disabled="pending">
         <div class="detail-form auth-field-card">
           <h2 v-if="registering">{{ l('账号信息', 'Account information') }}</h2>
+          <button v-if="registering" type="button" class="auth-registration-avatar" aria-haspopup="dialog" @click="avatarOpen = true">
+            <span class="auth-registration-avatar-image"><RegionAvatar :country="registrationAvatarCountry" :preset="avatarChoice" :photo="avatarPhoto" /></span>
+            {{ l('更换头像', 'Change avatar') }}
+          </button>
           <div class="auth-field">
             <label for="auth-phone-number">{{ registering || live ? l('手机号码', 'Mobile number') : l('会员账号', 'Member account') }}</label>
             <div class="auth-phone">
@@ -310,6 +339,7 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
         {{ registering ? l('去登录', 'Sign in') : l('立即注册', 'Create an account') }}
       </button>
     </p>
+    <AvatarPicker v-if="avatarOpen" :country="registrationAvatarCountry" :preset="avatarChoice" :photo="avatarPhoto" @close="avatarOpen = false" @save="saveRegistrationAvatar" />
     <DialogSheet v-if="countryPickerOpen" class="auth-country-sheet" :title="l('选择国家或地区', 'Country or region')" @close="closeCountryPicker">
       <label class="auth-country-search">
         <MenuIcon name="search" />

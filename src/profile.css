@@ -39,17 +39,9 @@
   background: linear-gradient(145deg, #d47a4e, #a4472d);
   color: white;
 }
-.profile-avatar-initial { font-size: 19px; font-weight: 750; }
-.profile-avatar > .app-icon { width: 23px; height: 23px; }
-.profile-avatar > .app-icon:not(.profile-avatar-photo) { filter: var(--control-icon-filter); }
-.profile-avatar > .profile-avatar-photo { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.profile-avatar > .region-avatar { border-radius: inherit; }
 .profile-avatar-edit { position: absolute; inset: auto -2px -2px auto; display: grid; width: 19px; height: 19px; place-items: center; border: 2px solid var(--surface); border-radius: 50%; background: var(--secondary-surface); }
 .profile-avatar-edit .app-icon { width: 11px; height: 11px; filter: var(--control-icon-filter); }
-.profile-avatar-sheet .profile-avatar-preview { display: grid; width: 104px; height: 104px; overflow: hidden; place-items: center; margin: 4px auto 13px; border-radius: 50%; background: linear-gradient(145deg, #d47a4e, #a4472d); color: white; }
-.profile-avatar-preview .profile-avatar-initial { font-size: 42px; }
-.profile-avatar-preview .app-icon { width: 45px; height: 45px; }
-.profile-avatar-preview img:not(.app-icon) { width: 100%; height: 100%; object-fit: cover; }
-.profile-avatar-reset { display: block; margin-inline: auto; }
 
 .profile-member-info { min-width: 0; }
 .profile-member-info p { color: var(--muted); font-size: 12px; }
