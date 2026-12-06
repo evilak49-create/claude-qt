@@ -8,7 +8,7 @@ import DialogSheet from './DialogSheet.vue'
 import { demo } from './demo-platform.js'
 import { api, server, signedIn } from './member-api.js'
 
-const { l } = demo
+const { l, locale } = demo
 const storageKey = 'rental-dismissed-announcements'
 const queue = ref([])
 const pending = ref(false)
@@ -31,7 +31,7 @@ async function load(member) {
   error.value = ''
   pending.value = false
   try {
-    const announcements = await api(member ? 'member/announcements' : 'announcements')
+    const announcements = await api(member ? 'member/announcements' : 'announcements', { query: { language: locale.value } })
     if (version !== loadVersion) return
     const dismissed = new Set(member ? [] : guestDismissed())
     queue.value = announcements.filter(({ id }) => !dismissed.has(id) && !seenThisVisit.has(id))
@@ -66,7 +66,7 @@ async function dismiss() {
   }
 }
 
-watch(signedIn, load, { immediate: true })
+watch([signedIn, locale], ([member]) => load(member), { immediate: true })
 </script>
 
 <template>
