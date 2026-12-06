@@ -136,6 +136,8 @@ function notify(message) {
 
 const drafts = reactive({ rental: {}, withdrawal: '', payout: null })
 const clock = ref(Date.now())
+const demoEggChances = computed(() => state.egg.attempts + Number(state.egg.progress === 0)
+  + Number(state.egg.dailyUsedOn !== singaporeDate(clock.value)))
 const activeRentals = computed(() => state.rentalRecords.filter((record) => record.status === 'active'))
 const earnedTypes = new Set(['rentalIncome', 'teamReward', 'eventReward', 'rankReward', 'eggReward'])
 const earned = computed(() => state.ledger.filter((record) => earnedTypes.has(record.type)))
@@ -253,14 +255,20 @@ function claimRank() {
 
 function hitEgg() {
   const egg = state.egg
-  if (!egg.attempts) return null
-  const reward = eggReward(egg.target, egg.progress, egg.firstPercent)
-  egg.attempts -= 1
+  const day = singaporeDate()
+  const roundFree = egg.progress === 0
+  if (!roundFree && egg.dailyUsedOn === day && !egg.attempts) return null
+  const amount = eggReward(egg.target, egg.progress, egg.firstPercent)
+  const reward = roundFree ? Math.min(amount, egg.target - 1) : amount
+  if (!roundFree) {
+    if (egg.dailyUsedOn !== day) egg.dailyUsedOn = day
+    else egg.attempts -= 1
+  }
   egg.progress += reward
   const result = { reward, progress: egg.progress, full: egg.progress >= egg.target }
   if (result.full) {
     ledger('eggReward', egg.target)
-    state.egg = { ...egg, attempts: 1, progress: 0, round: egg.round + 1 }
+    state.egg = { ...egg, attempts: 0, progress: 0, round: egg.round + 1 }
   }
   return result
 }
@@ -329,5 +337,5 @@ if (!live) {
 export const demo = {
   state, route, go, back, locale, l, local, t, money, dollars, dateTime, notify, notice, drafts, clock, balance, authenticated,
   activeRentals, today, totalEarned, findRental, submitRental, reviewRental, buyShop, rentShop, pickupShop, submitWithdrawal, settleWithdrawal,
-  claimTeam, claimTask, claimRank, hitEgg, simulateDeposit, copyText, inviteUrl, passwordDigest, signOut,
+  claimTeam, claimTask, claimRank, demoEggChances, hitEgg, simulateDeposit, copyText, inviteUrl, passwordDigest, signOut,
 }

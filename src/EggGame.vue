@@ -148,7 +148,7 @@ defineExpose({ animateReward, clearRewardVisuals })
 
     <p class="egg-game-chances">{{ l('剩余机会', 'Attempts left') }} <strong>{{ round.chances }}</strong></p>
     <button class="button button-primary full" type="button" :disabled="!canInvite" @click="$emit('invite')">{{ l('邀请好友', 'Invite friends') }}</button>
-    <p class="small muted egg-invite-copy">{{ l('邀请好友加入，获得砸金蛋机会', 'Invite friends to earn more attempts') }}</p>
+    <p class="small muted egg-invite-copy">{{ l('每天免费砸一次', 'One free smash every day') }} · {{ l('邀请好友加入，获得砸金蛋机会', 'Invite friends to earn more attempts') }}</p>
   </section>
 </template>
 

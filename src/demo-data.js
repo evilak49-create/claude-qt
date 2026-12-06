@@ -42,7 +42,7 @@ export function initialDemo() {
   return {
     balance: 128460, teamReward: 2360, rankClaimed: false, rankEnds: now + 86400000, rankStartsNext: now + 2 * 86400000,
     address: '', signedIn: true, passwordDigest: '', chat: [], pendingDeposits: [],
-    egg: { progress: 0, attempts: 7, target: 1000, firstPercent: 93, round: 1 },
+    egg: { progress: 0, attempts: 0, target: 1000, firstPercent: 93, round: 1 },
     tasks: { rental: { step: 0, count: 3 }, purchase: { step: 0, count: 1 } },
     shopItems: [],
     rentalRecords: [
