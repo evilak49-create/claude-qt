@@ -9,7 +9,9 @@ const version = 'rental-frontend-demo-v1'
 function restoreDemo() {
   try { return JSON.parse(localStorage.getItem(version)) } catch { return null }
 }
-const state = reactive({ ...initialDemo(), ...restoreDemo() })
+const defaults = initialDemo()
+const restored = restoreDemo()
+const state = reactive({ ...defaults, ...restored, tasks: { ...defaults.tasks, ...restored?.tasks } })
 state.shopItems ??= []
 const orderAlphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const paymentOrderPrefixes = { deposit: 'CZ', withdraw: 'TX', shop_purchase: 'GM' }

@@ -277,7 +277,19 @@ export const languageKeys = {
   "准备一个符合要求的游戏账号时，可参考的大致花费。": "rental.accountCostReferenceExplanation",
   "提交出租申请时，{policy}。": "rental.accountCostFeeNotice",
   "平台不会收取这笔费用": "rental.accountCostFeePolicy",
-  "我知道了": "rental.accountCostAcknowledge"
+  "我知道了": "rental.accountCostAcknowledge",
+  "邀请好友出租": "engagement.inviteRentalTask",
+  "好友首次出租审核通过": "engagement.inviteRentalQualification",
+  "邀请好友购买": "engagement.invitePurchaseTask",
+  "好友首次购买成功": "engagement.invitePurchaseQualification",
+  "第 {period} 期": "engagement.contestPeriod",
+  "查看排名": "engagement.viewRankings",
+  "次机会": "engagement.eggChancesLabel",
+  "已邀请 {count} 人": "engagement.invitedCount",
+  "立即领取 {amount}": "engagement.claimTaskAmount",
+  "还差 {count} 人，去邀请": "engagement.inviteMoreForTask",
+  "第 {position}/{total} 档": "engagement.taskTierOf",
+  "第 {position} 档": "engagement.taskTierNumber"
 }
 
 export const apiMessageKeys = {

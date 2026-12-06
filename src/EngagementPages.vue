@@ -26,10 +26,10 @@ function supportSessionId() {
   }
   return id
 }
-const activities = [
-  { id: 'agents', icon: 'trophy', description: ['邀请好友激活账号，参与排名', 'Invite friends to activate accounts and compete'] },
-  { id: 'egg', icon: 'egg', description: ['邀请好友，获得砸蛋机会', 'Invite friends to earn chances'] },
-]
+const activityStatus = {
+  upcoming: ['未开始', 'Upcoming'], active: ['进行中', 'Live'], confirming: ['排名确认中', 'Rankings being confirmed'],
+  settled: ['已结算', 'Settled'], closed: ['已结束', 'Ended'],
+}
 const level = ref(0)
 const teamPage = ref(1)
 const helpSearch = ref('')
@@ -70,6 +70,9 @@ const remote = useRemote(remoteKey, async () => {
   }
 })
 const payload = remote.data
+const eventContest = computed(() => live ? payload.value?.overview?.agent_contest?.contest : contest.value)
+const eventContestState = computed(() => live ? payload.value?.overview?.agent_contest?.status : rankStatus.value)
+const eventEggChances = computed(() => live ? payload.value?.overview?.egg_chances : state.egg.attempts)
 const rankStatus = computed(() => live ? payload.value?.status : clock.value < state.rankEnds ? 'active' : clock.value < state.rankStartsNext ? 'settled' : 'closed')
 const contest = computed(() => live ? payload.value?.contest : {
   number: rank.issue, prize_cents: rank.pool, starts_at: state.rankEnds - 7 * 86400000, ends_at: state.rankEnds, next_starts_at: state.rankStartsNext,
@@ -102,12 +105,7 @@ const teamLevelTotals = computed(() => {
     total_members: payload.value?.level === depth ? payload.value.pagination?.total : null,
   }
 })
-const activityTiers = live ? [...tiers, {
-  id: 'purchase',
-  name: ['邀请好友购买', 'Invite friends to purchase'],
-  rule: ['好友首次购买成功', 'A friend completes a first purchase'],
-}] : tiers
-const taskCards = computed(() => activityTiers.map((task) => {
+const taskCards = computed(() => tiers.map((task) => {
   if (live) return { ...task, ...payload.value?.[task.id] }
   const { step, count } = state.tasks[task.id]
   const tier = task.steps[step]
@@ -115,6 +113,11 @@ const taskCards = computed(() => activityTiers.map((task) => {
 }))
 const claimableTasks = computed(() => taskCards.value.filter(({ status }) => status === 'claimable').length)
 const noInviteTasks = computed(() => taskCards.value.every(({ status }) => status === 'unconfigured'))
+const visibleTasks = computed(() => taskCards.value.filter(({ status }) => status))
+function tierFill(task, tier) {
+  if (tier < task.position) return 100
+  return tier === task.position ? Math.min(100, 100 * task.progress / task.target) : 0
+}
 const egg = computed(() => live ? payload.value?.round : {
   chances: state.egg.attempts, progress_cents: state.egg.progress, target_cents: state.egg.target,
 })
@@ -395,21 +398,35 @@ function moreRecent() {
     <template v-if="route.name === 'events'">
       <PageTitle :title="t('events')" root />
       <nav class="events-promotions" :aria-label="l('活动入口', 'Promotions')">
-        <button
-          v-for="activity in activities"
-          :key="activity.id"
-          class="events-promotion"
-          :class="{ 'events-promotion-featured': activity.id === 'agents' }"
-          type="button"
-          @click="go(activity.id)"
-        >
-          <span class="events-promotion-art"><AppIcon :name="activity.icon" /></span>
-          <span class="events-promotion-copy">
-            <strong>{{ t(activity.id) }}</strong>
-            <span>{{ local(activity.description) }}</span>
+        <a class="events-contest" href="#/agents" @click.exact.prevent="go('agents')">
+          <span class="events-contest-cup" aria-hidden="true"><AppIcon name="trophy" /></span>
+          <div v-if="eventContest" class="events-contest-status">
+            <span class="events-contest-period">{{ l('第 {period} 期', 'Period {period}', { period: eventContest.number }) }}</span>
+            <span v-if="activityStatus[eventContestState]" class="events-contest-phase" :data-live="eventContestState === 'active'">
+              {{ local(activityStatus[eventContestState]) }}
+            </span>
+          </div>
+          <h2>{{ t('agents') }}</h2>
+          <p>{{ l('邀请好友激活账号，参与排名', 'Invite friends to activate accounts and compete') }}</p>
+          <div class="events-contest-foot">
+            <dl>
+              <dt>{{ l('本期奖金池', 'Prize pool') }}</dt>
+              <dd>{{ eventContest ? money(eventContest.prize_cents) : '—' }}</dd>
+            </dl>
+            <span class="events-contest-link">{{ l('查看排名', 'View rankings') }}<AppIcon name="chevron" /></span>
+          </div>
+        </a>
+        <a class="events-egg" href="#/egg" @click.exact.prevent="go('egg')">
+          <span class="events-egg-icon" aria-hidden="true"><AppIcon name="egg" /></span>
+          <span class="events-egg-copy">
+            <strong>{{ t('egg') }}</strong>
+            <span>{{ l('邀请好友，获得砸蛋机会', 'Invite friends to earn chances') }}</span>
           </span>
-          <span class="events-promotion-arrow"><AppIcon name="chevron" /></span>
-        </button>
+          <span class="events-egg-chances">
+            <strong>{{ eventEggChances ?? '—' }}</strong>
+            <span>{{ l('次机会', 'Chances') }}</span>
+          </span>
+        </a>
       </nav>
 
       <section class="events-tasks" aria-labelledby="events-tasks-heading">
@@ -423,37 +440,43 @@ function moreRecent() {
         <p v-if="actionError" class="inline-message danger" role="alert">{{ actionError }}</p>
         <EmptyState v-if="noInviteTasks && !remote.busy.value && !remote.error.value"
           :message="l('暂无开放的邀请任务', 'No invite tasks are available')" :action-label="l('查看出租项目', 'Browse rental projects')" @action="go('home')" />
-        <div v-else-if="!live || payload" class="events-task-grid">
-          <article v-for="task in taskCards" :key="task.id" class="events-task" :data-status="task.status">
-            <div v-if="task.target" class="events-task-stub">
-              <strong class="events-task-reward">{{ money(task.reward_cents) }}</strong>
-              <span>{{ task.total_tiers
-                ? l('第 {position}/{total} 档', 'Tier {position}/{total}', { position: task.position, total: task.total_tiers })
-                : l('第 {position} 档', 'Tier {position}', { position: task.position }) }}</span>
-            </div>
-            <div class="events-task-body">
-              <header class="events-task-header">
+        <div v-else-if="visibleTasks.length" class="events-task-grid">
+          <article v-for="task in visibleTasks" :key="task.id" class="events-task" :data-status="task.status">
+            <header class="events-task-header">
+              <span class="events-task-icon menu-icon-tile" :data-tone="task.id === 'purchase' ? 'purple' : 'lime'">
+                <MenuIcon :name="task.id === 'purchase' ? 'card' : 'game'" />
+              </span>
+              <div>
                 <h3>{{ local(task.name) }}</h3>
                 <p>{{ local(task.rule) }}</p>
-              </header>
-              <template v-if="task.target">
-                <div class="events-task-progress">
-                  <progress :value="task.progress" :max="task.target" :aria-label="local(task.name)" />
-                  <strong>{{ task.progress }}/{{ task.target }}</strong>
-                </div>
-                <button v-if="task.status === 'claimable'" class="button button-primary" type="button" :disabled="actionBusy" @click="claim(task.id)">
-                  {{ actionBusy ? l('领取中…', 'Claiming…') : l('立即领取', 'Claim now') }}
-                </button>
-                <button v-else class="text-button events-task-invite" type="button" @click="openMemberInvite">
-                  <span>{{ l('还差 {count} 人，去邀请', '{count} more needed. Invite friends', { count: task.target - task.progress }) }}</span>
-                  <AppIcon name="chevron" />
-                </button>
-              </template>
-              <p v-else-if="task.status === 'completed'" class="events-task-status" data-status="completed">
-                {{ l('全部奖励已领取', 'All rewards claimed') }}
-              </p>
-              <p v-else-if="task.status === 'unconfigured'" class="events-task-status">{{ l('活动暂未开放', 'Activity unavailable') }}</p>
-            </div>
+              </div>
+              <div v-if="task.target" class="events-task-reward">
+                <strong>{{ money(task.reward_cents) }}</strong>
+                <span>{{ task.total_tiers
+                  ? l('第 {position}/{total} 档', 'Tier {position}/{total}', { position: task.position, total: task.total_tiers })
+                  : l('第 {position} 档', 'Tier {position}', { position: task.position }) }}</span>
+              </div>
+            </header>
+            <template v-if="task.target">
+              <div class="events-task-segments" aria-hidden="true">
+                <span v-for="tier in task.total_tiers || task.position" :key="tier"><i :style="{ inlineSize: tierFill(task, tier) + '%' }"></i></span>
+              </div>
+              <div class="events-task-progress">
+                <span>{{ l('已邀请 {count} 人', '{count} invited', { count: task.progress }) }}</span>
+                <strong>{{ task.progress }} / {{ task.target }}</strong>
+              </div>
+              <button v-if="task.status === 'claimable'" class="button button-primary" type="button" :disabled="actionBusy" @click="claim(task.id)">
+                {{ actionBusy ? l('领取中…', 'Claiming…') : l('立即领取 {amount}', 'Claim {amount} now', { amount: money(task.reward_cents) }) }}
+              </button>
+              <button v-else class="text-button events-task-invite" type="button" @click="openMemberInvite">
+                <span>{{ l('还差 {count} 人，去邀请', '{count} more needed. Invite friends', { count: task.target - task.progress }) }}</span>
+                <AppIcon name="chevron" />
+              </button>
+            </template>
+            <p v-else-if="task.status === 'completed'" class="events-task-status" data-status="completed">
+              {{ l('全部奖励已领取', 'All rewards claimed') }}
+            </p>
+            <p v-else-if="task.status === 'unconfigured'" class="events-task-status">{{ l('活动暂未开放', 'Activity unavailable') }}</p>
           </article>
         </div>
       </section>

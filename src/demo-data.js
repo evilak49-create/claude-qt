@@ -11,6 +11,7 @@ export const rentalFields = {
 
 export const tiers = [
   { id: 'rental', name: ['邀请好友出租', 'Invite friends to rent out'], rule: ['好友首次出租审核通过', 'A friend’s first rental is approved'], steps: [[3, 1000], [5, 2000], [10, 5000]] },
+  { id: 'purchase', name: ['邀请好友购买', 'Invite friends to purchase'], rule: ['好友首次购买成功', 'A friend completes a first purchase'], steps: [[2, 800], [5, 2500]] },
 ]
 
 export const team = [
@@ -42,7 +43,7 @@ export function initialDemo() {
     balance: 128460, teamReward: 2360, rankClaimed: false, rankEnds: now + 86400000, rankStartsNext: now + 2 * 86400000,
     address: '', signedIn: true, passwordDigest: '', chat: [], pendingDeposits: [],
     egg: { progress: 0, attempts: 7, target: 1000, firstPercent: 93, round: 1 },
-    tasks: { rental: { step: 0, count: 3 } },
+    tasks: { rental: { step: 0, count: 3 }, purchase: { step: 0, count: 1 } },
     shopItems: [],
     rentalRecords: [
       ...[0, 1, 1, 2, 0].map((index, position) => ({
