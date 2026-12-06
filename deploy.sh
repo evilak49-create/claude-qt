@@ -95,6 +95,21 @@ chgrp www-data "$release/backend/bootstrap/cache/config.php"
 chmod 0640 "$release/backend/bootstrap/cache/config.php"
 printf "frontend=%s\nbackend=%s\n" "$front_sha" "$back_sha" >"$release/revisions"
 
+# Keep Vite's content-hashed files available to pages that were opened before the release switch.
+asset_archive="$root/frontend-assets/assets"
+install -d -m 0755 "$asset_archive"
+previous_entry=
+if [[ -f $root/current/frontend/dist/index.html ]]; then
+    previous_entry=$(sed -nE 's/.*src="(\/assets\/[^"]+\.js)".*/\1/p' "$root/current/frontend/dist/index.html")
+fi
+for assets in "$root/current/frontend/dist/assets" "$release/frontend/dist/assets"; do
+    for asset in "$assets"/*; do
+        [[ -f $asset && ! -L $asset ]] || continue
+        archived="$asset_archive/${asset##*/}"
+        [[ -e $archived ]] || ln -- "$asset" "$archived"
+    done
+done
+
 echo "[3/5] Configure HTTPS and services"
 cert=/etc/letsencrypt/live/rental-site
 site=/etc/nginx/sites-available/rental-site
@@ -162,7 +177,17 @@ location /storage/ {
     alias /var/lib/rental/storage/app/public/;
     add_header X-Content-Type-Options nosniff always;
 }
-location /assets/ { try_files $uri =404; }
+location /assets/ {
+    try_files $uri @rental_previous_assets;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+location @rental_previous_assets {
+    root /opt/rental/frontend-assets;
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+location = /index.html { add_header Cache-Control "no-cache"; }
+location = /home-neon.html { add_header Cache-Control "no-cache"; }
 location / { try_files $uri $uri/ /index.html; }
 location @laravel {
     include fastcgi_params;
@@ -267,6 +292,9 @@ echo "[5/5] Verify member site, administrator login and API"
 probe() { curl --noproxy "*" --fail --silent --show-error --resolve "$host:443:127.0.0.1" --max-time 10 "https://$host$1"; }
 probe / >"$release/frontend.html"
 grep -q "/assets/" "$release/frontend.html"
+if [[ -n $previous_entry ]]; then
+    probe "$previous_entry" | cmp - "$asset_archive/${previous_entry##*/}"
+fi
 probe /admin/login >"$release/admin.html"
 grep -q "livewire" "$release/admin.html"
 probe /api/v1/languages | php8.3 -r '$payload = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR); exit(empty($payload["data"]) ? 1 : 0);'
