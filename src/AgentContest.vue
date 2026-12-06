@@ -14,7 +14,7 @@ const props = defineProps({
   busy: Boolean,
   localDemo: Boolean,
 })
-defineEmits(['claim', 'close-demo', 'empty-action'])
+defineEmits(['claim', 'close-demo', 'empty-action', 'invite'])
 
 const { l, local, money, clock } = demo
 const phaseLabels = {
@@ -83,19 +83,30 @@ const showFinal = computed(() => ['settled', 'closed'].includes(props.status))
   </dl>
 
   <section class="panel-card contest-personal" aria-labelledby="contest-my-rank">
-    <div>
-      <h2 id="contest-my-rank">{{ l('我的排名', 'My rank') }}</h2>
-      <p class="contest-rank">{{ myRank?.rank ? '#' + myRank.rank : l('未上榜', 'Unranked') }}</p>
+    <div class="contest-personal-row">
+      <span class="contest-rank" dir="ltr">{{ myRank?.rank ? '#' + myRank.rank : '—' }}</span>
+      <div class="contest-personal-details">
+        <h2 id="contest-my-rank">{{ l('我的排名', 'My rank') }}</h2>
+        <p v-if="myRank?.activated_count != null" class="contest-personal-activations">
+          {{ l('有效激活', 'Activations') }} <b>{{ myRank.activated_count }}</b> {{ l('人', 'people') }}
+        </p>
+        <p v-else class="contest-personal-activations">{{ myRank?.rank ? '—' : l('未上榜', 'Unranked') }}</p>
+      </div>
+      <div class="contest-prize">
+        <strong v-if="myRank?.prize_cents" dir="ltr">{{ money(myRank.prize_cents) }} <small>USD</small></strong>
+        <p class="muted small">
+          {{ myRank?.prize_cents ? l('本人奖金', 'My prize') : l('本期无奖金', 'No prize this period') }}<template
+            v-if="myRank?.prize_cents && claimLabels[myRank.claim_status]"
+          > · {{ local(claimLabels[myRank.claim_status]) }}</template>
+        </p>
+      </div>
     </div>
-    <div v-if="myRank?.prize_cents" class="contest-prize">
-      <p class="muted small">{{ l('本人奖金', 'My prize') }}</p>
-      <strong>{{ money(myRank.prize_cents) }} USD</strong>
-      <p v-if="claimLabels[myRank.claim_status]" class="muted small">{{ local(claimLabels[myRank.claim_status]) }}</p>
+    <div v-if="activationsToLead" class="contest-rank-goal">
+      <span>{{ l('再邀请{count}名出租账号，即可获得第一名', 'To take first place, get {count} more qualified rental account activations.', { count: activationsToLead }) }}</span>
+      <button class="contest-invite" type="button" @click="$emit('invite')">
+        {{ l('去邀请', 'Invite') }} <AppIcon name="chevron" aria-hidden="true" />
+      </button>
     </div>
-    <p v-else class="muted small contest-prize">{{ myRank ? l('本期无奖金', 'No prize this period') : l('邀请好友激活出租账号，参与排名', 'Invite friends to activate rental accounts and compete') }}</p>
-    <p v-if="activationsToLead" class="contest-rank-goal">
-      {{ l('再邀请{count}名出租账号，即可获得第一名', 'To take first place, get {count} more qualified rental account activations.', { count: activationsToLead }) }}
-    </p>
     <button v-if="myRank?.claim_status === 'claimable'" class="button button-primary contest-claim" type="button" :disabled="busy" @click="$emit('claim')">
       {{ busy ? l('领取中…', 'Claiming…') : l('领取', 'Claim') }}
     </button>
@@ -154,12 +165,49 @@ const showFinal = computed(() => ['settled', 'closed'].includes(props.status))
 .contest-periods > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
 .contest-periods dt { color: var(--muted); }
 .contest-periods dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
-.contest-personal { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 8px; }
-.contest-personal h2 { margin: 0; color: var(--muted); font-size: 13px; }
-.contest-rank { color: var(--accent-text); font-size: clamp(20px, 7vw, 28px); font-weight: 760; line-height: 1.2; }
+.contest-personal { display: grid; gap: 12px; border-color: color-mix(in srgb, var(--accent-text) 25%, var(--neon-card-line)); }
+.contest-personal-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 42%); align-items: center; gap: 10px; }
+.contest-personal h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
+.contest-rank {
+  display: grid;
+  place-items: center;
+  min-inline-size: 52px;
+  min-block-size: 52px;
+  padding: 4px;
+  border-radius: 15px;
+  background: var(--selected-surface);
+  color: var(--accent-text);
+  font-size: 22px;
+  font-weight: 800;
+}
+.contest-personal-activations { margin-block-start: 2px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.contest-rank, .contest-personal-activations b, .contest-prize strong { font-variant-numeric: tabular-nums; }
 .contest-prize { min-width: 0; text-align: end; overflow-wrap: anywhere; }
-.contest-rank-goal { grid-column: 1 / -1; border-radius: 8px; padding: 7px 10px; background: var(--selected-surface); color: var(--accent-text); font-size: 13px; font-weight: 650; }
-.contest-claim { grid-column: 1 / -1; }
+.contest-prize strong { display: block; color: var(--pending); font-size: clamp(17px, 4.8vw, 20px); font-weight: 780; line-height: 1.18; }
+.contest-prize strong small { font-size: 10px; }
+.contest-prize p { margin-block-start: 3px; font-size: 11px; }
+.contest-rank-goal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 10px;
+  border-radius: 12px;
+  background: var(--selected-surface);
+  font-size: 13px;
+}
+.contest-rank-goal > span { min-inline-size: 0; padding-block: 8px; overflow-wrap: anywhere; }
+.contest-invite {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  min-block-size: 44px;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.contest-invite .app-icon { width: 14px; height: 14px; filter: var(--control-icon-filter); }
 .contest-podium-section h2 { font-size: 17px; }
 .contest-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: 9px; margin: 10px 0 0; padding: 0; list-style: none; }
 .contest-podium li { display: grid; min-width: 0; justify-items: center; gap: 3px; text-align: center; }

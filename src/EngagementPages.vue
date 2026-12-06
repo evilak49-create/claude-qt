@@ -558,7 +558,7 @@ function moreRecent() {
         :message="l('比赛暂未开放', 'No contest is available')" :action-label="l('返回活动页', 'Back to activities')" @action="go('events')" />
       <AgentContest v-if="contest" :contest="contest" :status="rankStatus" :my-rank="myRank"
         :podium="scoreboard.podium" :rankings="scoreboard.rankings" :busy="actionBusy" :local-demo="!live"
-        @claim="claim('contest')" @close-demo="state.rankEnds = Date.now()" @empty-action="rankStatus === 'active' ? openMemberInvite() : go('events')" />
+        @claim="claim('contest')" @invite="openMemberInvite" @close-demo="state.rankEnds = Date.now()" @empty-action="rankStatus === 'active' ? openMemberInvite() : go('events')" />
     </template>
     <template v-else-if="route.name === 'agent-rules'">
       <PageTitle :title="l('代理争霸规则', 'Agent contest rules')" fallback="agents" />
