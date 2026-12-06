@@ -11,7 +11,7 @@ import { demo } from './demo-platform.js'
 import { api, assetUrl, endSession, live, server, useRemote } from './member-api.js'
 
 const emit = defineEmits(['passwordUpdated'])
-const { route, go, l, local, t, money, state, balance, locale, inviteUrl, copyText, notify, passwordDigest, signOut } = demo
+const { route, go, back, l, local, t, money, state, balance, locale, inviteUrl, copyText, notify, passwordDigest, signOut } = demo
 const accountLinks = [
   { id: 'payout-account', icon: 'card', tone: 'lime', label: ['收款账户', 'Payout account'] },
   { id: 'ledger', icon: 'receipt', tone: 'blue', label: ['资金明细', 'Balance history'] },
@@ -35,8 +35,12 @@ const passwords = reactive({ current: '', next: '', confirmation: '' })
 const passwordVisible = reactive({ current: false, next: false, confirmation: false })
 const invalidCurrent = ref(false)
 const passwordForm = ref(null)
+const isPaymentPassword = computed(() => route.value.name === 'payment-password')
+const passwordReturnPage = computed(() => isPaymentPassword.value && route.value.id === 'withdraw' ? 'withdraw' : 'security')
+const sixDigits = /^[0-9]{6}$/
 const passwordRules = computed(() => {
   const value = passwords.next
+  if (isPaymentPassword.value) return [{ ok: sixDigits.test(value), label: l('仅限 6 位数字', 'Exactly six digits') }]
   const length = [...value].length
   return [
     { ok: length >= 8 && length <= 20, label: l('8–20 位字符', '8–20 characters') },
@@ -46,11 +50,11 @@ const passwordRules = computed(() => {
 })
 const passwordsMatch = computed(() => passwords.next === passwords.confirmation)
 const passwordStrength = computed(() => {
-  if (!passwords.next) return 0
+  if (isPaymentPassword.value || !passwords.next) return 0
   if (!passwordRules.value[0].ok || !passwordRules.value[1].ok) return 1
   return [...passwords.next].length >= 12 || /[^\p{L}\p{N}]/u.test(passwords.next) ? 3 : 2
 })
-const canSavePassword = computed(() => passwordRules.value.every(({ ok }) => ok) && passwordsMatch.value && !pending.value)
+const canSavePassword = computed(() => !!passwords.current && passwordRules.value.every(({ ok }) => ok) && passwordsMatch.value && !pending.value)
 const defaultPassword = 'RentDemo123!'
 watch(passwords, () => { error.value = ''; invalidCurrent.value = false })
 const remote = useRemote(() => ['profile', 'about'].includes(route.value.name) ? locale.value : null, async (language) => {
@@ -166,6 +170,13 @@ async function matchesPassword(password) {
   return state.passwordDigest ? await passwordDigest(password) === state.passwordDigest : password === defaultPassword
 }
 
+function updatePasswordInput(field, event) {
+  if (event.isComposing) return
+  const input = event.target
+  if (isPaymentPassword.value) input.value = input.value.replace(/[^0-9]/g, '').slice(0, 6)
+  passwords[field] = input.value
+}
+
 async function changePassword() {
   if (!canSavePassword.value) return
   error.value = ''
@@ -175,6 +186,21 @@ async function changePassword() {
   }
   pending.value = true
   try {
+    if (isPaymentPassword.value) {
+      const destination = passwordReturnPage.value
+      if (live) {
+        await api('me/payment-password', { method: 'PUT', body: {
+          current_password: passwords.current, payment_password: passwords.next, payment_password_confirmation: passwords.confirmation,
+        } })
+      } else if (!await matchesPassword(passwords.current)) {
+        error.value = l('当前密码不正确', 'Incorrect current password')
+        invalidCurrent.value = true
+        return
+      }
+      notify(l('支付密码已保存', 'Payment password saved'))
+      if (route.value.name === 'payment-password') back(destination)
+      return
+    }
     if (live) {
       await api('me/password', { method: 'PUT', body: { current_password: passwords.current, password: passwords.next, password_confirmation: passwords.confirmation } })
       emit('passwordUpdated')
@@ -387,7 +413,12 @@ async function clearCache() {
         <div class="profile-settings">
           <a class="profile-setting profile-setting-detailed" href="#/password" @click.exact.prevent="go('password')">
             <span class="profile-menu-icon menu-icon-tile" data-tone="lime"><MenuIcon name="lock" /></span>
-            <span>{{ l('修改密码', 'Change password') }}<small>{{ l('修改后需要重新登录', 'Sign in again after changing your password') }}</small></span>
+            <span>{{ l('登录密码', 'Login password') }}<small>{{ l('修改后需要重新登录', 'Sign in again after changing your password') }}</small></span>
+            <AppIcon name="chevron" class="profile-menu-arrow" />
+          </a>
+          <a class="profile-setting profile-setting-detailed" href="#/payment-password" @click.exact.prevent="go('payment-password')">
+            <span class="profile-menu-icon menu-icon-tile" data-tone="purple"><MenuIcon name="lock" /></span>
+            <span>{{ l('支付密码', 'Payment password') }}<small>{{ l('设置或修改提现使用的 6 位数字密码', 'Set or change the six-digit password used for withdrawals') }}</small></span>
             <AppIcon name="chevron" class="profile-menu-arrow" />
           </a>
           <a class="profile-setting profile-setting-detailed" href="#/payout-account" @click.exact.prevent="go('payout-account')">
@@ -415,11 +446,14 @@ async function clearCache() {
         <a class="button button-primary" href="#/support" @click.exact.prevent="go('support')">{{ l('联系客服', 'Contact support') }}</a>
       </div>
     </template>
-    <template v-else-if="route.name === 'password'">
-      <PageTitle class="password-toolbar" :title="l('修改密码', 'Change password')" fallback="security" />
+    <template v-else-if="route.name === 'password' || isPaymentPassword">
+      <PageTitle class="password-toolbar" :title="isPaymentPassword ? l('支付密码', 'Payment password') : l('登录密码', 'Login password')" :fallback="passwordReturnPage" />
       <section class="detail-banner password-hero" aria-labelledby="password-hero-title">
         <span class="menu-icon-tile profile-menu-icon" data-tone="lime"><MenuIcon name="lock" /></span>
-        <div><h2 id="password-hero-title">{{ l('修改登录密码', 'Change login password') }}</h2><p>{{ l('修改成功后，所有设备需要重新登录', 'After changing your password, sign in again on all devices') }}</p></div>
+        <div>
+          <h2 id="password-hero-title">{{ isPaymentPassword ? l('设置支付密码', 'Set payment password') : l('修改登录密码', 'Change login password') }}</h2>
+          <p>{{ isPaymentPassword ? l('用于确认提现，请妥善保管', 'Used to confirm withdrawals. Keep it private.') : l('修改成功后，所有设备需要重新登录', 'After changing your password, sign in again on all devices') }}</p>
+        </div>
       </section>
       <form ref="passwordForm" class="password-form" @submit.prevent="changePassword">
         <section aria-labelledby="password-current-title">
@@ -427,7 +461,7 @@ async function clearCache() {
           <div class="password-card">
             <div class="password-field">
               <div class="password-field-head">
-                <label for="current-login-password">{{ l('当前密码', 'Current password') }}</label>
+                <label for="current-login-password">{{ isPaymentPassword ? l('当前登录密码', 'Current login password') : l('当前密码', 'Current password') }}</label>
                 <a href="#/support" @click.exact.prevent="go('support')">{{ l('忘记密码？', 'Forgot password?') }}</a>
               </div>
               <div class="password-input">
@@ -441,19 +475,21 @@ async function clearCache() {
           </div>
         </section>
         <section aria-labelledby="password-new-title">
-          <h2 id="password-new-title"><span aria-hidden="true">2</span>{{ l('设置新密码', 'Set a new password') }}</h2>
+          <h2 id="password-new-title"><span aria-hidden="true">2</span>{{ isPaymentPassword ? l('设置支付密码', 'Set payment password') : l('设置新密码', 'Set a new password') }}</h2>
           <div class="password-card">
             <div class="password-field">
-              <label for="new-login-password">{{ l('新密码', 'New password') }}</label>
+              <label for="new-login-password">{{ isPaymentPassword ? l('支付密码', 'Payment password') : l('新密码', 'New password') }}</label>
               <div class="password-input">
-                <input id="new-login-password" v-model="passwords.next" :type="passwordVisible.next ? 'text' : 'password'" autocomplete="new-password"
-                  :placeholder="l('8–20 位，含字母和数字', '8–20 characters, letters and numbers')" aria-describedby="password-rules" :disabled="pending" required />
+                <input id="new-login-password" :value="passwords.next" :type="passwordVisible.next ? 'text' : 'password'" autocomplete="new-password"
+                  :inputmode="isPaymentPassword ? 'numeric' : undefined" :pattern="isPaymentPassword ? '[0-9]{6}' : undefined"
+                  :placeholder="isPaymentPassword ? l('输入 6 位数字', 'Enter six digits') : l('8–20 位，含字母和数字', '8–20 characters, letters and numbers')"
+                  aria-describedby="password-rules" :disabled="pending" required @input="updatePasswordInput('next', $event)" @compositionend="updatePasswordInput('next', $event)" />
                 <button type="button" :aria-label="passwordVisible.next ? l('隐藏新密码', 'Hide new password') : l('显示新密码', 'Show new password')" @click="passwordVisible.next = !passwordVisible.next">
                   <AppIcon :name="passwordVisible.next ? 'balance-hidden' : 'balance-visible'" />
                 </button>
               </div>
             </div>
-            <div class="password-meter" :data-strength="passwordStrength" role="status">
+            <div v-if="!isPaymentPassword" class="password-meter" :data-strength="passwordStrength" role="status">
               <span v-for="segment in 3" :key="segment" class="password-meter-segment" :class="{ filled: segment <= passwordStrength }" aria-hidden="true"></span>
               <span>{{ ['', l('弱', 'Weak'), l('中', 'Medium'), l('强', 'Strong')][passwordStrength] }}</span>
             </div>
@@ -463,10 +499,12 @@ async function clearCache() {
               </li>
             </ul>
             <div class="password-field">
-              <label for="confirm-login-password">{{ l('确认新密码', 'Confirm new password') }}</label>
+              <label for="confirm-login-password">{{ isPaymentPassword ? l('确认支付密码', 'Confirm payment password') : l('确认新密码', 'Confirm new password') }}</label>
               <div class="password-input">
-                <input id="confirm-login-password" v-model="passwords.confirmation" :type="passwordVisible.confirmation ? 'text' : 'password'"
-                  autocomplete="new-password" :placeholder="l('再次输入新密码', 'Enter the new password again')" :aria-invalid="!!passwords.confirmation && !passwordsMatch" :disabled="pending" required />
+                <input id="confirm-login-password" :value="passwords.confirmation" :type="passwordVisible.confirmation ? 'text' : 'password'" autocomplete="new-password"
+                  :inputmode="isPaymentPassword ? 'numeric' : undefined" :pattern="isPaymentPassword ? '[0-9]{6}' : undefined"
+                  :placeholder="isPaymentPassword ? l('再次输入 6 位数字', 'Enter the six digits again') : l('再次输入新密码', 'Enter the new password again')"
+                  :aria-invalid="!!passwords.confirmation && !passwordsMatch" :disabled="pending" required @input="updatePasswordInput('confirmation', $event)" @compositionend="updatePasswordInput('confirmation', $event)" />
                 <button type="button" :aria-label="passwordVisible.confirmation ? l('隐藏确认密码', 'Hide password confirmation') : l('显示确认密码', 'Show password confirmation')" @click="passwordVisible.confirmation = !passwordVisible.confirmation">
                   <AppIcon :name="passwordVisible.confirmation ? 'balance-hidden' : 'balance-visible'" />
                 </button>
@@ -478,7 +516,7 @@ async function clearCache() {
           </div>
         </section>
         <p v-if="error" class="password-error" role="alert"><AppIcon name="info" />{{ error }}</p>
-        <button type="submit" class="button button-primary full" :disabled="!canSavePassword">{{ pending ? l('保存中…', 'Saving…') : l('保存新密码', 'Save new password') }}</button>
+        <button type="submit" class="button button-primary full" :disabled="!canSavePassword">{{ pending ? l('保存中…', 'Saving…') : isPaymentPassword ? l('保存支付密码', 'Save payment password') : l('保存新密码', 'Save new password') }}</button>
       </form>
       <p v-if="!live && !state.passwordDigest" class="password-demo-tip"><AppIcon name="info" />{{ l('初始测试密码', 'Initial test password') }} <strong>{{ defaultPassword }}</strong></p>
     </template>

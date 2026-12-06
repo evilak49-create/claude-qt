@@ -74,7 +74,7 @@ const routeComponents = {
   'team-guide': EngagementPages, 'agent-rules': EngagementPages, 'egg-rules': EngagementPages,
   help: EngagementPages, article: EngagementPages, 'payout-guide': EngagementPages, support: EngagementPages,
   deposit: FundsPages, 'deposit-records': FundsPages, withdraw: FundsPages, 'withdrawal-records': FundsPages, 'payout-account': FundsPages, 'payout-edit': FundsPages, ledger: FundsPages,
-  profile: AccountPages, about: AccountPages, security: AccountPages, password: AccountPages,
+  profile: AccountPages, about: AccountPages, security: AccountPages, password: AccountPages, 'payment-password': AccountPages,
 }
 
 async function selectLanguage(code, close = true) {

@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
 import AppIcon from './AppIcon.vue'
 import OrderNumber from './OrderNumber.vue'
@@ -126,7 +126,6 @@ const paymentPasswordOpen = ref(false)
 const paymentPasswordInput = ref(null)
 const withdrawalRetrySeconds = ref(0)
 let withdrawalRetryTimer
-const paymentSetup = reactive({ current: '', password: '', confirm: '' })
 const payout = computed(() => live ? remote.data.value?.address || '' : state.address)
 const settings = computed(() => {
   if (!live) return { ...withdrawal, enabled: true }
@@ -393,21 +392,6 @@ async function pastePayoutAddress() {
     addressError.value = l('无法读取剪贴板，请长按地址栏手动粘贴。', 'Clipboard access is unavailable. Press and hold the address field to paste.')
     payoutInput.value?.focus()
   }
-}
-
-async function setPaymentPassword() {
-  if (submitting.value) return
-  submitting.value = true
-  error.value = ''
-  try {
-    await api('me/payment-password', { method: 'PUT', body: {
-      current_password: paymentSetup.current, payment_password: paymentSetup.password,
-      payment_password_confirmation: paymentSetup.confirm,
-    } })
-    Object.assign(paymentSetup, { current: '', password: '', confirm: '' })
-    remote.reload()
-  } catch (failure) { error.value = failure.message }
-  finally { submitting.value = false }
 }
 
 async function previewWithdrawal() {
@@ -708,14 +692,11 @@ onUnmounted(() => {
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
       <p v-if="live && settings && !settings.enabled" class="inline-message">{{ l('提现暂未开放', 'Withdrawals are currently unavailable') }}</p>
 
-      <form v-if="live && settings && !settings.paymentPasswordSet" class="detail-form form-stack" @submit.prevent="setPaymentPassword">
+      <section v-if="live && settings && !settings.paymentPasswordSet" class="detail-form form-stack">
         <h2>{{ l('设置支付密码', 'Set payment password') }}</h2>
-        <label>{{ l('当前登录密码', 'Current login password') }}<input v-model="paymentSetup.current" type="password" autocomplete="current-password" required /></label>
-        <label>{{ l('六位数字支付密码', 'Six-digit payment password') }}<input v-model="paymentSetup.password" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="new-password" required /></label>
-        <label>{{ l('确认支付密码', 'Confirm payment password') }}<input v-model="paymentSetup.confirm" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="new-password" required /></label>
-        <p v-if="error" role="alert" class="inline-message danger">{{ error }}</p>
-        <button class="button button-primary full" type="submit" :disabled="submitting">{{ l('保存支付密码', 'Save payment password') }}</button>
-      </form>
+        <p class="muted">{{ l('提现前请先设置 6 位数字支付密码。', 'Set a six-digit payment password before withdrawing.') }}</p>
+        <a class="button button-primary full" href="#/payment-password/withdraw" @click.exact.prevent="go('payment-password', 'withdraw')">{{ l('设置支付密码', 'Set payment password') }}</a>
+      </section>
       <form v-else-if="settings && payout" class="withdraw-flow" @submit.prevent="previewWithdrawal">
         <div class="withdraw-section">
           <h2 class="withdraw-label">{{ l('提现至', 'Withdraw to') }}</h2>

@@ -68,7 +68,7 @@ const dateTime = (timestamp) => new Intl.DateTimeFormat(locale.value, {
   timeZone: 'Asia/Singapore', dateStyle: 'medium', timeStyle: 'short',
 }).format(timestamp)
 
-const routes = new Set('home events shop shop-product shop-orders shop-rent team team-guide profile rent rental-records rental-guide registration-guide terms agents agent-rules egg egg-rules help article payout-guide support about payout-account payout-edit security password deposit deposit-records withdraw withdrawal-records ledger login register'.split(' '))
+const routes = new Set('home events shop shop-product shop-orders shop-rent team team-guide profile rent rental-records rental-guide registration-guide terms agents agent-rules egg egg-rules help article payout-guide support about payout-account payout-edit security password payment-password deposit deposit-records withdraw withdrawal-records ledger login register'.split(' '))
 const publicRoutes = new Set(['login', 'register', 'support', 'help', 'article', 'payout-guide', 'rental-guide', 'registration-guide', 'terms'])
 function currentRoute() {
   const [name, id = ''] = location.hash.slice(2).split('/')
