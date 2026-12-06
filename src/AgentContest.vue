@@ -88,7 +88,7 @@ const showFinal = computed(() => ['settled', 'closed'].includes(props.status))
       <div class="contest-personal-details">
         <h2 id="contest-my-rank">{{ l('我的排名', 'My rank') }}</h2>
         <p v-if="myRank?.activated_count != null" class="contest-personal-activations">
-          {{ l('有效激活', 'Activations') }} <b>{{ myRank.activated_count }}</b> {{ l('人', 'people') }}
+          {{ l('有效激活', 'Activations') }} <span><b>{{ myRank.activated_count }}</b> {{ l('人', 'people') }}</span>
         </p>
         <p v-else class="contest-personal-activations">{{ myRank?.rank ? '—' : l('未上榜', 'Unranked') }}</p>
       </div>
@@ -166,7 +166,7 @@ const showFinal = computed(() => ['settled', 'closed'].includes(props.status))
 .contest-periods dt { color: var(--muted); }
 .contest-periods dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .contest-personal { display: grid; gap: 12px; border-color: color-mix(in srgb, var(--accent-text) 25%, var(--neon-card-line)); }
-.contest-personal-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 42%); align-items: center; gap: 10px; }
+.contest-personal-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 39%); align-items: center; gap: 8px; }
 .contest-personal h2 { margin: 0; color: var(--muted); font-size: 12px; font-weight: 600; }
 .contest-rank {
   display: grid;
@@ -181,6 +181,7 @@ const showFinal = computed(() => ['settled', 'closed'].includes(props.status))
   font-weight: 800;
 }
 .contest-personal-activations { margin-block-start: 2px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.contest-personal-activations span { white-space: nowrap; }
 .contest-rank, .contest-personal-activations b, .contest-prize strong { font-variant-numeric: tabular-nums; }
 .contest-prize { min-width: 0; text-align: end; overflow-wrap: anywhere; }
 .contest-prize strong { display: block; color: var(--pending); font-size: clamp(17px, 4.8vw, 20px); font-weight: 780; line-height: 1.18; }
@@ -203,6 +204,9 @@ const showFinal = computed(() => ['settled', 'closed'].includes(props.status))
   align-items: center;
   gap: 2px;
   min-block-size: 44px;
+  padding-inline: 2px;
+  border: 0;
+  background: transparent;
   color: var(--accent-text);
   font-size: 13px;
   font-weight: 700;
