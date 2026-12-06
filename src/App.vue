@@ -31,6 +31,7 @@ const projectTotal = (project) => project.daily * project.days
 const profit = (project) => live ? (project.returnPercent == null ? '—' : project.returnPercent + '%') : project.cost ? ((projectTotal(project) - project.cost) * 100 / project.cost).toFixed(0) + '%' : '—'
 
 const languageOpen = ref(false)
+const depositReceipt = ref(null)
 const localePending = ref(false)
 const localeError = ref('')
 const authPage = computed(() => ['login', 'register'].includes(route.value.name))
@@ -124,6 +125,10 @@ async function refreshLanguagePack() {
   } catch { /* Keep the currently loaded language during a transient outage. */ }
 }
 let pollingDeposits = false
+watch(() => route.value.name, (name) => {
+  if (name !== 'deposit') depositReceipt.value = null
+})
+
 async function monitorDeposits() {
   if (!signedIn.value || pollingDeposits) return
   pollingDeposits = true
@@ -132,6 +137,8 @@ async function monitorDeposits() {
     let cursor = sessionStorage.getItem('rental-deposit-cursor')
     let hasMore = false
     let amount = 0
+    let creditedAt = 0
+    const methods = new Set()
     do {
       const result = await api('deposits/status', { query: { after: cursor } })
       if (!signedIn.value || sessionStorage.getItem('rental-api-session') !== session) return
@@ -139,10 +146,22 @@ async function monitorDeposits() {
       sessionStorage.setItem('rental-deposit-cursor', cursor)
       server.balance = result.balance_cents
       hasMore = result.has_more
-      amount += result.credited.reduce((sum, credit) => sum + credit.amount_cents, 0)
+      for (const credit of result.credited) {
+        amount += credit.amount_cents
+        creditedAt = Math.max(creditedAt, Date.parse(credit.credited_at) || 0)
+        if (credit.token && credit.network) methods.add(`${credit.token} · ${credit.network}`)
+      }
     } while (hasMore)
     if (amount) {
-      demo.notify(l('充值已到账 ', 'Deposit credited ') + '+' + demo.money(amount) + ' USD')
+      if (route.value.name === 'deposit') {
+        const previous = depositReceipt.value
+        depositReceipt.value = {
+          amount: (previous?.amount ?? 0) + amount,
+          balance: server.balance,
+          creditedAt: Math.max(previous?.creditedAt ?? 0, creditedAt),
+          methods: [...new Set([...(previous?.methods ?? []), ...methods])],
+        }
+      } else demo.notify(l('充值已到账 ', 'Deposit credited ') + '+' + demo.money(amount) + ' USD')
       if (route.value.name === 'home') remoteSummary.reload()
     }
   } catch { /* Transient polling errors retry on the next cycle. */ }
@@ -271,7 +290,8 @@ onUnmounted(() => clearInterval(poll))
         <p class="inline-message">{{ l('项目卡中的账号成本是参考值，申请时无需支付这笔金额。', 'The account cost is a reference value. You do not pay this amount to apply.') }}</p>
       </article>
     </section>
-    <component v-else :is="routeComponents[route.name]" :key="route.name + '/' + route.id" />
+    <component v-else :is="routeComponents[route.name]" :key="route.name + '/' + route.id"
+      v-on="route.name === 'deposit' ? { depositCheckCredited: monitorDeposits } : {}" />
   </main>
 
   <nav v-if="rootPage" class="bottom-bar" :aria-label="l('主导航', 'Main navigation')">
@@ -284,6 +304,30 @@ onUnmounted(() => clearInterval(poll))
       </button>
     </div>
   </nav>
+
+  <DialogSheet v-if="depositReceipt" class="deposit-credit-dialog" :title="l('充值已到账', 'Deposit credited')" @close="depositReceipt = null">
+    <template #heading>
+      <span class="deposit-credit-heading">
+        <span class="deposit-credit-badge" aria-hidden="true"><AppIcon name="deposit" /><span class="deposit-credit-check"><AppIcon name="check" /></span></span>
+        <span>
+          {{ l('充值已到账', 'Deposit credited') }}
+          <span v-if="depositReceipt.creditedAt" class="deposit-credit-time">{{ demo.dateTime(depositReceipt.creditedAt) }}</span>
+        </span>
+      </span>
+    </template>
+    <div class="deposit-credit-total">
+      <p>{{ l('入账金额', 'Amount credited') }}</p>
+      <p class="deposit-credit-amount"><bdi>+{{ demo.money(depositReceipt.amount) }}</bdi> <small>USD</small></p>
+    </div>
+    <dl class="deposit-credit-details">
+      <div v-if="depositReceipt.methods.length"><dt>{{ l('代币 / 网络', 'Token / Network') }}</dt><dd>{{ depositReceipt.methods.join(' / ') }}</dd></div>
+      <div><dt>{{ t('balance') }}</dt><dd class="deposit-credit-balance">{{ demo.money(depositReceipt.balance) }}</dd></div>
+    </dl>
+    <div class="deposit-credit-actions">
+      <button type="button" class="button button-secondary" @click="depositReceipt = null">{{ l('取消', 'Cancel') }}</button>
+      <button type="button" class="button button-primary" @click="depositReceipt = null; go('shop')">{{ l('购买', 'Buy') }}</button>
+    </div>
+  </DialogSheet>
 
   <DialogSheet v-if="languageOpen" :title="t('language')" @close="languageOpen = false">
     <p v-if="localeError" class="inline-message danger" role="alert">{{ localeError }}</p>
@@ -298,3 +342,81 @@ onUnmounted(() => clearInterval(poll))
 </template>
 
 <style src="./home-neon.css"></style>
+
+<style scoped>
+.sheet.deposit-credit-dialog {
+  border-radius: 24px 24px 0 0;
+  border-color: var(--secondary-line);
+  border-bottom: 0;
+  box-shadow: 0 -16px 40px -10px rgb(0 0 0 / .45);
+  animation: deposit-receipt-in .3s cubic-bezier(.2, .9, .3, 1) both;
+}
+.deposit-credit-dialog :deep(.sheet-body) { padding-top: 8px; }
+.deposit-credit-dialog :deep(.sheet-body)::before {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 0 auto 12px;
+  border-radius: 99px;
+  background: var(--secondary-line);
+  content: '';
+}
+.deposit-credit-dialog :deep(.sheet-header) { padding: 0; }
+.deposit-credit-dialog :deep(.sheet-header h2) { min-width: 0; font-size: 16px; line-height: 1.3; }
+.deposit-credit-dialog :deep(.sheet-close) { border-radius: 50%; background: transparent; }
+.deposit-credit-dialog :deep(.sheet-close:hover) { background: var(--secondary-surface); }
+.deposit-credit-heading { display: flex; align-items: center; gap: 12px; }
+.deposit-credit-badge {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: #26a17b;
+}
+.deposit-credit-badge > .app-icon { width: 21px; height: 21px; filter: brightness(0) invert(1); }
+.deposit-credit-check {
+  position: absolute;
+  inset: auto -3px -3px auto;
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.deposit-credit-check .app-icon { width: 10px; height: 10px; filter: var(--primary-icon-filter); }
+.deposit-credit-time { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 450; }
+.deposit-credit-total {
+  margin-top: 16px;
+  padding: 15px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+  border-radius: 16px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), color-mix(in srgb, var(--accent) 4%, var(--surface)));
+  color: var(--muted);
+  font-size: 12px;
+}
+.deposit-credit-amount {
+  margin-top: 4px;
+  color: var(--accent-text);
+  font-size: clamp(24px, 8vw, 34px);
+  font-weight: 750;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.deposit-credit-amount small { color: var(--muted); font-size: 13px; }
+.deposit-credit-details { margin-top: 5px; font-size: 13px; }
+.deposit-credit-details div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 10px; }
+.deposit-credit-details div + div { border-top: 1px dashed var(--line); }
+.deposit-credit-details dt { flex: none; color: var(--muted); }
+.deposit-credit-details dd { min-width: 0; text-align: end; overflow-wrap: anywhere; }
+.deposit-credit-balance { color: var(--accent-text); font-weight: 700; }
+.deposit-credit-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 10px; margin-top: 9px; }
+.deposit-credit-actions .button { min-height: 48px; border-radius: 14px; }
+@keyframes deposit-receipt-in { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .sheet.deposit-credit-dialog { animation: none; } }
+</style>

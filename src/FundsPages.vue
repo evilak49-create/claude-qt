@@ -17,6 +17,7 @@ import { api, getApiRetryAfter, getDepositAddress, live, requestIdentity, server
 import './deposit.css'
 import './ledger.css'
 
+const emit = defineEmits(['depositCheckCredited'])
 const { route, go, back, l, local, t, money, state, balance, drafts, dateTime, notify, copyText, submitWithdrawal, settleWithdrawal } = demo
 const localPending = computed(() => state.pendingDeposits[0])
 const depositToken = 'USDT'
@@ -25,6 +26,9 @@ const qr = ref('')
 const qrError = ref(false)
 const depositPicker = ref('')
 const depositCheck = ref(null)
+watch(() => depositCheck.value?.status, (status) => {
+  if (status === 'credited') emit('depositCheckCredited')
+})
 const submittingDepositCheck = ref(false)
 const depositCheckError = ref('')
 const addressText = ref(drafts.payout ?? (!live && route.value.id === 'change' ? state.address : ''))
@@ -109,9 +113,6 @@ const pending = computed(() => live ? remoteConfirming.data.value?.choice === se
 const checkingDeposit = computed(() => submittingDepositCheck.value || ['checking', 'chain_pending'].includes(depositCheck.value?.status))
 const depositCheckMessage = computed(() => {
   if (depositCheckError.value) return depositCheckError.value
-  if (depositCheck.value?.status === 'credited') {
-    return l('充值已到账', 'Deposit credited') + ' +' + money(depositCheck.value.amount_cents) + ' USD'
-  }
   if (depositCheck.value?.status === 'timed_out') {
     return l('暂未查询到到账记录，请核对转账网络和地址。', 'No deposit found yet. Check the transfer network and address.')
   }

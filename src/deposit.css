@@ -87,7 +87,6 @@ span.deposit-option-mark { background: #209d7a; color: #fff; }
   .deposit-confirm.is-checking::before, .deposit-confirm.is-checking::after { animation: none; }
 }
 .deposit-check-message { color: var(--pending); font-size: 12px; line-height: 1.35; }
-.deposit-check-message[data-status="credited"] { color: var(--positive); }
 .deposit-reminder, .deposit-confirming { color: var(--summary-muted); font-size: 11px; line-height: 1.35; }
 .deposit-confirming { color: var(--pending); }
 .ledger-filter.deposit-record-filter { grid-template-columns: repeat(4, minmax(0, 1fr)); }
