@@ -87,7 +87,7 @@ function changeRoute(restore = false) {
   route.value = currentRoute()
   if (!authenticated.value && !publicRoutes.has(route.value.name)) {
     const invite = new URLSearchParams(location.search).get('invite')
-    const publicHome = live && route.value.name === 'home' && !invite
+    const publicHome = route.value.name === 'home' && !(live && invite)
     if (!publicHome) {
       const name = live && invite ? 'register' : 'login'
       history.replaceState({ rentalDepth: 0 }, '', '#/' + name)

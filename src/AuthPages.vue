@@ -14,6 +14,9 @@ const emit = defineEmits(['language'])
 const { route, go, l, t, locale, state, passwordDigest } = demo
 const registering = computed(() => route.value.name === 'register')
 const nextPage = computed(() => route.value.id === 'support' ? 'support' : 'home')
+const homeUrl = new URL(location.href)
+homeUrl.searchParams.delete('invite')
+homeUrl.hash = '/home'
 const defaultPassword = 'RentDemo123!'
 const form = reactive({
   phone: registering.value || live ? '' : member.account,
@@ -96,7 +99,7 @@ const captchaError = ref('')
 const pending = ref(false)
 const error = ref('')
 const ready = computed(() => Boolean(form.phone.trim() && form.password
-  && (!registering.value || (form.confirmation && captcha.value && /^[a-z0-9]{5}$/i.test(form.captcha.trim())))))
+  && (!registering.value || (form.confirmation && captcha.value && /^[a-z0-9]{4}$/i.test(form.captcha.trim())))))
 
 async function refreshCaptcha() {
   if (captchaPending.value) return
@@ -108,8 +111,8 @@ async function refreshCaptcha() {
     if (live) {
       captcha.value = await api('auth/register/captcha')
     } else {
-      const answer = String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000)
-      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="42"><rect width="120" height="42" fill="#e9f4dc"/><path d="M0 34 120 8M0 12l120 14" stroke="#a2b695"/><text x="15" y="28" font-family="monospace" letter-spacing="4" font-size="22" font-weight="700" fill="#21432a">' + answer + '</text></svg>'
+      const answer = String(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000)
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="42"><rect width="120" height="42" fill="#e9f4dc"/><path d="M0 34 120 8M0 12l120 14" stroke="#a2b695"/><text x="10" y="32" font-family="monospace" letter-spacing="4" font-size="30" font-weight="700" fill="#21432a">' + answer + '</text></svg>'
       captcha.value = { id: 'demo', image: 'data:image/svg+xml,' + encodeURIComponent(svg), answer }
     }
   } catch {
@@ -212,7 +215,7 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
 <template>
   <section class="page-stack auth-page" :class="{ 'auth-registration': registering }">
     <header class="auth-toolbar">
-      <span class="auth-brand"><span class="auth-logo"><MenuIcon name="brand-home" /></span><span>{{ t('brand') }}</span></span>
+      <a class="auth-brand" :href="homeUrl.href" :aria-label="t('brand') + ' · ' + t('home')"><span class="auth-logo"><MenuIcon name="brand-home" /></span><span>{{ t('brand') }}</span></a>
       <div class="auth-heading-actions">
         <button class="auth-language" type="button" :aria-label="t('language') + ' · ' + languageLabel" aria-haspopup="dialog" @click="emit('language')">
           <AppIcon name="globe" /><span>{{ languageLabel }}</span><AppIcon name="down" class="auth-language-chevron" />
@@ -258,7 +261,7 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
           <template v-if="registering">
             <div class="auth-captcha">
               <label>{{ l('图片验证码', 'Image verification code') }}
-                <input v-model="form.captcha" :placeholder="l('输入右侧字符', 'Enter the characters')" autocomplete="off" autocapitalize="characters" maxlength="5" required />
+                <input v-model="form.captcha" :placeholder="l('输入右侧字符', 'Enter the characters')" autocomplete="off" autocapitalize="characters" maxlength="4" required />
               </label>
               <button type="button" class="auth-captcha-image" :disabled="captchaPending" :aria-label="l('刷新图片验证码', 'Refresh image verification code')" @click="refreshCaptcha">
                 <img v-if="captcha" :src="captcha.image" :alt="l('图片验证码', 'Image verification code')" width="120" height="42" />

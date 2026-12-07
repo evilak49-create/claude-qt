@@ -45,7 +45,7 @@ const authLanguage = () => !languageManuallySelected && authCountry.value
   ? languageForCountry(authCountry.value, languages.value)
   : ''
 const rootPage = computed(() => navigation.some((item) => item.id === route.value.name))
-const guest = computed(() => live && !signedIn.value)
+const guest = computed(() => live ? !signedIn.value : !demo.state.signedIn)
 const homeLanguage = () => route.value.name === 'home' ? locale.value : null
 const memberHomeLanguage = () => signedIn.value ? homeLanguage() : null
 const remoteSummary = useRemote(memberHomeLanguage, updateServerBalance)

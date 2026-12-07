@@ -13,7 +13,8 @@
   justify-content: space-between;
   gap: 8px;
 }
-.auth-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.auth-brand { display: flex; min-height: 44px; align-items: center; gap: 8px; border-radius: 10px; color: inherit; font-weight: 700; text-decoration: none; }
+.auth-brand:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 .auth-heading { display: grid; min-width: 0; gap: 6px; padding-block: 2px; }
 .auth-logo {
   --menu-icon-size: 21px;
