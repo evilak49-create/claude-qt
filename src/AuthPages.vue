@@ -98,6 +98,9 @@ const captchaPending = ref(false)
 const captchaError = ref('')
 const pending = ref(false)
 const error = ref('')
+const invalidCredentials = ref(false)
+const credentialError = '手机号码或密码有误。'
+watch([() => form.phone, () => form.password, countryPrefix], () => { invalidCredentials.value = false })
 const ready = computed(() => Boolean(form.phone.trim() && form.password
   && (!registering.value || (form.confirmation && captcha.value && /^[a-z0-9]{4}$/i.test(form.captcha.trim())))))
 
@@ -161,6 +164,7 @@ const invalidCaptcha = () => l('图片验证码错误或已过期。', 'The imag
 async function submit() {
   if (!ready.value || pending.value) return
   error.value = ''
+  invalidCredentials.value = false
   if (new TextEncoder().encode(form.password).length > 72) {
     error.value = l('密码最多支持 72 字节', 'Use a password of at most 72 bytes')
     return
@@ -193,13 +197,17 @@ async function submit() {
       const validAccount = [member.account, 'rental-demo', state.demoPhone].includes(data.phone)
       const validPassword = state.passwordDigest ? await passwordDigest(form.password) === state.passwordDigest : form.password === defaultPassword
       if (!validAccount || !validPassword) {
-        error.value = l('本地测试账号或密码不正确', 'Incorrect local test username or password')
+        invalidCredentials.value = true
         return
       }
       state.signedIn = true
     }
     go(live && server.profile?.password_reset_required ? 'password' : nextPage.value, '', true)
   } catch (failure) {
+    if (!registering.value && failure.status === 422 && failure.fields?.phone?.includes(credentialError)) {
+      invalidCredentials.value = true
+      return
+    }
     error.value = failure.fields?.captcha_answer || failure.fields?.captcha_id
       ? invalidCaptcha()
       : failure.message
@@ -245,13 +253,15 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
               </button>
               <input id="auth-phone-number" v-model="form.phone" :type="live || registering ? 'tel' : 'text'"
                 :autocomplete="registering ? 'tel-national' : 'username'"
+                :aria-invalid="invalidCredentials || undefined" :aria-describedby="invalidCredentials ? 'auth-credential-error' : undefined"
                 :placeholder="live || registering ? l('输入手机号', 'Mobile number') : l('输入会员账号', 'Enter your member account')" maxlength="32" required />
             </div>
           </div>
           <label v-for="field in passwordFields" :key="field.key">{{ field.label }}
             <span class="auth-password">
               <input v-model="form[field.key]" :type="passwordVisible[field.key] ? 'text' : 'password'"
-                :autocomplete="field.autocomplete" :placeholder="field.hint" required />
+                :autocomplete="field.autocomplete" :placeholder="field.hint"
+                :aria-invalid="invalidCredentials || undefined" :aria-describedby="invalidCredentials ? 'auth-credential-error' : undefined" required />
               <button type="button" :aria-label="passwordVisible[field.key] ? l('隐藏密码', 'Hide password') : l('显示密码', 'Show password')"
                 @click="passwordVisible[field.key] = !passwordVisible[field.key]">
                 <AppIcon :name="passwordVisible[field.key] ? 'balance-hidden' : 'balance-visible'" />
@@ -272,8 +282,20 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
             <p v-if="captchaError" class="auth-form-error" role="status">{{ captchaError }}</p>
           </template>
           <template v-else>
-            <button type="button" class="text-button auth-forgot" @click="go('support')">{{ l('忘记密码？', 'Forgot password?') }}</button>
-            <p v-if="error" class="auth-form-error" role="alert">{{ error }}</p>
+            <div v-if="invalidCredentials" class="auth-credential-alert">
+              <span class="auth-credential-icon" aria-hidden="true">!</span>
+              <div>
+                <div id="auth-credential-error" role="alert">
+                  <strong>{{ l(credentialError, 'Incorrect phone number or password') }}</strong>
+                  <p>{{ l('请检查手机号码和国家区号，再重新输入密码。', 'Check your phone number and country code, then re-enter your password.') }}</p>
+                </div>
+                <button type="button" class="text-button auth-credential-help" @click="go('support')">{{ l('忘记密码？', 'Forgot password?') }}</button>
+              </div>
+            </div>
+            <template v-else>
+              <button type="button" class="text-button auth-forgot" @click="go('support')">{{ l('忘记密码？', 'Forgot password?') }}</button>
+              <p v-if="error" class="auth-form-error" role="alert">{{ error }}</p>
+            </template>
             <button class="button button-primary full" type="submit" :disabled="pending || !ready">
               {{ pending ? l('提交中…', 'Submitting…') : l('登录', 'Sign in') }}
             </button>
