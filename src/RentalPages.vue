@@ -147,21 +147,30 @@ const mailboxField = computed(() => {
     ?? fields.value.find(({ key, type }) => key === 'account' && type === 'text')?.key ?? ''
 })
 const mailboxEmail = computed(() => mailboxField.value ? (draft.value.values[mailboxField.value] ?? '').trim().toLowerCase() : '')
+const outlookAvailable = computed(() => Boolean(project.value?.outlookAuthorization))
+const mailboxDomain = computed(() => /^[^\s@]+@[^\s@]+$/.test(mailboxEmail.value) ? mailboxEmail.value.split('@')[1] : '')
 const mailboxProvider = computed(() => {
-  if (!/^[^\s@]+@[^\s@]+$/.test(mailboxEmail.value)) return ''
-  const domain = mailboxEmail.value.split('@')[1]
+  const domain = mailboxDomain.value
+  if (!domain) return ''
   if (['gmail.com', 'googlemail.com'].includes(domain)) return 'gmail'
   if (['outlook.com', 'hotmail.com', 'live.com', 'msn.com'].includes(domain)) return 'outlook'
   return 'unsupported'
 })
 const mailboxApplication = computed(() => mailboxConfigured.value || ['gmail', 'outlook'].includes(mailboxProvider.value))
+const mailboxEmailError = computed(() => {
+  if (!mailboxApplication.value || !mailboxDomain.value) return ''
+  if (!outlookAvailable.value && mailboxDomain.value !== 'gmail.com') return l('请使用 @gmail.com 邮箱。', 'Use an @gmail.com email address.')
+  if (mailboxProvider.value === 'unsupported') return l('请使用 Gmail 或 Outlook 邮箱。', 'Use a Gmail or Outlook email address.')
+  return ''
+})
 const appPassword = ref('')
 const outlookEmail = ref('')
 const authorizationBusy = ref(false)
 const outlookGranted = computed(() => Boolean(outlookEmail.value && outlookEmail.value === mailboxEmail.value))
 const oauthDraftKey = 'rental-outlook-draft'
-const mailboxReady = computed(() => mailboxProvider.value === 'gmail' ? /^[a-z0-9]{16}$/i.test(appPassword.value.replaceAll(' ', ''))
-  : mailboxProvider.value === 'outlook' && outlookGranted.value)
+const mailboxReady = computed(() => !mailboxEmailError.value && (mailboxProvider.value === 'gmail'
+  ? /^[a-z0-9]{16}$/i.test(appPassword.value.replaceAll(' ', ''))
+  : outlookAvailable.value && mailboxProvider.value === 'outlook' && outlookGranted.value))
 const canSubmit = computed(() => Boolean(project.value && (!live || project.value.open) && !busy.value && !result.value
   && draft.value.agreed && (hosted.value || (mailboxApplication.value ? mailboxReady.value : fields.value.every(({ key, required }) => !required || draft.value.values[key]?.trim())))))
 
@@ -384,7 +393,8 @@ onUnmounted(() => clearInterval(poll))
                     :required="field.required && (!mailboxApplication || field.key === mailboxField)" maxlength="255" autocomplete="off" />
                 </label>
               </template>
-              <template v-if="mailboxProvider === 'gmail'">
+              <FormErrorCard v-if="mailboxEmailError" :title="mailboxEmailError" />
+              <template v-else-if="mailboxProvider === 'gmail'">
                 <label class="rental-application-field">
                   <span>{{ l('应用专用密码', 'App password') }}</span>
                   <input v-model.trim="appPassword" type="password" autocomplete="off" required maxlength="24">
@@ -393,12 +403,10 @@ onUnmounted(() => clearInterval(poll))
               </template>
               <template v-else-if="mailboxProvider === 'outlook'">
                 <p v-if="outlookGranted" role="status">{{ l('Outlook 已授权', 'Outlook authorized') }}</p>
-                <button v-else class="button" type="button" :disabled="authorizationBusy || !project.outlookAuthorization" @click="authorizeOutlook">
+                <button v-else class="button" type="button" :disabled="authorizationBusy" @click="authorizeOutlook">
                   {{ l('授权 Outlook 邮箱', 'Authorize Outlook') }}
                 </button>
-                <small v-if="!project.outlookAuthorization">{{ l('Outlook 授权暂未开放。', 'Outlook authorization is not available yet.') }}</small>
               </template>
-              <FormErrorCard v-else-if="mailboxConfigured && mailboxProvider === 'unsupported'" :title="l('请使用 Gmail 或 Outlook 邮箱。', 'Use a Gmail or Outlook email address.')" />
               <small v-if="mailboxApplication">{{ l('提交后，平台会读取本项目官方发件域名的邮件，用于订阅审核和账号管理。', 'The site reads mail from this project’s official domain to verify subscriptions and manage rentals.') }}</small>
             </template>
             <div class="rental-terms-row">
