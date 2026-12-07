@@ -101,7 +101,7 @@ watch([signedIn, locale], ([member]) => load(member), { immediate: true })
     :dismissible="!pending" @close="close">
     <template #heading>
       <img class="announcement-illustration" :src="illustration" width="108" height="86" alt="">
-      <span>{{ active.title }}</span>
+      <span class="announcement-title" tabindex="-1" autofocus>{{ active.title }}</span>
     </template>
     <template #default="{ close: closeDialog }">
       <div class="announcement-scroll">
@@ -164,8 +164,15 @@ watch([signedIn, locale], ([member]) => load(member), { immediate: true })
   border-radius: 50%;
   background: transparent;
 }
-.announcement-popup :deep(.sheet-close:focus-visible) { outline: 2px solid var(--muted); outline-offset: -3px; }
-.announcement-popup :deep(.sheet-close .app-icon) { width: 16px; height: 16px; filter: var(--control-icon-filter); }
+.announcement-title:focus { outline: none; }
+.announcement-popup :deep(.sheet-close .app-icon) {
+  width: 14px;
+  height: 14px;
+  filter: var(--control-icon-filter);
+  opacity: .58;
+}
+.announcement-popup :deep(.sheet-close:focus-visible) { outline: none; background: var(--secondary-surface); }
+.announcement-popup :deep(.sheet-close:focus-visible .app-icon) { opacity: 1; }
 .announcement-illustration { display: block; margin: 0 auto 2px; object-fit: contain; }
 .announcement-scroll { position: relative; flex: 1; min-height: 0; }
 .announcement-viewport {
