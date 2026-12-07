@@ -101,7 +101,7 @@ watch([signedIn, locale], ([member]) => load(member), { immediate: true })
     :dismissible="!pending" @close="close">
     <template #heading>
       <img class="announcement-illustration" :src="illustration" width="108" height="86" alt="">
-      <span class="announcement-title" tabindex="-1" autofocus>{{ active.title }}</span>
+      <span class="announcement-title visually-hidden" tabindex="-1" autofocus>{{ active.title }}</span>
     </template>
     <template #default="{ close: closeDialog }">
       <div class="announcement-scroll">

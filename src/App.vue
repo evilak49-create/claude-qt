@@ -49,7 +49,12 @@ const guest = computed(() => live ? !signedIn.value : !demo.state.signedIn)
 const homeLanguage = () => route.value.name === 'home' ? locale.value : null
 const memberHomeLanguage = () => signedIn.value ? homeLanguage() : null
 const remoteSummary = useRemote(memberHomeLanguage, updateServerBalance)
-const remoteTagline = useRemote(homeLanguage, async (language) => (await api('content', { query: { language } })).home.tagline.text)
+const remoteTagline = useRemote(homeLanguage, async (language) => {
+  const { home } = await api('content', { query: { language } })
+  const { text, translation_status: status } = home.tagline
+  const localized = status === 'translated' || (language === 'zh-CN' && status === 'source')
+  return { language, text: localized ? text : '' }
+})
 const remoteShowcase = useRemote(homeLanguage, async (language) => {
   const projects = await api('rentals/showcase', { query: { language } })
   return projects.map(liveRental)
@@ -57,8 +62,11 @@ const remoteShowcase = useRemote(homeLanguage, async (language) => {
 const visibleRentals = computed(() => live ? (remoteShowcase.data.value ?? []) : rentals)
 const projectBusy = computed(() => remoteShowcase.busy.value)
 const projectError = computed(() => remoteShowcase.error.value)
-const tagline = computed(() => remoteTagline.data.value ||
-  l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns'))
+const tagline = computed(() => {
+  const published = remoteTagline.data.value
+  if (published?.language === locale.value && published.text) return published.text
+  return l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns')
+})
 function reloadProjects() {
   remoteShowcase.reload()
 }
