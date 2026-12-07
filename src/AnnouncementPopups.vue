@@ -72,12 +72,17 @@ watch([signedIn, locale], ([member]) => load(member), { immediate: true })
 <template>
   <DialogSheet v-if="active" :key="active.id" class="announcement-popup" :title="active.title"
     :dismissible="!pending" @close="close">
-    <div v-if="active.body_html" class="announcement-body article-rich-body" v-html="active.body_html"></div>
-    <p v-else class="announcement-body">{{ active.body }}</p>
-    <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
-    <button class="button button-secondary full" type="button" :disabled="pending" @click="dismiss">
-      {{ server.languagePack['announcements.hide'] || l('不再显示', 'Don’t show again') }}
-    </button>
+    <template #default="{ close: closeDialog }">
+      <div v-if="active.body_html" class="announcement-body article-rich-body" v-html="active.body_html"></div>
+      <p v-else class="announcement-body">{{ active.body }}</p>
+      <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
+      <div class="announcement-actions">
+        <button class="button button-secondary" type="button" :disabled="pending" @click="dismiss">
+          {{ server.languagePack['announcements.hide'] || l('不再显示', 'Don’t show again') }}
+        </button>
+        <button class="button button-primary" type="button" :disabled="pending" @click="closeDialog">{{ demo.t('close') }}</button>
+      </div>
+    </template>
   </DialogSheet>
 </template>
 
@@ -85,6 +90,8 @@ watch([signedIn, locale], ([member]) => load(member), { immediate: true })
 .announcement-popup { inset: 0; width: min(calc(100% - 32px), 420px); margin: auto; border-radius: 16px; }
 .announcement-body { margin-block: 0 1rem; overflow-wrap: anywhere; }
 p.announcement-body { white-space: pre-wrap; }
+.announcement-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.announcement-actions .button { min-height: 44px; overflow-wrap: anywhere; }
 .announcement-body :deep(p + p), .announcement-body :deep(h2), .announcement-body :deep(h3),
 .announcement-body :deep(ol), .announcement-body :deep(ul) { margin-block: .65rem; }
 .announcement-body :deep(h2), .announcement-body :deep(h3) { font-weight: 700; }

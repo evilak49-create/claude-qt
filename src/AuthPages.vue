@@ -132,11 +132,11 @@ function registrationData() {
   if (form.password.length < 8) throw new Error(l('密码至少需要 8 位', 'Use at least eight characters'))
   if (form.password !== form.confirmation) throw new Error(l('两次输入的密码不一致', 'The passwords do not match'))
   const telegram = form.telegram.trim()
+  const whatsappNumber = form.whatsapp.trim()
+  if (!telegram && !whatsappNumber) throw new Error(l('请至少填写 Telegram 或 WhatsApp 其中一项。', 'Enter at least one contact: Telegram or WhatsApp.'))
   if (telegram && !/^@?[a-z0-9_]{1,32}$/i.test(telegram)) throw new Error(l('请输入有效的 Telegram 用户名', 'Enter a valid Telegram username'))
-  const whatsapp = form.whatsapp.trim()
-    ? parsePhoneNumberFromString(form.whatsapp.trim(), { defaultCountry: country.value, extract: false })
-    : null
-  if (form.whatsapp.trim() && (!whatsapp?.isPossible() || whatsapp.ext)) {
+  const whatsapp = whatsappNumber ? parsePhoneNumberFromString(whatsappNumber, { defaultCountry: country.value, extract: false }) : null
+  if (whatsappNumber && (!whatsapp?.isPossible() || whatsapp.ext)) {
     throw new Error(l('请输入有效的 WhatsApp 号码', 'Enter a valid WhatsApp number'))
   }
   return {
@@ -302,17 +302,17 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
         </div>
         <template v-if="registering">
           <div class="detail-form auth-field-card">
-            <h2 class="auth-contact-heading">{{ l('联系方式', 'Contact details') }} <small>{{ l('选填', 'Optional') }}</small></h2>
+            <h2 class="auth-contact-heading">{{ l('联系方式', 'Contact details') }} <small id="register-contact-hint">{{ l('至少填写一项', 'At least one required') }}</small></h2>
             <label>Telegram
               <span class="auth-contact-input">
                 <span class="auth-contact-mark auth-telegram"><MenuIcon name="telegram" /></span>
-                <input v-model="form.telegram" placeholder="@username" autocapitalize="off" spellcheck="false" maxlength="33" />
+                <input v-model="form.telegram" aria-describedby="register-contact-hint" placeholder="@username" autocapitalize="off" spellcheck="false" maxlength="33" />
               </span>
             </label>
             <label>WhatsApp
               <span class="auth-contact-input">
                 <span class="auth-contact-mark auth-whatsapp"><MenuIcon name="whatsapp" /></span>
-                <input v-model="form.whatsapp" type="tel" :placeholder="l('输入 WhatsApp 号码', 'WhatsApp number')" maxlength="32" />
+                <input v-model="form.whatsapp" aria-describedby="register-contact-hint" type="tel" :placeholder="l('输入 WhatsApp 号码', 'WhatsApp number')" maxlength="32" />
               </span>
             </label>
             <label>{{ l('邀请码', 'Invite code') }}

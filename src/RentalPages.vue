@@ -129,7 +129,7 @@ const snapshot = () => ({ daily: project.value.daily, days: project.value.days, 
 const draftKey = computed(() => hosted.value ? 'hosted/' + route.value.id : project.value.id)
 const draft = computed(() => {
   const key = draftKey.value
-  drafts.rental[key] ??= { values: {}, agreed: false, quote: snapshot() }
+  drafts.rental[key] ??= { values: {}, agreed: true, quote: snapshot() }
   return drafts.rental[key]
 })
 const result = ref(null)
