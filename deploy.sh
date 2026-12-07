@@ -87,6 +87,7 @@ install -d -o www-data -g www-data -m 0750 "$release/build-home"
     ln -s "$data/storage/app/public" public/storage
     ln -s "$data/app.env" .env
     runuser -u www-data -- env HOME="$release/build-home" composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+    runuser -u www-data -- php8.3 artisan filament:assets --no-interaction
     runuser -u www-data -- php8.3 artisan config:cache --no-interaction
 )
 rm -rf -- "$release/build-home" "$release/frontend/node_modules" "$release/backend/storage.dist"
@@ -94,6 +95,16 @@ chown -hR root:root "$release/frontend" "$release/backend"
 chgrp www-data "$release/backend/bootstrap/cache/config.php"
 chmod 0640 "$release/backend/bootstrap/cache/config.php"
 printf "frontend=%s\nbackend=%s\n" "$front_sha" "$back_sha" >"$release/revisions"
+
+# Fail the release if the shared Filament stylesheet or editor is missing.
+admin_assets=(
+    /css/filament/filament/app.css
+    /js/filament/filament/app.js
+    /js/filament/forms/components/rich-editor.js
+)
+for path in "${admin_assets[@]}"; do
+    test -s "$release/backend/public$path"
+done
 
 # Keep Vite's content-hashed files available to pages that were opened before the release switch.
 asset_archive="$root/frontend-assets/assets"
@@ -297,6 +308,9 @@ if [[ -n $previous_entry ]]; then
 fi
 probe /admin/login >"$release/admin.html"
 grep -q "livewire" "$release/admin.html"
+for path in "${admin_assets[@]}"; do
+    probe "$path" | cmp - "$release/backend/public$path"
+done
 probe /api/v1/languages | php8.3 -r '$payload = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR); exit(empty($payload["data"]) ? 1 : 0);'
 probe /up >/dev/null
 rm -f -- "$release/frontend.html" "$release/admin.html"
