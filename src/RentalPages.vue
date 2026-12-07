@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import FormErrorCard from './FormErrorCard.vue'
+import GoogleAppPasswordGuide from './GoogleAppPasswordGuide.vue'
 import OrderNumber from './OrderNumber.vue'
 import OrderNumberSearch from './OrderNumberSearch.vue'
 import DialogSheet from './DialogSheet.vue'
@@ -388,9 +389,7 @@ onUnmounted(() => clearInterval(poll))
                   <span>{{ l('应用专用密码', 'App password') }}</span>
                   <input v-model.trim="appPassword" type="password" autocomplete="off" required maxlength="24">
                 </label>
-                <a class="text-link" href="https://support.google.com/accounts/answer/185833" target="_blank" rel="noopener noreferrer">
-                  {{ l('如何获取 Google 应用专用密码', 'How to get a Google app password') }}
-                </a>
+                <GoogleAppPasswordGuide />
               </template>
               <template v-else-if="mailboxProvider === 'outlook'">
                 <p v-if="outlookGranted" role="status">{{ l('Outlook 已授权', 'Outlook authorized') }}</p>
@@ -399,7 +398,7 @@ onUnmounted(() => clearInterval(poll))
                 </button>
                 <small v-if="!project.outlookAuthorization">{{ l('Outlook 授权暂未开放。', 'Outlook authorization is not available yet.') }}</small>
               </template>
-              <small v-else-if="mailboxConfigured && mailboxProvider === 'unsupported'">{{ l('请使用 Gmail 或 Outlook 邮箱。', 'Use a Gmail or Outlook email address.') }}</small>
+              <FormErrorCard v-else-if="mailboxConfigured && mailboxProvider === 'unsupported'" :title="l('请使用 Gmail 或 Outlook 邮箱。', 'Use a Gmail or Outlook email address.')" />
               <small v-if="mailboxApplication">{{ l('提交后，平台会读取本项目官方发件域名的邮件，用于订阅审核和账号管理。', 'The site reads mail from this project’s official domain to verify subscriptions and manage rentals.') }}</small>
             </template>
             <div class="rental-terms-row">
