@@ -233,6 +233,8 @@ export const liveRental = (project) => ({
   cost: project.cost_cents / 100, daily: project.daily_cents / 100, days: project.days, open: project.is_open,
   returnPercent: project.return_percent, terms: project.terms, fields: project.application_fields ?? [],
   tutorialSlug: project.registration_tutorial_slug,
+  mailboxApplication: Boolean(project.mailbox_application),
+  outlookAuthorization: Boolean(project.outlook_authorization),
   description: project.description,
 })
 export const liveRentalRecord = (record) => ({

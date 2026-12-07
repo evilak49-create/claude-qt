@@ -134,8 +134,66 @@ const costInfoOpen = ref(false)
 const feeNotice = computed(() => l('提交出租申请时，{policy}。', 'When you submit a rental application, {policy}.').split('{policy}'))
 const tutorialId = computed(() => encodeURIComponent(project.value?.tutorialSlug || ''))
 const identity = requestIdentity()
+const mailboxApplication = computed(() => !hosted.value && Boolean(project.value?.mailboxApplication))
+const mailboxEmail = computed(() => mailboxApplication.value ? (draft.value.values.email ?? '').trim().toLowerCase() : '')
+const mailboxProvider = computed(() => {
+  if (!/^[^\s@]+@[^\s@]+$/.test(mailboxEmail.value)) return ''
+  const domain = mailboxEmail.value.split('@')[1]
+  if (['gmail.com', 'googlemail.com'].includes(domain)) return 'gmail'
+  if (['outlook.com', 'hotmail.com', 'live.com', 'msn.com'].includes(domain)) return 'outlook'
+  return 'unsupported'
+})
+const appPassword = ref('')
+const outlookEmail = ref('')
+const authorizationBusy = ref(false)
+const outlookGranted = computed(() => Boolean(outlookEmail.value && outlookEmail.value === mailboxEmail.value))
+const oauthDraftKey = 'rental-outlook-draft'
+const mailboxReady = computed(() => mailboxProvider.value === 'gmail' ? /^[a-z0-9]{16}$/i.test(appPassword.value.replaceAll(' ', ''))
+  : mailboxProvider.value === 'outlook' && outlookGranted.value)
 const canSubmit = computed(() => Boolean(project.value && (!live || project.value.open) && !busy.value && !result.value
-  && draft.value.agreed && (hosted.value || fields.value.every(({ key, required }) => !required || draft.value.values[key]?.trim()))))
+  && draft.value.agreed && (hosted.value || (mailboxApplication.value ? mailboxReady.value : fields.value.every(({ key, required }) => !required || draft.value.values[key]?.trim())))))
+
+watch(mailboxEmail, () => { appPassword.value = '' })
+
+async function authorizeOutlook() {
+  authorizationBusy.value = true
+  error.value = ''
+  try {
+    const { url } = await api('rentals/outlook/authorize', {
+      method: 'POST', body: { project_id: Number(project.value.id), email: mailboxEmail.value },
+    })
+    sessionStorage.setItem(oauthDraftKey, JSON.stringify({
+      project: project.value.id, email: mailboxEmail.value, agreed: draft.value.agreed, quote: draft.value.quote,
+    }))
+    window.location.assign(url)
+  } catch (failure) {
+    error.value = failure.message
+    authorizationBusy.value = false
+  }
+}
+
+watch([mailboxApplication, () => project.value?.id], async ([enabled, id]) => {
+  if (!enabled || !id) return
+  const url = new URL(location.href)
+  const outcome = url.searchParams.get('rental_outlook')
+  if (!outcome) return
+  url.searchParams.delete('rental_outlook')
+  history.replaceState(history.state, '', url)
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(oauthDraftKey))
+    sessionStorage.removeItem(oauthDraftKey)
+    if (saved?.project !== id) return
+    draft.value.values.email = saved.email
+    draft.value.quote = saved.quote
+    draft.value.agreed = saved.agreed
+    if (outcome !== 'success') throw new Error()
+    const { authorized } = await api('rentals/outlook/status', { query: { project_id: Number(id), email: saved.email } })
+    if (!authorized) throw new Error()
+    outlookEmail.value = saved.email
+  } catch {
+    error.value = l('Outlook 授权未完成，请重试。', 'Outlook authorization was not completed. Try again.')
+  }
+}, { immediate: true })
 
 function fieldHint(field) {
   const hints = {
@@ -174,8 +232,10 @@ async function submit() {
     } finally { busy.value = false }
     return
   }
-  const values = Object.fromEntries(fields.value.filter(({ key }) => Object.hasOwn(draft.value.values, key))
-    .map(({ key }) => [key, draft.value.values[key]]))
+  const values = mailboxApplication.value
+    ? { email: mailboxEmail.value, ...(mailboxProvider.value === 'gmail' ? { app_password: appPassword.value } : {}) }
+    : Object.fromEntries(fields.value.filter(({ key }) => Object.hasOwn(draft.value.values, key))
+      .map(({ key }) => [key, draft.value.values[key]]))
   if (live) {
     busy.value = true
     const body = {
@@ -185,6 +245,7 @@ async function submit() {
     try {
       result.value = liveRentalRecord(await api('rentals/applications', { method: 'POST', body, requestId: identity.get(body) }))
       identity.reset()
+      appPassword.value = ''
       delete drafts.rental[project.value.id]
     } catch (failure) {
       error.value = failure.message
@@ -294,6 +355,30 @@ onUnmounted(() => clearInterval(poll))
               <div v-for="field in fields.length ? fields : [{ key: 'account', label: l('账号资料', 'Account details') }]" :key="field.key" class="rental-application-field">
                 <span>{{ field.label }}</span><span class="rental-masked-value" aria-hidden="true">••••••••••••</span>
               </div>
+            </template>
+            <template v-else-if="mailboxApplication">
+              <label class="rental-application-field">
+                <span>{{ l('邮箱', 'Email') }}</span>
+                <input v-model.trim="draft.values.email" type="email" autocomplete="email" required maxlength="254">
+              </label>
+              <template v-if="mailboxProvider === 'gmail'">
+                <label class="rental-application-field">
+                  <span>{{ l('应用专用密码', 'App password') }}</span>
+                  <input v-model.trim="appPassword" type="password" autocomplete="off" required maxlength="24">
+                </label>
+                <a class="text-link" href="https://support.google.com/accounts/answer/185833" target="_blank" rel="noopener noreferrer">
+                  {{ l('如何获取 Google 应用专用密码', 'How to get a Google app password') }}
+                </a>
+              </template>
+              <template v-else-if="mailboxProvider === 'outlook'">
+                <p v-if="outlookGranted" role="status">{{ l('Outlook 已授权', 'Outlook authorized') }}</p>
+                <button v-else class="button" type="button" :disabled="authorizationBusy || !project.outlookAuthorization" @click="authorizeOutlook">
+                  {{ l('授权 Outlook 邮箱', 'Authorize Outlook') }}
+                </button>
+                <small v-if="!project.outlookAuthorization">{{ l('Outlook 授权暂未开放。', 'Outlook authorization is not available yet.') }}</small>
+              </template>
+              <small v-else-if="mailboxProvider === 'unsupported'">{{ l('请使用 Gmail 或 Outlook 邮箱。', 'Use a Gmail or Outlook email address.') }}</small>
+              <small>{{ l('提交后，平台会读取本项目官方发件域名的邮件，用于订阅审核和账号管理。', 'The site reads mail from this project’s official domain to verify subscriptions and manage rentals.') }}</small>
             </template>
             <template v-else>
               <label v-for="field in fields" :key="field.key" class="rental-application-field">
