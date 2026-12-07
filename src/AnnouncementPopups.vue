@@ -20,6 +20,10 @@ const content = ref(null)
 const scrollThumb = ref(null)
 let loadVersion = 0
 
+function getAnnouncements(member, language) {
+  return api(member ? 'member/announcements' : 'announcements', { query: { language } })
+}
+
 function updateScrollThumb() {
   if (!viewport.value) return
   const { clientHeight, scrollHeight, scrollTop } = viewport.value
@@ -58,7 +62,7 @@ async function load(member) {
   error.value = ''
   pending.value = false
   try {
-    const announcements = await api(member ? 'member/announcements' : 'announcements', { query: { language: locale.value } })
+    const announcements = await getAnnouncements(member, locale.value)
     if (version !== loadVersion) return
     const dismissed = new Set(member ? [] : guestDismissed())
     queue.value = announcements.filter(({ id }) => !dismissed.has(id) && !seenThisVisit.has(id))
@@ -94,6 +98,37 @@ async function dismiss() {
 }
 
 watch([signedIn, locale], ([member]) => load(member), { immediate: true })
+
+watch([() => active.value?.id, () => active.value?.translation_pending], ([id, translationPending], _, onCleanup) => {
+  if (!id || !translationPending) return
+
+  const version = loadVersion
+  const member = signedIn.value
+  const language = locale.value
+  let remaining = 12
+  let cancelled = false
+  let timer = setTimeout(refresh, 5000)
+  onCleanup(() => {
+    cancelled = true
+    clearTimeout(timer)
+  })
+
+  function stillOpen() {
+    return !cancelled && loadVersion === version && active.value?.id === id && active.value.translation_pending
+  }
+
+  async function refresh() {
+    if (!stillOpen()) return
+    if (!pending.value) {
+      try {
+        const announcements = await getAnnouncements(member, language)
+        const updated = announcements.find((announcement) => announcement.id === id)
+        if (updated && stillOpen() && !pending.value) queue.value = [updated, ...queue.value.slice(1)]
+      } catch { /* Keep showing the current announcement while the next check is pending. */ }
+    }
+    if (stillOpen() && --remaining > 0) timer = setTimeout(refresh, 5000)
+  }
+})
 </script>
 
 <template>

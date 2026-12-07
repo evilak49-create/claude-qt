@@ -86,7 +86,25 @@ install -d -o www-data -g www-data -m 0750 "$release/build-home"
     ln -s "$data/storage" storage
     ln -s "$data/storage/app/public" public/storage
     ln -s "$data/app.env" .env
-    runuser -u www-data -- env HOME="$release/build-home" composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+    current_backend=$(readlink -f "$root/current/backend" || true)
+    if [[ ${RENTAL_REUSE_LOCKED_VENDOR:-0} == 1 && -f "$current_backend/vendor/autoload.php" ]] &&
+        cmp -s composer.json "$current_backend/composer.json" && cmp -s composer.lock "$current_backend/composer.lock"; then
+        # Package files remain read-only. Composer regenerates its private metadata for this release.
+        install -d -o www-data -g www-data vendor
+        shopt -s dotglob
+        for dependency in "$current_backend/vendor/"*; do
+            case "${dependency##*/}" in
+                composer|autoload.php)
+                    cp -a -- "$dependency" vendor/
+                    chown -hR www-data:www-data "vendor/${dependency##*/}"
+                    ;;
+                *) cp -al -- "$dependency" vendor/ ;;
+            esac
+        done
+        runuser -u www-data -- env HOME="$release/build-home" composer dump-autoload --no-dev --no-interaction --optimize
+    else
+        runuser -u www-data -- env HOME="$release/build-home" composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+    fi
     runuser -u www-data -- php8.3 artisan filament:assets --no-interaction
     runuser -u www-data -- php8.3 artisan config:cache --no-interaction
 )
@@ -215,7 +233,7 @@ systemctl reload nginx
 
 for name in queue schedule; do
     type=simple
-    command="queue:work --sleep=3 --tries=3 --timeout=120"
+    command="queue:work --queue=announcement-translations,default --sleep=3 --tries=3 --timeout=120"
     restart="Restart=always"
     if [[ $name == schedule ]]; then
         type=oneshot; command="schedule:run"; restart=""
