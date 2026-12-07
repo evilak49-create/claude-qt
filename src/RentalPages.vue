@@ -332,7 +332,6 @@ onUnmounted(() => clearInterval(poll))
               {{ l('没有账号？点击查看账号注册教程', 'No account? See the registration guide') }}
             </a>
           </header>
-          <div v-if="project.description?.html" class="article-rich-body" v-html="project.description.html"></div>
           <dl class="rental-application-earnings"><dt>{{ t('projectTotal') }}</dt><dd>{{ dollars(draft.quote.daily * draft.quote.days) }}</dd></dl>
           <dl class="rental-application-stats">
             <div>
