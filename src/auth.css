@@ -49,7 +49,6 @@
 .auth-language > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-heading-actions .app-icon { width: 16px; height: 16px; filter: var(--control-icon-filter); }
 .auth-heading-actions .auth-language-chevron { width: 10px; height: 10px; }
-.auth-back { width: 44px; height: 44px; background: transparent; border-color: transparent; }
 
 .auth-form fieldset { display: grid; min-width: 0; margin: 0; padding: 0; gap: 14px; border: 0; }
 .auth-field-card { display: grid; gap: 12px; }

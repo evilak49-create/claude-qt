@@ -11,7 +11,7 @@ import './auth.css'
 
 const props = defineProps({ countryHint: { type: String, default: '' } })
 const emit = defineEmits(['language'])
-const { route, go, back, l, t, locale, state, passwordDigest } = demo
+const { route, go, l, t, locale, state, passwordDigest } = demo
 const registering = computed(() => route.value.name === 'register')
 const nextPage = computed(() => route.value.id === 'support' ? 'support' : 'home')
 const defaultPassword = 'RentDemo123!'
@@ -212,10 +212,7 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
 <template>
   <section class="page-stack auth-page" :class="{ 'auth-registration': registering }">
     <header class="auth-toolbar">
-      <button v-if="registering" class="toolbar-icon back-button auth-back" type="button" :aria-label="l('返回', 'Back')" @click="back('login')">
-        <AppIcon name="chevron" />
-      </button>
-      <span v-else class="auth-brand"><span class="auth-logo"><MenuIcon name="brand-home" /></span><span>{{ t('brand') }}</span></span>
+      <span class="auth-brand"><span class="auth-logo"><MenuIcon name="brand-home" /></span><span>{{ t('brand') }}</span></span>
       <div class="auth-heading-actions">
         <button class="auth-language" type="button" :aria-label="t('language') + ' · ' + languageLabel" aria-haspopup="dialog" @click="emit('language')">
           <AppIcon name="globe" /><span>{{ languageLabel }}</span><AppIcon name="down" class="auth-language-chevron" />
