@@ -9,13 +9,39 @@ import illustration from './assets/announcement-megaphone.png'
 import { demo } from './demo-platform.js'
 import { api, server, signedIn } from './member-api.js'
 
-const { go, l, locale } = demo
+const { l, locale } = demo
 const storageKey = 'rental-dismissed-announcements'
 const queue = ref([])
 const pending = ref(false)
 const error = ref('')
 const active = computed(() => queue.value[0])
+const viewport = ref(null)
+const content = ref(null)
+const scrollThumb = ref(null)
 let loadVersion = 0
+
+function updateScrollThumb() {
+  if (!viewport.value) return
+  const { clientHeight, scrollHeight, scrollTop } = viewport.value
+  const travel = scrollHeight - clientHeight
+  if (travel <= 1 || !clientHeight) {
+    scrollThumb.value = null
+    return
+  }
+  const height = Math.min(clientHeight, Math.max(24, clientHeight ** 2 / scrollHeight))
+  const progress = Math.min(1, Math.max(0, scrollTop / travel))
+  scrollThumb.value = { height: height + 'px', top: progress * (clientHeight - height) + 'px' }
+}
+
+watch([viewport, content], ([view, body], _, onCleanup) => {
+  scrollThumb.value = null
+  if (!view || !body) return
+  const observer = new ResizeObserver(updateScrollThumb)
+  observer.observe(view)
+  observer.observe(body)
+  updateScrollThumb()
+  onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
 
 function guestDismissed() {
   try {
@@ -78,14 +104,18 @@ watch([signedIn, locale], ([member]) => load(member), { immediate: true })
       <span>{{ active.title }}</span>
     </template>
     <template #default="{ close: closeDialog }">
-      <div v-if="active.body_html" class="announcement-body article-rich-body" v-html="active.body_html"></div>
-      <p v-else class="announcement-body">{{ active.body }}</p>
-      <p class="announcement-support">
-        <span>{{ l('需要协助？', 'Need help?') }}</span>
-        <a href="#/support" @click.exact.prevent="close(); go('support')">
-          {{ l('联系客服', 'Contact support') }} <span aria-hidden="true">›</span>
-        </a>
-      </p>
+      <div class="announcement-scroll">
+        <div ref="viewport" class="announcement-viewport" :tabindex="scrollThumb ? 0 : undefined"
+          role="region" :aria-label="l('公告正文', 'Announcement content')" @scroll.passive="updateScrollThumb">
+          <div ref="content">
+            <div v-if="active.body_html" class="announcement-body article-rich-body" v-html="active.body_html"></div>
+            <p v-else class="announcement-body">{{ active.body }}</p>
+          </div>
+        </div>
+        <span v-if="scrollThumb" class="announcement-scroll-track" aria-hidden="true">
+          <span class="announcement-scroll-thumb" :style="scrollThumb"></span>
+        </span>
+      </div>
       <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
       <div class="announcement-actions">
         <button class="button button-primary" type="button" :disabled="pending" @click="closeDialog">
@@ -103,7 +133,9 @@ watch([signedIn, locale], ([member]) => load(member), { immediate: true })
 .announcement-popup {
   inset: 0;
   width: min(calc(100% - 32px), 340px);
-  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px);
+  height: min(500px, calc(100dvh - var(--safe-top) - var(--safe-bottom) - 24px));
+  max-height: none;
+  overflow: hidden;
   margin: auto;
   border-color: var(--neon-card-line);
   border-radius: 24px;
@@ -112,9 +144,10 @@ watch([signedIn, locale], ([member]) => load(member), { immediate: true })
   box-shadow: 0 24px 60px -12px rgb(0 0 0 / 64%);
 }
 .announcement-popup::backdrop { backdrop-filter: blur(6px); }
-.announcement-popup :deep(.sheet-body) { padding: 16px clamp(14px, 5vw, 20px) 12px; }
+.announcement-popup :deep(.sheet-body) { display: flex; flex-direction: column; height: 100%; padding: 16px clamp(14px, 5vw, 20px) 12px; }
 .announcement-popup :deep(.sheet-header) {
   position: relative;
+  flex: none;
   display: block;
   margin-block-end: 12px;
   padding: 2px 12px 0;
@@ -131,8 +164,29 @@ watch([signedIn, locale], ([member]) => load(member), { immediate: true })
   border-radius: 50%;
   background: transparent;
 }
+.announcement-popup :deep(.sheet-close:focus-visible) { outline: 2px solid var(--muted); outline-offset: -3px; }
 .announcement-popup :deep(.sheet-close .app-icon) { width: 16px; height: 16px; filter: var(--control-icon-filter); }
 .announcement-illustration { display: block; margin: 0 auto 2px; object-fit: contain; }
+.announcement-scroll { position: relative; flex: 1; min-height: 0; }
+.announcement-viewport {
+  height: 100%;
+  padding-right: 12px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.announcement-viewport::-webkit-scrollbar { display: none; }
+.announcement-scroll-track {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 99px;
+  background: var(--line);
+  pointer-events: none;
+}
+.announcement-scroll-thumb { position: absolute; right: 0; width: 100%; border-radius: inherit; background: var(--muted); }
 .announcement-body { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
 p.announcement-body { white-space: pre-wrap; }
 .announcement-body :deep(p + p), .announcement-body :deep(h2), .announcement-body :deep(h3) { margin-block: .65rem; }
@@ -141,24 +195,12 @@ p.announcement-body { white-space: pre-wrap; }
 .announcement-body :deep(ol li) { margin: 0; padding-inline-start: 4px; }
 .announcement-body :deep(ol li::marker) { color: var(--accent-text); font-weight: 800; }
 .announcement-body :deep(ol li > strong) { display: block; margin-block-end: 2px; color: var(--neon-ink); font-size: 14px; }
-.announcement-support {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 2px 10px;
-  margin-block-start: 14px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--subtle) 64%, transparent);
-  color: var(--muted);
-  font-size: 13px;
-}
-.announcement-support a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--accent-text); font-weight: 650; text-decoration: none; }
-.announcement-actions { display: grid; gap: 4px; margin-block-start: 14px; }
+.announcement-actions { display: grid; flex: none; gap: 4px; margin-block-start: 14px; }
 .announcement-actions .button { min-height: 48px; overflow-wrap: anywhere; }
 .announcement-hide { min-height: 44px; background: transparent; color: var(--muted); font-size: 13px; }
+@media (max-height: 420px) {
+  .announcement-illustration { height: 46px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .announcement-popup[open] { animation: announcement-open 220ms ease-out both; }
 }
