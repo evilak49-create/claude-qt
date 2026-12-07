@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import FormErrorCard from './FormErrorCard.vue'
 import OrderNumber from './OrderNumber.vue'
 import OrderNumberSearch from './OrderNumberSearch.vue'
 import DialogSheet from './DialogSheet.vue'
@@ -285,7 +286,7 @@ onUnmounted(() => clearInterval(poll))
             <button type="button" class="button button-primary full rental-cost-acknowledge" @click="close">{{ l('我知道了', 'Got it') }}</button>
           </template>
         </DialogSheet>
-        <form class="rental-application-form" @submit.prevent="submit">
+        <form class="rental-application-form" @submit.prevent="submit" @invalid.capture.prevent="error = $event.target.validationMessage">
           <fieldset :disabled="busy">
             <legend>{{ hosted ? l('托管账号出租', 'Hosted account rental') : l('账号资料', 'Account details') }}</legend>
             <template v-if="hosted">
@@ -311,7 +312,7 @@ onUnmounted(() => clearInterval(poll))
               </span>
             </div>
           </fieldset>
-          <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
+          <FormErrorCard v-if="error" :title="error" />
           <button class="button button-primary full" type="submit" :disabled="!canSubmit">
             {{ busy ? l('提交中…', 'Submitting…') : l('确认出租', 'Confirm rental') }}
           </button>

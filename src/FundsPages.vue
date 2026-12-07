@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import QRCode from 'qrcode'
 import AppIcon from './AppIcon.vue'
+import FormErrorCard from './FormErrorCard.vue'
 import OrderNumber from './OrderNumber.vue'
 import OrderNumberSearch from './OrderNumberSearch.vue'
 import DialogSheet from './DialogSheet.vue'
@@ -734,8 +735,8 @@ onUnmounted(() => {
           </div>
           <div class="withdraw-balance-line">
             <p>{{ t('balance') }} <strong>{{ money(balance) }}</strong> USD</p>
-            <p v-if="amountError" id="withdraw-amount-error" class="danger" role="alert">{{ amountError }}</p>
           </div>
+          <FormErrorCard v-if="amountError" id="withdraw-amount-error" :title="amountError" />
           <dl class="withdraw-amount-breakdown">
             <div><dt>{{ l('提现金额', 'Withdrawal amount') }}</dt><dd>{{ money(quote?.amount ?? 0) }}</dd></div>
             <div><dt>{{ l('手续费', 'Fee') }}</dt><dd>{{ money(quote?.fee ?? settings.fee) }} USD</dd></div>
@@ -748,7 +749,7 @@ onUnmounted(() => {
           </ul>
         </div>
 
-        <p v-if="!confirmation && error" class="inline-message danger" role="alert">{{ error }}</p>
+        <FormErrorCard v-if="!confirmation && error" :title="error" />
         <div class="withdraw-footer">
           <button class="button button-primary full" type="submit" :disabled="!amount || !!amountError || submitting || !settings.enabled">
             {{ submitting ? l('正在核对…', 'Checking…') : l('下一步', 'Continue') }}
@@ -764,16 +765,16 @@ onUnmounted(() => {
           <div class="withdraw-password-field" dir="ltr">
             <input ref="paymentPasswordInput" :value="paymentPassword" type="password" inputmode="numeric"
               autocomplete="off" :aria-label="l('六位数字支付密码', 'Six-digit payment password')"
-              :aria-describedby="withdrawalRetrySeconds ? 'withdraw-password-retry' : 'withdraw-password-hint'"
+              :aria-describedby="withdrawalRetrySeconds ? 'withdraw-password-retry' : error ? 'withdraw-password-hint withdraw-password-error' : 'withdraw-password-hint'"
               :aria-invalid="!!error" :disabled="submitting || !!withdrawalRetrySeconds" @input="inputPaymentPassword" />
             <span v-for="slot in 6" :key="slot" aria-hidden="true"
               :class="{ 'is-next': slot === paymentPassword.length + 1 }">{{ slot <= paymentPassword.length ? '●' : '' }}</span>
           </div>
           <p v-if="submitting" role="status">{{ l('提交中…', 'Submitting…') }}</p>
-          <p v-if="withdrawalRetrySeconds" id="withdraw-password-retry" class="inline-message danger">
-            {{ l('请在 {seconds} 秒后重试。', 'Try again in {seconds} seconds.', { seconds: withdrawalRetrySeconds }) }}
-          </p>
-          <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
+          <FormErrorCard v-if="withdrawalRetrySeconds" id="withdraw-password-retry" :announce="false"
+            :title="l('暂时无法提交提现', 'Withdrawal temporarily unavailable')"
+            :detail="l('请在 {seconds} 秒后重试。', 'Try again in {seconds} seconds.', { seconds: withdrawalRetrySeconds })" />
+          <FormErrorCard v-if="error" id="withdraw-password-error" :title="error" />
         </div>
         <template v-else>
         <dl class="withdraw-confirmation-receipt">
@@ -787,7 +788,7 @@ onUnmounted(() => {
           <div><dt>{{ l('单笔手续费', 'Fee') }}</dt><dd>{{ money(confirmation.fee) }} USD</dd></div>
           <div class="withdraw-confirmation-debit"><dt>{{ l('总扣款', 'Total debit') }}</dt><dd>{{ money(live ? quote.amount : quote.amount + confirmation.fee) }} USD</dd></div>
         </dl>
-        <p v-if="error || amountError" class="inline-message danger" role="alert">{{ error || amountError }}</p>
+        <FormErrorCard v-if="error || amountError" :title="error || amountError" />
         <button class="button button-primary full" type="button" :disabled="submitting || !confirmation.address || (live ? !confirmation.canSubmit : !!amountError)" @click="confirmWithdrawal">
           {{ l('确认提现', 'Confirm withdrawal') }}
         </button>

@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/min'
 import AppIcon from './AppIcon.vue'
+import FormErrorCard from './FormErrorCard.vue'
 import DialogSheet from './DialogSheet.vue'
 import MenuIcon from './MenuIcon.vue'
 import { member } from './demo-data.js'
@@ -279,22 +280,17 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
                 <span v-if="captcha" class="auth-captcha-refresh" aria-hidden="true">↻</span>
               </button>
             </div>
-            <p v-if="captchaError" class="auth-form-error" role="status">{{ captchaError }}</p>
+            <FormErrorCard v-if="captchaError" :title="captchaError" />
           </template>
           <template v-else>
-            <div v-if="invalidCredentials" class="auth-credential-alert">
-              <span class="auth-credential-icon" aria-hidden="true">!</span>
-              <div>
-                <div id="auth-credential-error" role="alert">
-                  <strong>{{ l(credentialError, 'Incorrect phone number or password') }}</strong>
-                  <p>{{ l('请检查手机号码和国家区号，再重新输入密码。', 'Check your phone number and country code, then re-enter your password.') }}</p>
-                </div>
-                <button type="button" class="text-button auth-credential-help" @click="go('support')">{{ l('忘记密码？', 'Forgot password?') }}</button>
-              </div>
-            </div>
+            <FormErrorCard v-if="invalidCredentials" id="auth-credential-error"
+              :title="l(credentialError, 'Incorrect phone number or password')"
+              :detail="l('请检查手机号码和国家区号，再重新输入密码。', 'Check your phone number and country code, then re-enter your password.')">
+              <button type="button" class="text-button auth-credential-help" @click="go('support')">{{ l('忘记密码？', 'Forgot password?') }}</button>
+            </FormErrorCard>
             <template v-else>
               <button type="button" class="text-button auth-forgot" @click="go('support')">{{ l('忘记密码？', 'Forgot password?') }}</button>
-              <p v-if="error" class="auth-form-error" role="alert">{{ error }}</p>
+              <FormErrorCard v-if="error" :title="error" />
             </template>
             <button class="button button-primary full" type="submit" :disabled="pending || !ready">
               {{ pending ? l('提交中…', 'Submitting…') : l('登录', 'Sign in') }}
@@ -323,7 +319,7 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
               <input v-model="form.invite" :placeholder="l('输入邀请码', 'Enter an invite code')" maxlength="24" autocomplete="off" />
             </label>
           </div>
-          <p v-if="error" class="auth-form-error" role="alert">{{ error }}</p>
+          <FormErrorCard v-if="error" :title="error" />
           <button class="button button-primary full" type="submit" :disabled="pending || !ready">
             {{ pending ? l('提交中…', 'Submitting…') : l('注册', 'Register') }}
           </button>

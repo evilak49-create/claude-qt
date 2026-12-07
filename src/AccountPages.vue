@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import FormErrorCard from './FormErrorCard.vue'
 import AppearanceButton from './AppearanceButton.vue'
 import DialogSheet from './DialogSheet.vue'
 import AvatarPicker from './AvatarPicker.vue'
@@ -52,6 +53,10 @@ const passwordRules = computed(() => {
   ]
 })
 const passwordsMatch = computed(() => passwords.next === passwords.confirmation)
+const unmetPasswordRule = computed(() => {
+  if (!passwords.current || !passwords.next || !passwords.confirmation) return ''
+  return passwordRules.value.find(({ ok }) => !ok)?.label ?? ''
+})
 const passwordStrength = computed(() => {
   if (isPaymentPassword.value || !passwords.next) return 0
   if (!passwordRules.value[0].ok || !passwordRules.value[1].ok) return 1
@@ -409,7 +414,7 @@ async function clearCache() {
               </div>
               <div class="password-input">
                 <input id="current-login-password" v-model="passwords.current" :type="passwordVisible.current ? 'text' : 'password'"
-                  autocomplete="current-password" :placeholder="l('输入当前密码', 'Enter current password')" :aria-invalid="invalidCurrent" :disabled="pending" required />
+                  autocomplete="current-password" :placeholder="l('输入当前密码', 'Enter current password')" :aria-invalid="invalidCurrent" :aria-describedby="invalidCurrent ? 'account-password-error' : undefined" :disabled="pending" required />
                 <button type="button" :aria-label="passwordVisible.current ? l('隐藏当前密码', 'Hide current password') : l('显示当前密码', 'Show current password')" @click="passwordVisible.current = !passwordVisible.current">
                   <AppIcon :name="passwordVisible.current ? 'balance-hidden' : 'balance-visible'" />
                 </button>
@@ -453,12 +458,14 @@ async function clearCache() {
                 </button>
               </div>
             </div>
-            <p v-if="passwords.confirmation" class="password-match" :class="{ matched: passwordsMatch }" role="status">
-              <AppIcon :name="passwordsMatch ? 'check' : 'close'" />{{ passwordsMatch ? l('两次输入一致', 'Passwords match') : l('两次输入的新密码不一致', 'The new passwords do not match') }}
+            <FormErrorCard v-if="unmetPasswordRule" :title="l('新密码不符合要求', 'The new password does not meet the requirements')" :detail="unmetPasswordRule" />
+            <FormErrorCard v-else-if="passwords.confirmation && !passwordsMatch" :title="l('两次输入的新密码不一致', 'The new passwords do not match')" />
+            <p v-else-if="passwords.confirmation" class="password-match" role="status">
+              <AppIcon name="check" />{{ l('两次输入一致', 'Passwords match') }}
             </p>
           </div>
         </section>
-        <p v-if="error" class="password-error" role="alert"><AppIcon name="info" />{{ error }}</p>
+        <FormErrorCard v-if="error" id="account-password-error" :title="error" />
         <button type="submit" class="button button-primary full" :disabled="!canSavePassword">{{ pending ? l('保存中…', 'Saving…') : isPaymentPassword ? l('保存支付密码', 'Save payment password') : l('保存新密码', 'Save new password') }}</button>
       </form>
       <p v-if="!live && !state.passwordDigest" class="password-demo-tip"><AppIcon name="info" />{{ l('初始测试密码', 'Initial test password') }} <strong>{{ defaultPassword }}</strong></p>

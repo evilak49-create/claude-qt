@@ -215,32 +215,6 @@
 .auth-telegram { background: #167fb4; }
 .auth-whatsapp { background: #168443; }
 .auth-form .auth-forgot { justify-self: end; min-height: 36px; margin-block: -6px; color: var(--muted); font-size: 12px; }
-.auth-credential-alert {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--danger) 32%, var(--danger-surface));
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--danger-surface) 72%, var(--surface));
-  overflow-wrap: anywhere;
-}
-.auth-credential-icon {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  margin-block-start: 2px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  color: var(--danger);
-  font-size: 12px;
-  font-weight: 750;
-  line-height: 1;
-}
-.auth-credential-alert strong { display: block; color: var(--danger); font-size: 14px; }
-.auth-credential-alert p { margin-block-start: 3px; color: var(--muted); font-size: 13px; line-height: 1.5; }
-.auth-credential-alert .auth-credential-help { min-height: 44px; padding: 0; color: var(--accent-text); text-align: start; font-size: 13px; font-weight: 700; }
-.auth-form-error { color: var(--danger); font-size: 13px; }
+.auth-form .auth-credential-help { min-height: 44px; padding: 0; color: var(--accent-text); text-align: start; font-size: 13px; font-weight: 700; }
 .auth-demo-note, .auth-switch { color: var(--muted); font-size: 13px; }
 .auth-switch { text-align: center; }
