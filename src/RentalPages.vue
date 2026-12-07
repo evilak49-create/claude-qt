@@ -126,7 +126,11 @@ function searchRecords(number) {
 }
 const snapshot = () => ({ daily: project.value.daily, days: project.value.days, terms: project.value.terms?.version ?? 0 })
 const draftKey = computed(() => hosted.value ? 'hosted/' + route.value.id : project.value.id)
-const draft = computed(() => drafts.rental[draftKey.value] ??= { values: {}, agreed: false, quote: snapshot() })
+const draft = computed(() => {
+  const key = draftKey.value
+  drafts.rental[key] ??= { values: {}, agreed: false, quote: snapshot() }
+  return drafts.rental[key]
+})
 const result = ref(null)
 const error = ref('')
 const busy = ref(false)
@@ -134,8 +138,14 @@ const costInfoOpen = ref(false)
 const feeNotice = computed(() => l('提交出租申请时，{policy}。', 'When you submit a rental application, {policy}.').split('{policy}'))
 const tutorialId = computed(() => encodeURIComponent(project.value?.tutorialSlug || ''))
 const identity = requestIdentity()
-const mailboxApplication = computed(() => !hosted.value && Boolean(project.value?.mailboxApplication))
-const mailboxEmail = computed(() => mailboxApplication.value ? (draft.value.values.email ?? '').trim().toLowerCase() : '')
+const mailboxConfigured = computed(() => !hosted.value && Boolean(project.value?.mailboxApplication))
+const mailboxField = computed(() => {
+  if (!live || hosted.value || !project.value) return ''
+  if (mailboxConfigured.value) return 'email'
+  return fields.value.find(({ type }) => type === 'email')?.key
+    ?? fields.value.find(({ key, type }) => key === 'account' && type === 'text')?.key ?? ''
+})
+const mailboxEmail = computed(() => mailboxField.value ? (draft.value.values[mailboxField.value] ?? '').trim().toLowerCase() : '')
 const mailboxProvider = computed(() => {
   if (!/^[^\s@]+@[^\s@]+$/.test(mailboxEmail.value)) return ''
   const domain = mailboxEmail.value.split('@')[1]
@@ -143,6 +153,7 @@ const mailboxProvider = computed(() => {
   if (['outlook.com', 'hotmail.com', 'live.com', 'msn.com'].includes(domain)) return 'outlook'
   return 'unsupported'
 })
+const mailboxApplication = computed(() => mailboxConfigured.value || ['gmail', 'outlook'].includes(mailboxProvider.value))
 const appPassword = ref('')
 const outlookEmail = ref('')
 const authorizationBusy = ref(false)
@@ -172,8 +183,8 @@ async function authorizeOutlook() {
   }
 }
 
-watch([mailboxApplication, () => project.value?.id], async ([enabled, id]) => {
-  if (!enabled || !id) return
+watch([mailboxField, () => project.value?.id], async ([field, id]) => {
+  if (!field || !id) return
   const url = new URL(location.href)
   const outcome = url.searchParams.get('rental_outlook')
   if (!outcome) return
@@ -183,7 +194,7 @@ watch([mailboxApplication, () => project.value?.id], async ([enabled, id]) => {
     const saved = JSON.parse(sessionStorage.getItem(oauthDraftKey))
     sessionStorage.removeItem(oauthDraftKey)
     if (saved?.project !== id) return
-    draft.value.values.email = saved.email
+    draft.value.values[field] = saved.email
     draft.value.quote = saved.quote
     draft.value.agreed = saved.agreed
     if (outcome !== 'success') throw new Error()
@@ -241,6 +252,7 @@ async function submit() {
     const body = {
       project_id: Number(project.value.id), daily_cents: Math.round(draft.value.quote.daily * 100), days: draft.value.quote.days,
       terms_version: draft.value.quote.terms, terms_accepted: true, account_data: values,
+      ...(mailboxApplication.value ? { mailbox_submission: true } : {}),
     }
     try {
       result.value = liveRentalRecord(await api('rentals/applications', { method: 'POST', body, requestId: identity.get(body) }))
@@ -356,11 +368,21 @@ onUnmounted(() => clearInterval(poll))
                 <span>{{ field.label }}</span><span class="rental-masked-value" aria-hidden="true">••••••••••••</span>
               </div>
             </template>
-            <template v-else-if="mailboxApplication">
-              <label class="rental-application-field">
+            <template v-else>
+              <label v-if="mailboxConfigured" class="rental-application-field">
                 <span>{{ l('邮箱', 'Email') }}</span>
                 <input v-model.trim="draft.values.email" type="email" autocomplete="email" required maxlength="254">
               </label>
+              <template v-else>
+                <label v-for="field in fields" v-show="!mailboxApplication || field.key === mailboxField" :key="field.key" class="rental-application-field">
+                  <span>{{ field.label }} <span v-if="field.required" class="rental-required" aria-hidden="true">*</span><small v-else>{{ l('（选填）', '(optional)') }}</small></span>
+                  <textarea v-if="field.type === 'textarea'" v-model="draft.values[field.key]" :placeholder="fieldHint(field)"
+                    :required="field.required && !mailboxApplication" maxlength="2000" rows="3" />
+                  <input v-else v-model="draft.values[field.key]" :placeholder="fieldHint(field)"
+                    :type="['email', 'password'].includes(field.type) ? field.type : 'text'" :inputmode="field.type === 'number' ? 'decimal' : undefined"
+                    :required="field.required && (!mailboxApplication || field.key === mailboxField)" maxlength="255" autocomplete="off" />
+                </label>
+              </template>
               <template v-if="mailboxProvider === 'gmail'">
                 <label class="rental-application-field">
                   <span>{{ l('应用专用密码', 'App password') }}</span>
@@ -377,17 +399,8 @@ onUnmounted(() => clearInterval(poll))
                 </button>
                 <small v-if="!project.outlookAuthorization">{{ l('Outlook 授权暂未开放。', 'Outlook authorization is not available yet.') }}</small>
               </template>
-              <small v-else-if="mailboxProvider === 'unsupported'">{{ l('请使用 Gmail 或 Outlook 邮箱。', 'Use a Gmail or Outlook email address.') }}</small>
-              <small>{{ l('提交后，平台会读取本项目官方发件域名的邮件，用于订阅审核和账号管理。', 'The site reads mail from this project’s official domain to verify subscriptions and manage rentals.') }}</small>
-            </template>
-            <template v-else>
-              <label v-for="field in fields" :key="field.key" class="rental-application-field">
-              <span>{{ field.label }} <span v-if="field.required" class="rental-required" aria-hidden="true">*</span><small v-else>{{ l('（选填）', '(optional)') }}</small></span>
-              <textarea v-if="field.type === 'textarea'" v-model="draft.values[field.key]" :placeholder="fieldHint(field)" :required="field.required" maxlength="2000" rows="3" />
-              <input v-else v-model="draft.values[field.key]" :placeholder="fieldHint(field)"
-                :type="['email', 'password'].includes(field.type) ? field.type : 'text'" :inputmode="field.type === 'number' ? 'decimal' : undefined"
-                :required="field.required" maxlength="255" autocomplete="off" />
-              </label>
+              <small v-else-if="mailboxConfigured && mailboxProvider === 'unsupported'">{{ l('请使用 Gmail 或 Outlook 邮箱。', 'Use a Gmail or Outlook email address.') }}</small>
+              <small v-if="mailboxApplication">{{ l('提交后，平台会读取本项目官方发件域名的邮件，用于订阅审核和账号管理。', 'The site reads mail from this project’s official domain to verify subscriptions and manage rentals.') }}</small>
             </template>
             <div class="rental-terms-row">
               <input id="accept-rental-terms" v-model="draft.agreed" type="checkbox" aria-labelledby="rental-terms-consent" required />
