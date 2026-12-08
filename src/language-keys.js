@@ -249,6 +249,7 @@ export const languageKeys = {
   "下一页": "common.next",
   "待审核": "rental.pendingReview",
   "出租中\nActive": "rental.active",
+  "暂停中\nPaused": "rental.paused",
   "已到期": "rental.expired",
   "审核未通过": "rental.rejected",
   "未开始": "contest.upcoming",

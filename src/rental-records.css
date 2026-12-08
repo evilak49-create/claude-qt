@@ -5,7 +5,7 @@
 
 .rental-record-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
 }
 .rental-record-tabs button {
@@ -27,6 +27,7 @@
 }
 .rental-record-tabs button span { font-size: 10px; font-variant-numeric: tabular-nums; }
 .rental-record-tabs button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; }
+@media (max-width: 430px) { .rental-record-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .rental-record-summary dd { text-align: start; }
 .rental-record-summary > div:first-child dd { color: var(--accent-text); }
 
@@ -61,6 +62,7 @@
 }
 .rental-record-status::before { flex: 0 0 5px; height: 5px; border-radius: 50%; background: currentColor; content: ""; }
 .rental-record-status[data-status="active"] { background: var(--positive-surface); color: var(--positive); }
+.rental-record-status[data-status="paused"] { background: var(--secondary-surface); color: var(--muted); }
 .rental-record-status[data-status="pending"] { background: var(--secondary-surface); color: var(--rental-review, #9ec6ff); }
 :root[data-appearance="light"] .rental-record-status[data-status="pending"] { --rental-review: #27549e; }
 .rental-record-status[data-status="rejected"] { background: var(--danger-surface); color: var(--danger); }

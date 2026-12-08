@@ -238,9 +238,11 @@ export const liveRental = (project) => ({
   description: project.description,
 })
 export const liveRentalRecord = (record) => ({
-  id: String(record.id), project: String(record.project_id), name: textPair(record.name), status: record.status === 'expired' ? 'ended' : record.status,
+  id: String(record.id), project: String(record.project_id), name: textPair(record.name),
+  status: record.status === 'active' && record.commission_paused ? 'paused' : (record.status === 'expired' ? 'ended' : record.status),
   order_no: record.order_no,
   daily: record.daily_cents / 100, days: record.days, time: Date.parse(record.created_at), reason: [record.review_reason, record.review_reason],
-  elapsed: record.paid_days, received: record.received_cents, expiresAt: record.expires_at ? Date.parse(record.expires_at) : null,
+  elapsed: record.paid_days, processed: record.processed_days, received: record.received_cents,
+  expiresAt: record.expires_at ? Date.parse(record.expires_at) : null,
   iconUrl: assetUrl(record.icon_url),
 })

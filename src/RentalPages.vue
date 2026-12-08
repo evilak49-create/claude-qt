@@ -70,12 +70,14 @@ const localRangeRecords = computed(() => {
 })
 const records = computed(() => live ? recordResponse.value?.records ?? [] : localRangeRecords.value
   .filter((record) => !recordFilter.value || record.status === recordFilter.value))
-const status = { pending: ['审核中', 'In review'], active: ['出租中', 'Active'], ended: ['已到期', 'Expired'], rejected: ['审核未通过', 'Rejected'], cancelled: ['已取消', 'Cancelled'] }
+const status = { pending: ['审核中', 'In review'], active: ['出租中', 'Active'], paused: ['暂停中', 'Paused'], ended: ['已到期', 'Expired'], rejected: ['审核未通过', 'Rejected'], cancelled: ['已取消', 'Cancelled'] }
 const filters = [
-  ['', '全部', 'All'], ['active', '出租中', 'Active'], ['pending', '审核中', 'In review'],
+  ['', '全部', 'All'], ['active', '出租中', 'Active'], ['paused', ...status.paused], ['pending', '审核中', 'In review'],
   ['ended', '已到期', 'Expired'], ['rejected', '未通过', 'Rejected'],
 ]
 const settledDays = (record) => Math.min(record.days, Math.max(0, record.elapsed ?? (record.status === 'ended' ? record.days : 0)))
+const progressDays = (record) => Math.min(record.days, Math.max(0, record.processed ?? settledDays(record)))
+const hasPayoutProgress = (record) => ['active', 'paused', 'ended', 'cancelled'].includes(record.status)
 const received = (record) => record.received ?? settledDays(record) * Math.round(record.daily * 100)
 const summary = computed(() => {
   if (live) {
@@ -89,7 +91,7 @@ const summary = computed(() => {
   for (const record of localRangeRecords.value) {
     totals.counts[record.status] = (totals.counts[record.status] ?? 0) + 1
     if (record.status === 'active') totals.active_daily_cents += Math.round(record.daily * 100)
-    if (['active', 'ended'].includes(record.status)) totals.received_cents += received(record)
+    if (hasPayoutProgress(record)) totals.received_cents += received(record)
   }
   return totals
 })
@@ -302,7 +304,11 @@ async function focusRecord() {
 }
 watch(remote.data, focusRecord)
 onMounted(() => {
-  if (live && locale.value !== 'zh-CN' && (application.value || route.value.name === 'terms' || hasGuideArticle.value)) {
+  if (live && route.value.name === 'rental-records') {
+    poll = setInterval(() => {
+      if (route.value.name === 'rental-records' && !document.hidden && !remote.busy.value) remote.reload()
+    }, 20000)
+  } else if (live && locale.value !== 'zh-CN' && (application.value || route.value.name === 'terms' || hasGuideArticle.value)) {
     poll = setInterval(remote.reload, 12000)
   }
   focusRecord()
@@ -500,12 +506,12 @@ onUnmounted(() => clearInterval(poll))
         <dl class="rental-record-stats">
           <div><dt>{{ t('daily') }}</dt><dd>{{ dollars(record.daily) }}</dd></div>
           <div><dt>{{ t('days') }}</dt><dd>{{ record.days }} <small>{{ t('unit') }}</small></dd></div>
-          <div><dt>{{ l('已获收益', 'Earnings received') }}</dt><dd :class="{ 'is-earned': received(record) > 0 }">{{ ['active', 'ended', 'cancelled'].includes(record.status) ? money(received(record)) : '—' }}</dd></div>
+          <div><dt>{{ l('已获收益', 'Earnings received') }}</dt><dd :class="{ 'is-earned': received(record) > 0 }">{{ hasPayoutProgress(record) ? money(received(record)) : '—' }}</dd></div>
         </dl>
-        <div v-if="['active', 'ended', 'cancelled'].includes(record.status)" class="rental-record-progress" :class="{ 'is-ended': record.status !== 'active' }">
-          <progress :value="settledDays(record)" :max="record.days" :aria-label="l('已结算天数', 'Days settled')"></progress>
+        <div v-if="hasPayoutProgress(record)" class="rental-record-progress" :class="{ 'is-ended': record.status !== 'active' }">
+          <progress :value="progressDays(record)" :max="record.days" :aria-label="l('已结算天数', 'Days settled')"></progress>
           <div>
-            <span>{{ l('已结算', 'Settled') }} <strong>{{ settledDays(record) }} / {{ record.days }}</strong> {{ t('unit') }}</span>
+            <span>{{ l('已结算', 'Settled') }} <strong>{{ progressDays(record) }} / {{ record.days }}</strong> {{ t('unit') }}</span>
             <span v-if="record.status !== 'cancelled' && expiry(record)">{{ expiryFormat.format(expiry(record)) }} {{ record.status === 'ended' ? l('已到期', 'expired') : l('预计到期', 'expected expiry') }}</span>
           </div>
         </div>
