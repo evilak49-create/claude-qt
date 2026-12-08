@@ -17,7 +17,7 @@ export const navigation = [
 ]
 
 export const copy = {
-  brand: ['1566.AI', '1566.AI'],
+  brand: ['3652.AI', '3652.AI'],
   language: ['语言', 'Language'],
   balance: ['可用余额', 'Available balance'],
   deposit: ['充值', 'Deposit'],
