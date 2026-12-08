@@ -53,7 +53,7 @@ const l = (zh, en, variables) => {
   return variables ? text.replace(/\{([a-zA-Z]+)\}/g, (match, name) => variables[name] ?? match) : text
 }
 const local = ([zh, en]) => zh === en ? zh : l(zh, en)
-const t = (key) => (live && server.languagePack[key]) || local(copy[key])
+const t = (key) => (key !== 'brand' && live && server.languagePack[key]) || local(copy[key])
 const balance = computed(() => live ? server.balance : state.balance)
 const authenticated = computed(() => live ? signedIn.value : state.signedIn)
 watch(locale, (value) => {

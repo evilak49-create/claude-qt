@@ -13,19 +13,9 @@
   justify-content: space-between;
   gap: 8px;
 }
-.auth-brand { display: flex; min-height: 44px; align-items: center; gap: 8px; border-radius: 10px; color: inherit; font-weight: 700; text-decoration: none; }
+.auth-brand { display: flex; min-width: 0; min-height: 44px; align-items: center; border-radius: 10px; }
 .auth-brand:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 .auth-heading { display: grid; min-width: 0; gap: 6px; padding-block: 2px; }
-.auth-logo {
-  --menu-icon-size: 21px;
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--on-accent);
-}
 .auth-heading h1 { font-size: clamp(21px, 6.5vw, 27px); line-height: 1.15; font-weight: 750; overflow-wrap: anywhere; }
 .auth-heading p { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .auth-heading-actions { display: flex; min-width: 0; align-items: center; gap: 6px; }

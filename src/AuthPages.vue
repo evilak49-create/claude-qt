@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { getCountries, getCountryCallingCode, parsePhoneNumberFromString } from 'libphonenumber-js/min'
 import AppIcon from './AppIcon.vue'
+import BrandWordmark from './BrandWordmark.vue'
 import FormErrorCard from './FormErrorCard.vue'
 import DialogSheet from './DialogSheet.vue'
 import MenuIcon from './MenuIcon.vue'
@@ -224,7 +225,7 @@ onMounted(() => { if (registering.value) refreshCaptcha() })
 <template>
   <section class="page-stack auth-page" :class="{ 'auth-registration': registering }">
     <header class="auth-toolbar">
-      <a class="auth-brand" :href="homeUrl.href" :aria-label="t('brand') + ' · ' + t('home')"><span class="auth-logo"><MenuIcon name="brand-home" /></span><span>{{ t('brand') }}</span></a>
+      <a class="auth-brand" :href="homeUrl.href" :aria-label="t('brand') + ' · ' + t('home')"><BrandWordmark /></a>
       <div class="auth-heading-actions">
         <button class="auth-language" type="button" :aria-label="t('language') + ' · ' + languageLabel" aria-haspopup="dialog" @click="emit('language')">
           <AppIcon name="globe" /><span>{{ languageLabel }}</span><AppIcon name="down" class="auth-language-chevron" />

@@ -26,19 +26,10 @@
   content: "";
 }
 
-.about-brand-icon.menu-icon-tile {
-  --menu-icon-size: 34px;
-  display: grid;
-  width: 64px;
-  height: 64px;
-  place-items: center;
-  border-radius: 19px;
-}
-
 .about-link { grid-template-columns: 36px minmax(0, 1fr) 16px; }
 .about-link .profile-menu-icon { --menu-icon-size: 19px; width: 36px; height: 36px; border-radius: 11px; }
 .about-link .profile-menu-arrow { width: 16px; height: 16px; }
-.about-hero h2 { font-size: 22px; font-weight: 730; overflow-wrap: anywhere; }
+.about-hero .brand-wordmark { width: 172px; margin: 0 auto 9px; }
 .about-hero p { margin-top: 3px; color: var(--muted); font-size: 13px; }
 
 .about-description {

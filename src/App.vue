@@ -1,6 +1,7 @@
 <script setup>
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import BrandWordmark from './BrandWordmark.vue'
 import AnnouncementPopups from './AnnouncementPopups.vue'
 import DialogSheet from './DialogSheet.vue'
 import LoadState from './LoadState.vue'
@@ -203,10 +204,9 @@ onUnmounted(() => clearInterval(poll))
   <AnnouncementPopups v-if="live && route.name === 'home'" />
   <header v-if="route.name === 'home'" class="topbar">
     <div class="topbar-inner frame">
-      <button class="brand" type="button" :aria-label="t('home')" @click="go('home')">
-        <span class="brand-mark"><AppIcon name="logo" /></span>
+      <button class="brand" type="button" :aria-label="t('brand') + ' · ' + t('home')" @click="go('home')">
+        <BrandWordmark />
       </button>
-      <span class="brand-title">{{ t('brand') }}</span>
       <div class="topbar-actions">
         <button class="language-button home-toolbar-icon" type="button" :aria-label="t('language')" :title="t('language')" aria-haspopup="dialog" @click="languageOpen = true">
           <AppIcon name="globe" />

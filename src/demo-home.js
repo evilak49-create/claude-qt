@@ -17,7 +17,7 @@ export const navigation = [
 ]
 
 export const copy = {
-  brand: ['租赁网', 'RentHub'],
+  brand: ['1566.AI', '1566.AI'],
   language: ['语言', 'Language'],
   balance: ['可用余额', 'Available balance'],
   deposit: ['充值', 'Deposit'],

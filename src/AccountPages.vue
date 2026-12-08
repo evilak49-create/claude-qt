@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import BrandWordmark from './BrandWordmark.vue'
 import FormErrorCard from './FormErrorCard.vue'
 import AppearanceButton from './AppearanceButton.vue'
 import DialogSheet from './DialogSheet.vue'
@@ -321,9 +322,8 @@ async function clearCache() {
     <template v-else-if="route.name === 'about'">
       <PageTitle class="about-toolbar" :title="l('关于我们', 'About us')" fallback="profile" />
       <section class="about-hero" aria-labelledby="about-brand">
-        <span class="about-brand-icon menu-icon-tile" data-tone="lime"><MenuIcon name="brand-home" /></span>
         <div>
-          <h2 id="about-brand">{{ t('brand') }}</h2>
+          <h2 id="about-brand" :aria-label="t('brand')"><BrandWordmark /></h2>
           <p>{{ l('账号出租 · 商城 · 收益明细', 'Account rentals · Shop · Earnings') }}</p>
         </div>
       </section>
