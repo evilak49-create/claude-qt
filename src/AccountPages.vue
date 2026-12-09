@@ -310,13 +310,29 @@ async function clearCache() {
       <button class="button button-secondary full profile-sign-out" type="button" @click="error = ''; loggingOut = true">
         {{ l('退出账号', 'Sign out') }}
       </button>
-      <DialogSheet v-if="loggingOut" :title="l('退出账号', 'Sign out')" :dismissible="!pending" @close="loggingOut = false">
-        <p>{{ l('确定要退出当前账号吗？', 'Sign out of this account?') }}</p>
-        <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
-        <div class="action-row">
-          <button class="button button-secondary" type="button" :disabled="pending" @click="loggingOut = false">{{ l('取消', 'Cancel') }}</button>
-          <button class="button button-primary" type="button" :disabled="pending" @click="logout">{{ l('确认退出', 'Sign out') }}</button>
-        </div>
+      <DialogSheet v-if="loggingOut" class="profile-logout-sheet" :title="l('退出账号', 'Sign out')" :dismissible="!pending" @close="loggingOut = false">
+        <template #heading>
+          <span class="profile-logout-grip" aria-hidden="true"></span>
+          <span class="profile-logout-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m15 17 5-5-5-5M20 12H9m0-7H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3" />
+            </svg>
+          </span>
+          {{ l('退出账号', 'Sign out') }}
+        </template>
+        <template #default="{ close }">
+          <p class="profile-logout-description">
+            {{ l('确定要退出当前账号吗？', 'Sign out of this account?') }}<br>
+            {{ l('退出后需重新登录才能查看收益。', 'Sign in again to view your earnings.') }}
+          </p>
+          <p v-if="error" class="inline-message danger" role="alert">{{ error }}</p>
+          <div class="profile-logout-actions">
+            <button class="button button-secondary" type="button" :disabled="pending" autofocus @click="close">{{ l('取消', 'Cancel') }}</button>
+            <button class="button profile-logout-confirm" type="button" :disabled="pending" @click="logout">
+              {{ pending ? l('退出中…', 'Signing out…') : l('确认退出', 'Sign out') }}
+            </button>
+          </div>
+        </template>
       </DialogSheet>
     </template>
     <template v-else-if="route.name === 'about'">
