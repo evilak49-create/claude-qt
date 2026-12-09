@@ -6,12 +6,14 @@ export const eggSmashMs = 1040
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import { createEggCrackSound } from './egg-crack-sound.js'
 import { demo } from './demo-platform.js'
 
 const props = defineProps({
   round: { type: Object, required: true },
   winners: { type: Array, required: true },
   hitting: Boolean,
+  smashing: Boolean,
   canInvite: Boolean,
   creditedCents: { type: Number, default: 0 },
   lastAward: { type: Number, default: null },
@@ -19,6 +21,7 @@ const props = defineProps({
 defineEmits(['smash', 'invite', 'withdraw'])
 
 const { clock, l, money } = demo
+const crackSound = createEggCrackSound()
 const game = ref(null)
 const eggShell = ref(null)
 const totalAmount = ref(null)
@@ -97,8 +100,11 @@ function animateReward({ reward, progress, credited }, previous) {
   })
 }
 
-onBeforeUnmount(clearRewardVisuals)
-defineExpose({ animateReward, clearRewardVisuals })
+onBeforeUnmount(() => {
+  clearRewardVisuals()
+  crackSound.close()
+})
+defineExpose({ animateReward, clearRewardVisuals, prepareCrackSound: crackSound.prepare })
 </script>
 
 <template>
@@ -114,17 +120,17 @@ defineExpose({ animateReward, clearRewardVisuals })
       </div>
     </div>
 
-    <div class="egg-game-stage" :class="{ 'egg-smashing': hitting }" :style="{ '--egg-smash-duration': eggSmashMs + 'ms' }">
+    <div class="egg-game-stage" :class="{ 'egg-smashing': smashing }" :style="{ '--egg-smash-duration': eggSmashMs + 'ms' }">
       <button ref="eggShell" class="egg-game-shell" type="button" :aria-label="hitting ? l('正在砸蛋…', 'Cracking…') : l('砸开金蛋', 'Smash the golden egg')"
         :aria-disabled="hitting || undefined" :aria-haspopup="!round.chances ? 'dialog' : undefined" @click="$emit('smash')">
         <AppIcon name="egg" class="egg-shell-intact" />
-        <template v-if="hitting">
+        <template v-if="smashing">
           <AppIcon name="egg" class="egg-shell-piece egg-shell-left" />
           <AppIcon name="egg" class="egg-shell-piece egg-shell-right" />
         </template>
       </button>
       <AppIcon name="hammer" class="egg-game-hammer" />
-      <div v-if="hitting" class="egg-game-impact" aria-hidden="true"><i v-for="index in 8" :key="index" :style="{ '--ray': (index * 45) + 'deg' }"></i></div>
+      <div v-if="smashing" class="egg-game-impact" aria-hidden="true"><i v-for="index in 8" :key="index" :style="{ '--ray': (index * 45) + 'deg' }"></i></div>
     </div>
     <span v-if="rewardFlight" class="egg-reward-flight" :style="rewardFlight.style" aria-hidden="true">+{{ money(rewardFlight.reward) }}</span>
 

@@ -126,6 +126,7 @@ const egg = computed(() => live ? payload.value?.round : {
 })
 const shareUrl = computed(() => live ? payload.value?.invite_url || inviteUrl.value : inviteUrl.value)
 const hitting = ref(false)
+const eggSmashing = ref(false)
 const canShare = typeof navigator.share === 'function'
 const eggGame = ref(null)
 const eggCredit = ref(0)
@@ -212,7 +213,12 @@ async function crush() {
   lastEggAward.value = null
   const previous = egg.value
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  const atImpact = reduceMotion ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, eggImpactMs))
+  const playCrack = eggGame.value?.prepareCrackSound()
+  const waitForImpact = () => {
+    if (reduceMotion) return Promise.resolve()
+    eggSmashing.value = true
+    return new Promise((resolve) => setTimeout(resolve, eggImpactMs))
+  }
   try {
     let outcome
     let nextRound
@@ -223,15 +229,17 @@ async function crush() {
       server.balance = result.balance_cents
       nextRound = result.round
       outcome = { reward: result.awarded_cents, progress: result.progress_cents, credited: result.credited_cents }
+      if (pageUnmounted) return
+      await waitForImpact()
     } else {
-      await atImpact
+      await waitForImpact()
       if (pageUnmounted) return
       const result = hitEgg()
       if (!result) return
       outcome = { ...result, credited: result.full ? previous.target_cents : 0 }
     }
-    await atImpact
     if (pageUnmounted) return
+    playCrack?.()
     if (!reduceMotion) await eggGame.value.animateReward(outcome, previous)
     if (pageUnmounted) return
     lastEggAward.value = outcome.reward
@@ -241,10 +249,10 @@ async function crush() {
       remote.reload()
     }
   } catch (failure) {
-    await atImpact
     if (!pageUnmounted) actionError.value = failure.message
   } finally {
     eggGame.value?.clearRewardVisuals()
+    eggSmashing.value = false
     hitting.value = false
   }
 }
@@ -581,7 +589,7 @@ function moreRecent() {
       <PageTitle :title="t('egg')" fallback="events">
         <button class="text-button contest-rules-trigger" type="button" @click="go('egg-rules')">{{ l('规则', 'Rules') }}</button>
       </PageTitle>
-      <EggGame v-if="egg" ref="eggGame" :round="egg" :winners="eggWinners" :hitting="hitting" :can-invite="!!shareUrl"
+      <EggGame v-if="egg" ref="eggGame" :round="egg" :winners="eggWinners" :hitting="hitting" :smashing="eggSmashing" :can-invite="!!shareUrl"
         :credited-cents="eggCredit" :last-award="lastEggAward" @smash="crush" @invite="openInvite()" @withdraw="go('withdraw')" />
     </template>
     <template v-else-if="route.name === 'egg-rules'">
