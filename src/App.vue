@@ -40,6 +40,8 @@ const localeReady = ref(!live)
 const localeBlocking = ref(false)
 const localeOverlay = ref(null)
 const routeViewPending = ref(false)
+const hasShownPage = ref(false)
+const showPageCopyMask = ref(false)
 const bootstrapEnglish = locale.value !== 'zh-CN'
 watch(localeOverlay, (overlay) => overlay?.showModal(), { flush: 'post' })
 const authPage = computed(() => ['login', 'register'].includes(route.value.name))
@@ -93,6 +95,22 @@ const pageCopyReady = computed(() => localeReady.value && !routeViewPending.valu
   currentPageRequests.value.every(({ status }) => status.value?.language === locale.value && status.value.state === 'ready'))
 const pageCopyError = computed(() => !localeReady.value ? Boolean(localeError.value) : failedPageRequests.value.length > 0)
 const pageCopyBlocked = computed(() => !pageCopyReady.value || localeBlocking.value)
+const immediatePageCopyMask = computed(() => !hasShownPage.value || localeBlocking.value || pageCopyError.value)
+
+watch([pageCopyReady, localePending], ([ready, pending]) => {
+  if (!ready || pending) return
+  localeBlocking.value = false
+  hasShownPage.value = true
+}, { flush: 'post' })
+
+watch([pageCopyBlocked, immediatePageCopyMask], ([blocked, immediate], _, onCleanup) => {
+  if (!blocked || immediate) {
+    showPageCopyMask.value = blocked
+  } else if (!showPageCopyMask.value) {
+    const timer = setTimeout(() => { showPageCopyMask.value = true }, 200)
+    onCleanup(() => clearTimeout(timer))
+  }
+}, { immediate: true })
 const tagline = computed(() => live ? homeTagline.value?.text
   : l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns'))
 
@@ -150,10 +168,7 @@ async function selectLanguage(code, { manual = false, blocking = manual } = {}) 
   } catch {
     if (request === languageRequest) localeError.value = l('语言加载失败，请重试', 'Could not load the language. Try again.')
   } finally {
-    if (request === languageRequest) {
-      localePending.value = false
-      localeBlocking.value = false
-    }
+    if (request === languageRequest) localePending.value = false
   }
 }
 
@@ -188,7 +203,7 @@ async function loadInitialLanguage() {
 
 let poll
 async function refreshLanguagePack() {
-  if (!localeReady.value || localePending.value) return
+  if (!localeReady.value || localePending.value || localeBlocking.value) return
   try {
     const config = await api('languages', { anonymous: true })
     server.languages = config.languages
@@ -261,7 +276,7 @@ onUnmounted(() => clearInterval(poll))
 </script>
 
 <template>
-  <dialog v-if="pageCopyBlocked" ref="localeOverlay" class="language-loading-mask"
+  <dialog v-if="showPageCopyMask" ref="localeOverlay" class="language-loading-mask"
     :aria-label="bootstrapEnglish ? 'Loading page text' : '加载页面文案'" @cancel.prevent>
     <div class="language-loading-panel">
       <template v-if="!pageCopyReady && pageCopyError">
@@ -294,7 +309,8 @@ onUnmounted(() => clearInterval(poll))
     </div>
   </header>
 
-  <main v-if="route.name === 'home'" class="main frame home-page">
+  <main v-if="route.name === 'home'" class="main frame home-page"
+    :class="{ 'page-copy-waiting': pageCopyBlocked }" :inert="pageCopyBlocked">
     <section class="home-overview" :aria-labelledby="tagline ? 'home-tagline' : undefined">
       <h1 v-if="tagline" id="home-tagline" class="home-tagline">{{ tagline }}</h1>
       <div v-if="guest" class="home-auth">
@@ -362,7 +378,8 @@ onUnmounted(() => clearInterval(poll))
 
   </main>
 
-  <main v-else class="main frame" :class="{ 'standalone-page': !rootPage }">
+  <main v-else class="main frame"
+    :class="{ 'standalone-page': !rootPage, 'page-copy-waiting': pageCopyBlocked }" :inert="pageCopyBlocked">
     <section v-if="route.name === 'rental-guide'" class="page-stack">
       <PageTitle :title="l('如何出租', 'How it works')" />
       <article class="detail-document">
@@ -438,6 +455,7 @@ onUnmounted(() => clearInterval(poll))
 <style src="./home-neon.css"></style>
 
 <style scoped>
+.page-copy-waiting { visibility: hidden; }
 :global(#app:has(> .language-loading-mask) > :not(.language-loading-mask)) { visibility: hidden; }
 .language-loading-mask[open] {
   position: fixed;
