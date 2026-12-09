@@ -36,9 +36,15 @@ const passwordUpdated = ref(false)
 const depositReceipt = ref(null)
 const localePending = ref(false)
 const localeError = ref('')
+const localeReady = ref(!live)
+const localeBlocking = ref(false)
+const localeOverlay = ref(null)
+const initialLocaleError = computed(() => !localeReady.value && Boolean(localeError.value))
+const bootstrapEnglish = locale.value !== 'zh-CN'
+watch(localeOverlay, (overlay) => overlay?.showModal(), { flush: 'post' })
 const authPage = computed(() => ['login', 'register'].includes(route.value.name))
 const authCountry = ref('')
-let countryLookupStarted = false
+let authCountryRequest
 let languageManuallySelected = localStorage.getItem('rental-language-manual') === '1'
 let languageRequest = 0
 let activePackVersion = null
@@ -47,7 +53,7 @@ const authLanguage = () => !languageManuallySelected && authCountry.value
   : ''
 const rootPage = computed(() => navigation.some((item) => item.id === route.value.name))
 const guest = computed(() => live ? !signedIn.value : !demo.state.signedIn)
-const homeLanguage = () => route.value.name === 'home' ? locale.value : null
+const homeLanguage = () => localeReady.value && route.value.name === 'home' ? locale.value : null
 const memberHomeLanguage = () => signedIn.value ? homeLanguage() : null
 const remoteSummary = useRemote(memberHomeLanguage, updateServerBalance)
 const remoteTagline = useRemote(homeLanguage, async (language) => {
@@ -86,51 +92,77 @@ const routeComponents = {
   profile: AccountPages, about: AccountPages, security: AccountPages, password: AccountPages, 'payment-password': AccountPages,
 }
 
-async function selectLanguage(code, close = true) {
+async function selectLanguage(code, { manual = false, blocking = manual } = {}) {
   const request = ++languageRequest
-  if (close) languageManuallySelected = true
+  if (manual) languageManuallySelected = true
   localePending.value = true
+  localeBlocking.value = blocking
   localeError.value = ''
   try {
     const pack = live ? await api('languages/' + encodeURIComponent(code) + '/pack') : null
     if (request !== languageRequest) return
-    if (pack) {
+    if (live) {
+      if (!pack?.messages || typeof pack.messages !== 'object' || Array.isArray(pack.messages) || !Object.keys(pack.messages).length) {
+        throw new Error('Empty language pack')
+      }
       server.languagePack = pack.messages
       activePackVersion = pack.version
     }
     locale.value = code
-    if (close) {
+    localeReady.value = true
+    if (manual) {
       localStorage.setItem('rental-language-manual', '1')
       languageOpen.value = false
     }
   } catch {
     if (request === languageRequest) localeError.value = l('语言加载失败，请重试', 'Could not load the language. Try again.')
   } finally {
-    if (request === languageRequest) localePending.value = false
+    if (request === languageRequest) {
+      localePending.value = false
+      localeBlocking.value = false
+    }
   }
 }
 
+function loadAuthCountry() {
+  authCountryRequest ??= api('auth/region').then(({ country }) => {
+    authCountry.value = country ?? ''
+  }).catch(() => {})
+  return authCountryRequest
+}
+
 watch(authPage, async (active) => {
-  if (!active || !live || countryLookupStarted) return
-  countryLookupStarted = true
-  try {
-    authCountry.value = (await api('auth/region')).country ?? ''
-  } catch {
-    return
-  }
-  if (!authPage.value || !server.languages.length) return
+  if (!active || !live || languageManuallySelected) return
+  const wasReady = localeReady.value
+  await loadAuthCountry()
+  if (!wasReady || !authPage.value || localePending.value) return
   const suggested = authLanguage()
-  if (suggested && suggested !== locale.value) await selectLanguage(suggested, false)
+  if (suggested && suggested !== locale.value) await selectLanguage(suggested, { blocking: true })
 }, { immediate: true })
+
+async function loadInitialLanguage() {
+  localeError.value = ''
+  try {
+    const config = await api('languages')
+    server.languages = config.languages
+    if (authPage.value && !languageManuallySelected) await loadAuthCountry()
+    const defaultLanguage = config.languages.some((item) => item.code === locale.value) ? locale.value : config.default
+    await selectLanguage((authPage.value && authLanguage()) || defaultLanguage)
+  } catch {
+    localeError.value = l('语言加载失败，请重试', 'Could not load the language. Try again.')
+  }
+}
 
 let poll
 async function refreshLanguagePack() {
+  if (!localeReady.value || localePending.value) return
   try {
     const config = await api('languages')
     server.languages = config.languages
     const language = config.languages.find((item) => item.code === locale.value)
     if (!localePending.value && language?.pack_version !== activePackVersion) {
-      await selectLanguage(language?.code ?? config.default, false)
+      const code = language?.code ?? config.default
+      await selectLanguage(code, { blocking: code !== locale.value })
     }
   } catch { /* Keep the currently loaded language during a transient outage. */ }
 }
@@ -178,15 +210,10 @@ async function monitorDeposits() {
   finally { pollingDeposits = false }
 }
 watch(signedIn, (value) => { if (live && value) monitorDeposits() })
-onMounted(async () => {
+onMounted(() => {
   if (!live) return
-  try {
-    const config = await api('languages')
-    server.languages = config.languages
-    const defaultLanguage = config.languages.some((item) => item.code === locale.value) ? locale.value : config.default
-    await selectLanguage((authPage.value && authLanguage()) || defaultLanguage, false)
-  } catch { /* Keep the built-in language available until discovery can be retried. */ }
-  await monitorDeposits()
+  void loadInitialLanguage()
+  void monitorDeposits()
   poll = setInterval(() => {
     monitorDeposits()
     refreshLanguagePack()
@@ -201,6 +228,19 @@ onUnmounted(() => clearInterval(poll))
 </script>
 
 <template>
+  <dialog v-if="!localeReady || localeBlocking" ref="localeOverlay" class="language-loading-mask"
+    :aria-label="bootstrapEnglish ? 'Language loading' : '语言加载'" @cancel.prevent>
+    <div class="language-loading-panel">
+      <template v-if="initialLocaleError">
+        <p role="alert">{{ bootstrapEnglish ? 'Could not load the language.' : '语言加载失败。' }}</p>
+        <button type="button" class="button button-secondary" @click="loadInitialLanguage">
+          {{ bootstrapEnglish ? 'Retry' : '重试' }}
+        </button>
+      </template>
+      <div v-else class="language-loading-spinner" role="status" :aria-label="bootstrapEnglish ? 'Loading' : '加载中'"></div>
+    </div>
+  </dialog>
+  <template v-if="localeReady">
   <AnnouncementPopups v-if="live && route.name === 'home'" />
   <header v-if="route.name === 'home'" class="topbar">
     <div class="topbar-inner frame">
@@ -348,17 +388,56 @@ onUnmounted(() => clearInterval(poll))
     <p v-if="localeError" class="inline-message danger" role="alert">{{ localeError }}</p>
     <div class="language-options">
       <button v-for="language in languages" :key="language.code" type="button" :aria-pressed="locale === language.code" :disabled="localePending"
-        @click="selectLanguage(language.code)">
+        @click="selectLanguage(language.code, { manual: true })">
         <bdi :lang="language.code">{{ language.label }}</bdi> <AppIcon v-if="locale === language.code" name="check" />
       </button>
     </div>
   </DialogSheet>
   <div v-if="notice" class="notice" role="status">{{ notice }}</div>
+  </template>
 </template>
 
 <style src="./home-neon.css"></style>
 
 <style scoped>
+.language-loading-mask[open] {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: var(--gutter);
+  border: 0;
+  color: inherit;
+  background: var(--page);
+}
+.language-loading-mask::backdrop { background: var(--sheet-overlay); }
+.language-loading-panel {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 10px 36px rgb(0 0 0 / 28%);
+  text-align: center;
+}
+.language-loading-spinner {
+  width: 34px;
+  aspect-ratio: 1;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent-text);
+  border-radius: 50%;
+  animation: language-loading-spin .8s linear infinite;
+}
+@keyframes language-loading-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .language-loading-spinner { animation: none; }
+}
 .sheet.deposit-credit-dialog {
   border-radius: 24px 24px 0 0;
   border-color: var(--secondary-line);
