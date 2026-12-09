@@ -267,7 +267,7 @@ cat >/etc/systemd/system/rental-certificate.service <<EOF
 Description=Renew the rental HTTPS certificate
 [Service]
 Type=oneshot
-ExecStart=$root/certbot/bin/certbot renew --cert-name rental-site --quiet --deploy-hook "/usr/bin/systemctl reload nginx"
+ExecStart=/usr/bin/flock -w 900 /run/lock/rental-certbot.lock $root/certbot/bin/certbot renew --cert-name rental-site --no-random-sleep-on-renew --quiet --deploy-hook "/usr/bin/systemctl reload nginx"
 EOF
 cat >/etc/systemd/system/rental-certificate.timer <<'EOF'
 [Unit]
