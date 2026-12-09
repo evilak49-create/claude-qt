@@ -108,7 +108,7 @@
 .shop-delivery-feedback {
   position: fixed;
   z-index: 2;
-  inset: calc(var(--safe-top) + 14px) 0 auto;
+  inset: auto 0 calc(var(--safe-bottom) + 14px);
   display: grid;
   justify-items: center;
   pointer-events: none;
@@ -127,5 +127,5 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .shop-copy-toast-enter-active, .shop-copy-toast-leave-active { transition: opacity 160ms ease, transform 160ms ease; }
-  .shop-copy-toast-enter-from, .shop-copy-toast-leave-to { opacity: 0; transform: translateY(-8px); }
+  .shop-copy-toast-enter-from, .shop-copy-toast-leave-to { opacity: 0; transform: translateY(8px); }
 }
