@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import OrderNumber from './OrderNumber.vue'
 import OrderNumberSearch from './OrderNumberSearch.vue'
@@ -131,12 +131,22 @@ async function showDelivery(item) {
   error.value = ''
   try {
     const delivery = live ? await api(`shop/items/${item.id}/delivery`) : { details: item.delivery_details }
-    dialog.value = { type: 'delivery', item, details: delivery.details }
+    dialog.value = { type: 'delivery', delivery }
   } catch (failure) { error.value = failure.message }
   finally { busy.value = false }
 }
 
-if (live) updateServerBalance(locale.value).catch(() => {})
+let deliveryPoll
+if (live) {
+  updateServerBalance(locale.value).catch(() => {})
+  onMounted(() => {
+    deliveryPoll = setInterval(() => {
+      if (isOrders.value && !document.hidden && !dialog.value && !busy.value && !remote.busy.value &&
+          items.value.some((item) => item.status === 'awaiting_delivery')) remote.reload()
+    }, 15000)
+  })
+  onUnmounted(() => clearInterval(deliveryPoll))
+}
 </script>
 
 <template>
@@ -221,9 +231,8 @@ if (live) updateServerBalance(locale.value).catch(() => {})
             <p>{{ l('已支付 {fee} 提货费，等待交付。', 'Pickup fee of {fee} paid. Awaiting delivery.', { fee: money(item.pickup_fee_cents) + ' USD' }) }}</p>
             <a class="text-button" href="#/support" @click.exact.prevent="go('support')">{{ l('联系客服', 'Contact support') }}</a>
           </div>
-          <div v-else-if="item.status === 'delivered'" class="shop-order-footer shop-order-note">
-            <p>{{ l('账号已交付', 'Account delivered') }}</p>
-            <button class="text-button" type="button" :disabled="busy" @click="showDelivery(item)">{{ l('查看交付详情', 'View delivery details') }}</button>
+          <div v-else-if="item.status === 'delivered'" class="shop-order-footer shop-delivery-actions">
+            <button class="button button-secondary" type="button" :disabled="busy" @click="showDelivery(item)">{{ l('账号信息', 'Account information') }}</button>
           </div>
           <div v-else-if="item.rental_id" class="shop-order-footer shop-order-note">
             <p>{{ item.status === 'rental_ended' ? l('本次出租已结束', 'Rental term ended') : l('账号正在出租', 'Account is renting') }}</p>
@@ -238,7 +247,7 @@ if (live) updateServerBalance(locale.value).catch(() => {})
 
 
     <DialogSheet v-if="dialog" :class="{ 'shop-checkout-dialog': ['buy', 'pickup', 'success'].includes(dialog.type), 'shop-success-dialog': dialog.type === 'success' }"
-      :dismissible="!busy" :title="dialog.type === 'buy' ? l('确认购买', 'Confirm purchase') : dialog.type === 'pickup' ? l('确认提货', 'Confirm pickup') : dialog.type === 'success' ? l('购买成功', 'Purchase complete') : l('交付详情', 'Delivery details')" @close="ok">
+      :dismissible="!busy" :title="dialog.type === 'buy' ? l('确认购买', 'Confirm purchase') : dialog.type === 'pickup' ? l('确认提货', 'Confirm pickup') : dialog.type === 'success' ? l('购买成功', 'Purchase complete') : l('账号信息', 'Account information')" @close="ok">
       <template v-if="dialog.type === 'success'" #heading>
         <span class="shop-success-mark" aria-hidden="true"></span>
         {{ l('购买成功', 'Purchase complete') }}
@@ -277,7 +286,14 @@ if (live) updateServerBalance(locale.value).catch(() => {})
         <p v-if="dialog.orderNo" class="shop-success-copy">{{ l('订单编号', 'Order number') }} <OrderNumber :number="dialog.orderNo" /></p>
         <div class="shop-actions"><button type="button" class="button button-secondary" @click="go('shop-orders')">{{ l('查看记录', 'View purchases') }}</button><button type="button" class="button button-primary shop-rent-button" :disabled="!dialog.canRent" @click="go('shop-rent', String(dialog.ids[0]))">{{ l('去出租', 'Rent out') }}</button></div>
       </template>
-      <div v-else class="content-copy shop-delivery">{{ dialog.details }}</div>
+      <div v-else class="shop-delivery">
+        <dl v-if="dialog.delivery.email" class="shop-delivery-fields">
+          <div><dt>{{ l('邮箱账号', 'Email account') }}</dt><dd><bdi>{{ dialog.delivery.email }}</bdi></dd></div>
+          <div><dt>{{ l('应用密码', 'App password') }}</dt><dd><bdi>{{ dialog.delivery.app_password }}</bdi></dd></div>
+          <div v-if="dialog.delivery.notes"><dt>{{ l('补充说明', 'Notes') }}</dt><dd>{{ dialog.delivery.notes }}</dd></div>
+        </dl>
+        <div v-else class="content-copy">{{ dialog.delivery.details }}</div>
+      </div>
     </DialogSheet>
   </section>
 </template>

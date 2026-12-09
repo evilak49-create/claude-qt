@@ -97,4 +97,9 @@
 .shop-success-dialog .shop-actions .button-secondary { border-color: var(--success-border); background: rgb(255 255 255 / 6%); color: var(--success-text); }
 .shop-success-dialog .shop-actions .button-primary { background: var(--success-accent); color: var(--success-accent-text); box-shadow: 0 6px 18px -6px rgb(198 241 53 / 55%); }
 .shop-sheet a { color: var(--accent-text); }
+.shop-delivery-actions .button { width: 100%; }
 .shop-delivery { padding-block: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.shop-delivery-fields { display: grid; gap: 8px; margin: 0; }
+.shop-delivery-fields > div { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--secondary-surface); }
+.shop-delivery-fields dt { color: var(--muted); font-size: 13px; }
+.shop-delivery-fields dd { margin: 4px 0 0; user-select: text; }
