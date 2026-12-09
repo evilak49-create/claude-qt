@@ -59,6 +59,8 @@
 .article-rich-body ul { list-style: disc; }
 .article-rich-body li + li { margin-top: .4em; }
 .article-rich-body a { text-decoration: underline; }
+.article-rich-body table { width: 100%; border-collapse: collapse; margin-block: .75em; font-size: .9em; }
+.article-rich-body :is(th, td) { padding: .38em .3em; border-bottom: 1px solid var(--line); text-align: start; }
 .detail-document .info-list li { padding-block: 10px; line-height: 1.65; }
 .detail-document ol { list-style: decimal; padding-inline-start: 22px; }
 

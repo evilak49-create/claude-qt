@@ -345,7 +345,7 @@ async function clearCache() {
       </section>
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
       <div v-if="live && remote.data.value?.html" class="article-rich-body about-description" v-html="remote.data.value.html"></div>
-      <p v-else-if="!live || remote.data.value" class="content-copy about-description">{{ live ? remote.data.value.text : l('租赁网为会员提供账号出租、商城购买和收益明细。出租租金按项目约定按天结算。', 'RentHub offers account rentals, shop purchases and earnings records. Rent is paid daily according to the project terms.') }}</p>
+      <p v-else-if="!live || remote.data.value" class="content-copy about-description">{{ live ? remote.data.value.text : l('3652AI 是一个提供账号出租和购买服务的平台。你可以提交自己的账号申请出租，也可以在商城选购所需的账号。出租申请审核通过后，租金按项目约定每日结算。', '3652AI is a platform for renting out and buying accounts. You can submit your own account for rental or buy an account in the shop. Once a rental application is approved, rent is settled daily according to the project terms.') }}</p>
       <dl class="about-facts">
         <div><dt>{{ l('常见收益周期', 'Typical term') }}</dt><dd>{{ l('30 天', '30 days') }}</dd></div>
         <div><dt>{{ l('每日发放（新加坡时间）', 'Daily payout (Singapore time)') }}</dt><dd><time datetime="12:00">12:00</time></dd></div>

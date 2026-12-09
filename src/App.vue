@@ -1,4 +1,5 @@
 <script setup>
+import PublishedGuide from './PublishedGuide.vue'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, shallowReactive, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import BrandWordmark from './BrandWordmark.vue'
@@ -383,12 +384,14 @@ onUnmounted(() => clearInterval(poll))
     <section v-if="route.name === 'rental-guide'" class="page-stack">
       <PageTitle :title="l('如何出租', 'How it works')" />
       <article class="detail-document">
-        <ol class="rental-guide-steps">
-          <li>{{ l('选择开放的项目，核对每日收益和收益周期。', 'Choose an open project and check its daily earnings and rental period.') }}</li>
-          <li>{{ l('填写账号资料，阅读租赁条款并提交申请。', 'Enter your account details, read the rental terms, and submit an application.') }}</li>
-          <li>{{ l('审核通过后，于次日 12:00（新加坡时间）发放首笔租金。', 'After approval, the first payout arrives at noon the next day (Singapore time).') }}</li>
-        </ol>
-        <p class="inline-message">{{ l('项目卡中的账号成本是参考值，申请时无需支付这笔金额。', 'The account cost is a reference value. You do not pay this amount to apply.') }}</p>
+        <PublishedGuide slug="rental">
+          <ol class="rental-guide-steps">
+            <li>{{ l('选择开放的项目，核对每日收益和收益周期。', 'Choose an open project and check its daily earnings and rental period.') }}</li>
+            <li>{{ l('填写账号资料，阅读租赁条款并提交申请。', 'Enter your account details, read the rental terms, and submit an application.') }}</li>
+            <li>{{ l('审核通过后，于次日 12:00（新加坡时间）发放首笔租金。', 'After approval, the first payout arrives at noon the next day (Singapore time).') }}</li>
+          </ol>
+          <p class="inline-message">{{ l('项目卡中的账号成本是参考值，申请时无需支付这笔金额。', 'The account cost is a reference value. You do not pay this amount to apply.') }}</p>
+        </PublishedGuide>
       </article>
     </section>
     <Suspense v-else :key="pageRouteKey" @resolve="routeViewPending = false">

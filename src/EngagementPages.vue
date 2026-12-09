@@ -1,4 +1,5 @@
 <script setup>
+import PublishedGuide from './PublishedGuide.vue'
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import DialogSheet from './DialogSheet.vue'
@@ -35,8 +36,10 @@ const teamPage = ref(1)
 const helpSearch = ref('')
 const helpTopics = {
   rental: { summary: ['出租流程与首笔租金发放时间', 'Rental steps and the first payout'], keywords: ['出租 审核 租金 账号', 'rent approval rental account'] },
-  bep20: { summary: ['在钱包中找到并复制收款地址', 'Find and copy your wallet address'], keywords: ['地址 钱包 收款 BEP20', 'address wallet payout BEP20'] },
-  funds: { summary: ['代币、网络与手续费说明', 'Tokens, networks and fees'], keywords: ['充值 提现 手续费 资金', 'deposit withdrawal fees funds'] },
+  bep20: { summary: ['从币安英文版获取 USDT · BEP20 地址', 'Find a USDT BEP20 address in the Binance app'], keywords: ['地址 钱包 收款 BEP20', 'address wallet payout BEP20'] },
+  deposit: { summary: ['选择网络、确认转账和查询到账', 'Choose a network and confirm a transfer'], keywords: ['充值 转账 到账', 'deposit transfer credit'] },
+  withdrawal: { summary: ['绑定地址、提交提现和查询到账', 'Save an address and request a withdrawal'], keywords: ['提现 地址 到账', 'withdraw payout funds'] },
+  investment: { summary: ['历史投资订单的本金和发放时间', 'Principal and payouts for historical investment orders'], keywords: ['投资 本金 历史订单', 'investment principal historical'] },
   shop: { summary: ['购买后提交出租或提货', 'Rent out or request pickup after purchase'], keywords: ['商城 购买 提货', 'shop purchase pickup'] },
 }
 const article = computed(() => articles.find((entry) => entry.id === (route.value.name === 'payout-guide' ? 'bep20' : route.value.id)))
@@ -545,7 +548,9 @@ function moreRecent() {
     <template v-else-if="route.name === 'team-guide'">
       <PageTitle :title="l('团队说明', 'About commissions')" fallback="team" />
       <article class="detail-document">
-        <p>{{ l('返佣以各级下级实际到账的出租租金为基数。一次领取三个层级的可领取返佣。', 'Commission is based on rental payments received by members across the three levels. One claim collects all available levels.') }}</p>
+        <PublishedGuide slug="team-guide">
+          <p>{{ l('返佣以各级下级实际到账的出租租金为基数。一次领取三个层级的可领取返佣。', 'Commission is based on rental payments received by members across the three levels. One claim collects all available levels.') }}</p>
+        </PublishedGuide>
       </article>
     </template>
     <template v-else-if="route.name === 'agents'">
@@ -563,10 +568,12 @@ function moreRecent() {
     <template v-else-if="route.name === 'agent-rules'">
       <PageTitle :title="l('代理争霸规则', 'Agent contest rules')" fallback="agents" />
       <article class="detail-document">
-        <ul class="contest-rules-list">
-          <li>{{ l('按本期邀请的有效激活人数排名。', 'Ranking is based on eligible activations from your referrals this period.') }}</li>
-          <li>{{ l('前三名按 50% / 30% / 20% 分配奖金。', 'The top three receive 50%, 30% and 20% of the pool.') }}</li>
-        </ul>
+        <PublishedGuide slug="agent-rules">
+          <ul class="contest-rules-list">
+            <li>{{ l('按本期邀请的有效激活人数排名。', 'Ranking is based on eligible activations from your referrals this period.') }}</li>
+            <li>{{ l('前三名按 50% / 30% / 20% 分配奖金。', 'The top three receive 50%, 30% and 20% of the pool.') }}</li>
+          </ul>
+        </PublishedGuide>
       </article>
     </template>
 
@@ -580,12 +587,14 @@ function moreRecent() {
     <template v-else-if="route.name === 'egg-rules'">
       <PageTitle :title="l('砸金蛋规则', 'Golden egg rules')" fallback="egg" />
       <article class="detail-document">
-        <ul class="contest-rules-list">
-          <li>{{ l('每天免费砸一次，新加坡时间 00:00 刷新，不累积。每轮首砸另外免费。', 'One free smash resets at midnight Singapore time and does not roll over. Each round also starts with a free smash.') }}</li>
-          <li>{{ l('每邀请一位好友注册，可获得一次砸金蛋机会。', 'Each friend who signs up through your invite earns you one smash.') }}</li>
-          <li>{{ l('每次砸中的金额计入本轮累计，达到活动门槛后转入可用余额，可前往提现页面办理。', 'Each smash adds to your round total. At the activity threshold, the reward goes to your available balance. Withdraw from the Withdraw page.') }}</li>
-          <li>{{ l('奖励入账后自动开启下一轮，本轮未用的邀请机会清零。', 'A new round starts after payout. Unused invite chances from the previous round expire.') }}</li>
-        </ul>
+        <PublishedGuide slug="egg-rules">
+          <ul class="contest-rules-list">
+            <li>{{ l('每天免费砸一次，新加坡时间 00:00 刷新，不累积。每轮首砸另外免费。', 'One free smash resets at midnight Singapore time and does not roll over. Each round also starts with a free smash.') }}</li>
+            <li>{{ l('每邀请一位好友注册，可获得一次砸金蛋机会。', 'Each friend who signs up through your invite earns you one smash.') }}</li>
+            <li>{{ l('每次砸中的金额计入本轮累计，达到活动门槛后转入可用余额，可前往提现页面办理。', 'Each smash adds to your round total. At the activity threshold, the reward goes to your available balance. Withdraw from the Withdraw page.') }}</li>
+            <li>{{ l('奖励入账后自动开启下一轮，本轮未用的邀请机会清零。', 'A new round starts after payout. Unused invite chances from the previous round expire.') }}</li>
+          </ul>
+        </PublishedGuide>
       </article>
     </template>
 
