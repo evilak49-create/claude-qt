@@ -429,7 +429,7 @@ onUnmounted(() => clearInterval(poll))
         </form>
       </template>
       <EmptyState v-else-if="!remote.busy.value && !remote.error.value" :message="hosted ? l('该账号当前不可出租', 'This account is unavailable for rental') : l('项目不存在', 'Project not found')"
-        :action-label="hosted ? t('shopOrders') : l('查看出租项目', 'Browse rental projects')" @action="go(hosted ? 'shop-orders' : 'home')" />
+        :action-label="hosted ? t('shopOrders') : l('查看出租账号', 'Browse rental accounts')" @action="go(hosted ? 'shop-orders' : 'home')" />
       <DialogSheet v-if="result" class="rental-application-result" :title="l('账号已提交，等待审核', 'Account submitted for review')" @close="result = null; back()">
         <template #heading>
           <span class="rental-application-result-icon"><AppIcon name="check" /></span>
@@ -489,7 +489,7 @@ onUnmounted(() => clearInterval(poll))
       <LoadState v-if="live" :busy="remote.busy.value && !recordResponse" :error="remote.error.value" @retry="remote.reload" />
       <EmptyState v-if="!records.length && (!live || (recordResponse && !remote.busy.value && !remote.error.value))"
         :message="orderNumber ? l('未找到该订单', 'Order not found') : l('暂无出租记录', 'No rental records')"
-        :action-label="orderNumber || recordFilter || recordRange.key !== 'all' ? l('查看全部记录', 'View all records') : l('查看出租项目', 'Browse rental projects')"
+        :action-label="orderNumber || recordFilter || recordRange.key !== 'all' ? l('查看全部记录', 'View all records') : l('查看出租账号', 'Browse rental accounts')"
         @action="orderNumber || recordFilter || recordRange.key !== 'all' ? resetRecords() : go('home')" />
       <article v-for="record in records" :id="record.id" :key="record.id" class="rental-record-card" :class="{ 'is-focused': record.id === recordId }">
         <header class="rental-record-card-head">

@@ -250,7 +250,7 @@ onUnmounted(() => clearInterval(poll))
       </div>
       <LoadState v-if="live" :busy="!visibleRentals.length && projectBusy" :error="projectError" @retry="reloadProjects" />
       <EmptyState v-if="live && remoteShowcase.data.value && !projectBusy && !visibleRentals.length && !projectError"
-        :message="l('暂无出租项目', 'No rental projects to display')" :action-label="t('support')" @action="go('support')" />
+        :message="l('暂无出租账号', 'No accounts to rent out')" :action-label="t('support')" @action="go('support')" />
       <div class="project-list">
         <article v-for="project in visibleRentals" :key="project.id" class="project-card">
           <header class="project-header">

@@ -28,7 +28,7 @@ export const copy = {
   egg: ['砸金蛋', 'Golden egg'],
   help: ['帮助中心', 'Help center'],
   support: ['在线客服', 'Live support'],
-  projects: ['出租项目', 'Rental projects'],
+  projects: ['出租账号', 'Rental accounts'],
   daily: ['每日收益', 'Daily earnings'],
   cost: ['账号成本', 'Reference cost'],
   days: ['收益周期', 'Rental period'],

@@ -439,7 +439,7 @@ function moreRecent() {
         <LoadState v-if="live" :busy="remote.busy.value && !payload" :error="remote.error.value" @retry="remote.reload" />
         <p v-if="actionError" class="inline-message danger" role="alert">{{ actionError }}</p>
         <EmptyState v-if="noInviteTasks && !remote.busy.value && !remote.error.value"
-          :message="l('暂无开放的邀请任务', 'No invite tasks are available')" :action-label="l('查看出租项目', 'Browse rental projects')" @action="go('home')" />
+          :message="l('暂无开放的邀请任务', 'No invite tasks are available')" :action-label="l('查看出租账号', 'Browse rental accounts')" @action="go('home')" />
         <div v-else-if="visibleTasks.length" class="events-task-grid">
           <article v-for="task in visibleTasks" :key="task.id" class="events-task" :data-status="task.status">
             <header class="events-task-header">

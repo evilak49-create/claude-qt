@@ -26,7 +26,7 @@ export const rank = {
 }
 
 export const articles = [
-  { id: 'rental', title: ['如何出租账号？', 'How do I rent out an account?'], body: ['在首页选择出租项目，填写账号资料，阅读租赁条款并提交。审核通过后的次日新加坡时间 12:00 发放首笔租金，之后每日发放。', 'Choose a project on Home, fill in the account details, read the rental terms and submit. The first rent is paid at noon Singapore time the day after approval.'], keywords: /出租|审核|租金|rent|review/i },
+  { id: 'rental', title: ['如何出租账号？', 'How do I rent out an account?'], body: ['在首页选择要出租的账号，填写账号资料，阅读租赁条款并提交。审核通过后的次日新加坡时间 12:00 发放首笔租金，之后每日发放。', 'Choose an account type on Home, fill in the account details, read the rental terms and submit. The first rent is paid at noon Singapore time the day after approval.'], keywords: /出租|审核|租金|rent|review/i },
   { id: 'bep20', title: ['如何获得 BEP20 地址？', 'How do I find a BEP20 address?'], body: ['在支持 BNB Smart Chain 的钱包打开收款页面，选择 BEP20 网络并复制地址。保存前请确认地址为你的钱包地址。', 'Open the receive screen in a wallet that supports BNB Smart Chain, select BEP20 and copy the address. Confirm it belongs to your wallet before saving.'], keywords: /bep20|地址|钱包|wallet|address/i },
   { id: 'funds', title: ['充值和提现如何处理？', 'How do deposits and withdrawals work?'], body: ['充值时请使用与页面一致的代币和网络。提现使用 USDT · BEP20，金额和手续费会在提交前分别显示。', 'Use the token and network shown on the deposit page. Withdrawals use USDT on BEP20. The amount and fee are listed before confirmation.'], keywords: /充值|提现|手续费|deposit|withdraw|fee/i },
 ]
