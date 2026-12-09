@@ -48,6 +48,8 @@ let authCountryRequest
 let languageManuallySelected = localStorage.getItem('rental-language-manual') === '1'
 let languageRequest = 0
 let activePackVersion = null
+let activeFallbackPackVersion = null
+const fallbackPackVersion = () => server.languages.find(({ code }) => code === 'zh-CN')?.pack_version ?? null
 const authLanguage = () => !languageManuallySelected && authCountry.value
   ? languageForCountry(authCountry.value, languages.value)
   : ''
@@ -128,7 +130,8 @@ async function selectLanguage(code, { manual = false, blocking = manual } = {}) 
   localeBlocking.value = blocking
   localeError.value = ''
   try {
-    const pack = live ? await api('languages/' + encodeURIComponent(code) + '/pack') : null
+    const fallbackVersion = fallbackPackVersion()
+    const pack = live ? await api('languages/' + encodeURIComponent(code) + '/pack', { anonymous: true }) : null
     if (request !== languageRequest) return
     if (live) {
       if (!pack?.messages || typeof pack.messages !== 'object' || Array.isArray(pack.messages) || !Object.keys(pack.messages).length) {
@@ -136,6 +139,7 @@ async function selectLanguage(code, { manual = false, blocking = manual } = {}) 
       }
       server.languagePack = pack.messages
       activePackVersion = pack.version
+      activeFallbackPackVersion = fallbackVersion
     }
     locale.value = code
     localeReady.value = true
@@ -172,7 +176,7 @@ watch(authPage, async (active) => {
 async function loadInitialLanguage() {
   localeError.value = ''
   try {
-    const config = await api('languages')
+    const config = await api('languages', { anonymous: true })
     server.languages = config.languages
     if (authPage.value && !languageManuallySelected) await loadAuthCountry()
     const defaultLanguage = config.languages.some((item) => item.code === locale.value) ? locale.value : config.default
@@ -186,10 +190,10 @@ let poll
 async function refreshLanguagePack() {
   if (!localeReady.value || localePending.value) return
   try {
-    const config = await api('languages')
+    const config = await api('languages', { anonymous: true })
     server.languages = config.languages
     const language = config.languages.find((item) => item.code === locale.value)
-    if (!localePending.value && language?.pack_version !== activePackVersion) {
+    if (!localePending.value && (language?.pack_version !== activePackVersion || fallbackPackVersion() !== activeFallbackPackVersion)) {
       const code = language?.code ?? config.default
       await selectLanguage(code, { blocking: code !== locale.value })
     }

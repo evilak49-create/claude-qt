@@ -200,10 +200,16 @@ location ~ ^/(api|admin|livewire)(/|-[A-Za-z0-9]+/|$) {
 location ~ ^/(css|js|fonts)/ {
     root /opt/rental/current/backend/public;
     try_files $uri =404;
+    add_header Cache-Control "public, max-age=86400";
 }
-location = /support-avatar.webp { root /opt/rental/current/backend/public; }
+location ~ ^/(support-avatar\.webp|favicon\.ico|robots\.txt)$ {
+    root /opt/rental/current/backend/public;
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=3600";
+}
 location /storage/ {
     alias /var/lib/rental/storage/app/public/;
+    add_header Cache-Control "public, max-age=3600";
     add_header X-Content-Type-Options nosniff always;
 }
 location /assets/ {
@@ -215,6 +221,7 @@ location @rental_previous_assets {
     try_files $uri =404;
     add_header Cache-Control "public, max-age=31536000, immutable";
 }
+location = /static-cache.js { add_header Cache-Control "no-cache"; try_files $uri =404; }
 location = /index.html { add_header Cache-Control "no-cache"; }
 location = /home-neon.html { add_header Cache-Control "no-cache"; }
 location / { try_files $uri $uri/ /index.html; }

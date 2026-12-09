@@ -28,8 +28,8 @@ watch(token, (value) => {
   else sessionStorage.removeItem('rental-api-session')
 }, { flush: 'sync' })
 
-export async function api(path, { method = 'GET', body, query, requestId, envelope = false } = {}) {
-  const session = token.value
+export async function api(path, { method = 'GET', body, query, requestId, envelope = false, anonymous = false } = {}) {
+  const session = anonymous ? null : token.value
   const cooldowns = requestCooldowns
   const key = method.toUpperCase() + ' ' + path
   const blocked = cooldowns.failure(key)
@@ -41,7 +41,8 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
   if (requestId) headers['Idempotency-Key'] = requestId
   if (body && !multipart) headers['Content-Type'] = 'application/json'
   const response = await fetch(apiRoot + '/' + path + (params.size ? '?' + params : ''), {
-    method, headers, body: multipart ? body : body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(22000),
+    method, headers, credentials: anonymous ? 'omit' : 'same-origin',
+    body: multipart ? body : body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(22000),
   })
   const result = await response.json().catch(() => ({}))
   if (!response.ok) {
