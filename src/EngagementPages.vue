@@ -10,7 +10,7 @@ import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
 import AgentContest from './AgentContest.vue'
 import EggGame, { eggImpactMs } from './EggGame.vue'
-import { articles, rank, team, tiers } from './demo-data.js'
+import { rank, team, tiers } from './demo-data.js'
 import { singaporeDate } from './business-rules.js'
 import { demo } from './demo-platform.js'
 import { api, assetUrl, live, requestIdentity, server, useRemote } from './member-api.js'
@@ -34,16 +34,15 @@ const activityStatus = {
 const level = ref(0)
 const teamPage = ref(1)
 const helpSearch = ref('')
-const helpTopics = {
-  rental: { summary: ['出租流程与首笔租金发放时间', 'Rental steps and the first payout'], keywords: ['出租 审核 租金 账号', 'rent approval rental account'] },
-  bep20: { summary: ['从币安英文版获取 USDT · BEP20 地址', 'Find a USDT BEP20 address in the Binance app'], keywords: ['地址 钱包 收款 BEP20', 'address wallet payout BEP20'] },
-  'google-app-password': { summary: ['开启两步验证并生成应用专用密码', 'Turn on 2-Step Verification and create an app password'], keywords: ['谷歌 Gmail 两步验证 应用专用密码', 'Google Gmail 2-step verification app password'] },
-  deposit: { summary: ['选择网络、确认转账和查询到账', 'Choose a network and confirm a transfer'], keywords: ['充值 转账 到账', 'deposit transfer credit'] },
-  withdrawal: { summary: ['绑定地址、提交提现和查询到账', 'Save an address and request a withdrawal'], keywords: ['提现 地址 到账', 'withdraw payout funds'] },
-  investment: { summary: ['历史投资订单的本金和发放时间', 'Principal and payouts for historical investment orders'], keywords: ['投资 本金 历史订单', 'investment principal historical'] },
-  shop: { summary: ['购买后提交出租或提货', 'Rent out or request pickup after purchase'], keywords: ['商城 购买 提货', 'shop purchase pickup'] },
+const helpKeywords = {
+  rental: ['出租 审核 租金 账号', 'rent approval rental account'],
+  bep20: ['地址 钱包 收款 BEP20', 'address wallet payout BEP20'],
+  'google-app-password': ['谷歌 Gmail 两步验证 应用专用密码', 'Google Gmail 2-step verification app password'],
+  deposit: ['充值 转账 到账', 'deposit transfer credit'],
+  withdrawal: ['提现 地址 到账', 'withdraw payout funds'],
+  investment: ['投资 本金 历史订单', 'investment principal historical'],
+  shop: ['商城 购买 提货', 'shop purchase pickup'],
 }
-const article = computed(() => articles.find((entry) => entry.id === (route.value.name === 'payout-guide' ? 'bep20' : route.value.id)))
 const remotePages = ['events', 'team', 'agents', 'egg', 'help', 'article', 'payout-guide']
 const remoteKey = () => {
   const { name, id } = route.value
@@ -160,23 +159,19 @@ const recentPrizes = [
   { phone: '136****7788', credited_cents: 1000 },
 ]
 const eggWinners = computed(() => live ? (payload.value?.recent_winners ?? []).filter((row) => row.phone) : recentPrizes)
-const helpArticles = computed(() => live
-  ? (payload.value ?? []).map((entry) => ({ id: entry.slug, title: entry.title.text }))
-  : articles.map((entry) => ({ id: entry.id, title: local(entry.title) })))
+const helpArticles = computed(() => (Array.isArray(payload.value) ? payload.value : [])
+  .map((entry) => ({ id: entry.slug, title: entry.title.text, summary: entry.summary ?? '' })))
 const normalizedSearch = (value) => value.normalize('NFKC').toLocaleLowerCase(locale.value)
 const visibleArticles = computed(() => {
   const terms = normalizedSearch(helpSearch.value.trim()).split(/\s+/).filter(Boolean)
-  return helpArticles.value.flatMap((entry) => {
-    const topic = Object.hasOwn(helpTopics, entry.id) ? helpTopics[entry.id] : null
-    const summary = topic ? local(topic.summary) : ''
-    const searchable = normalizedSearch([entry.title, entry.id, summary, ...(topic?.keywords ?? [])].join(' '))
+  return helpArticles.value.filter((entry) => {
+    const keywords = Object.hasOwn(helpKeywords, entry.id) ? helpKeywords[entry.id] : []
+    const searchable = normalizedSearch([entry.title, entry.id, entry.summary, ...keywords].join(' '))
     return terms.every((term) => searchable.includes(term))
-      ? [{ ...entry, summary }]
-      : []
   })
 })
-const articleTitle = computed(() => live ? payload.value?.title?.text : article.value && local(article.value.title))
-const articleBody = computed(() => live ? payload.value?.body?.text : article.value && local(article.value.body))
+const articleTitle = computed(() => payload.value?.title?.text)
+const articleBody = computed(() => payload.value?.body?.text)
 const supportName = computed(() => live ? payload.value?.name?.text || t('support') : t('support'))
 const supportGreeting = computed(() => live ? payload.value?.greeting?.text || '' : guestSupport.value
   ? l('你可以咨询注册、登录和其他公开问题。', 'Ask about registration, signing in, or other general topics.')
@@ -198,8 +193,7 @@ const chatRows = computed(() => {
     const day = singaporeDate(date)
     const marker = day === lastDay ? '' : day === today ? l('今天', 'Today') : formatter.format(date)
     lastDay = day
-    const linkedArticle = articles.find((item) => item.id === entry.articleId)
-    return { ...entry, marker, articleTitle: linkedArticle && local(linkedArticle.title) }
+    return { ...entry, marker }
   })
 })
 
@@ -313,11 +307,10 @@ async function sendChat(retry = false) {
     actionBusy.value = true
     actionError.value = ''
     try {
-      const match = articles.find((entry) => entry.keywords.test(text))
-      const reply = local(match?.body ?? ['暂未找到相关说明。', 'No matching help article was found.'])
+      const reply = l('暂未找到相关说明。', 'No matching help article was found.')
       const id = guestMessages.value.length
       const at = Date.now()
-      guestMessages.value.push({ id, own: true, text, at }, { id: id + 1, own: false, text: reply, at, articleId: match?.id })
+      guestMessages.value.push({ id, own: true, text, at }, { id: id + 1, own: false, text: reply, at })
       chatText.value = ''
     } catch {
       actionError.value = l('客服暂时无法回复，请重试。', 'Support is temporarily unavailable. Try again.')
@@ -345,8 +338,7 @@ async function sendChat(retry = false) {
   const at = Date.now()
   state.chat.push({ own: true, text, at })
   chatText.value = ''
-  const match = articles.find((entry) => entry.keywords.test(text))
-  state.chat.push({ own: false, text: match?.body ?? ['暂时没有找到匹配的帮助文章，你可以在帮助中心浏览相关主题。', 'I could not find a matching article. You can browse topics in the Help Center.'], at, articleId: match?.id })
+  state.chat.push({ own: false, text: ['暂时没有找到匹配的帮助文章，你可以在帮助中心浏览相关主题。', 'I could not find a matching article. You can browse topics in the Help Center.'], at })
 }
 
 function recordHandoff(entry) {
@@ -555,12 +547,7 @@ function moreRecent() {
 
     </template>
     <template v-else-if="route.name === 'team-guide'">
-      <PageTitle :title="l('团队说明', 'About commissions')" fallback="team" />
-      <article class="detail-document">
-        <PublishedGuide slug="team-guide">
-          <p>{{ l('返佣以各级下级实际到账的出租租金为基数。一次领取三个层级的可领取返佣。', 'Commission is based on rental payments received by members across the three levels. One claim collects all available levels.') }}</p>
-        </PublishedGuide>
-      </article>
+      <PublishedGuide slug="team-guide" fallback="team" />
     </template>
     <template v-else-if="route.name === 'agents'">
       <PageTitle :title="t('agents')" fallback="events">
@@ -575,15 +562,7 @@ function moreRecent() {
         @claim="claim('contest')" @invite="openMemberInvite" @close-demo="state.rankEnds = Date.now()" @empty-action="rankStatus === 'active' ? openMemberInvite() : go('events')" />
     </template>
     <template v-else-if="route.name === 'agent-rules'">
-      <PageTitle :title="l('代理争霸规则', 'Agent contest rules')" fallback="agents" />
-      <article class="detail-document">
-        <PublishedGuide slug="agent-rules">
-          <ul class="contest-rules-list">
-            <li>{{ l('按本期邀请的有效激活人数排名。', 'Ranking is based on eligible activations from your referrals this period.') }}</li>
-            <li>{{ l('前三名按 50% / 30% / 20% 分配奖金。', 'The top three receive 50%, 30% and 20% of the pool.') }}</li>
-          </ul>
-        </PublishedGuide>
-      </article>
+      <PublishedGuide slug="agent-rules" fallback="agents" />
     </template>
 
     <template v-else-if="route.name === 'egg'">
@@ -594,17 +573,7 @@ function moreRecent() {
         :credited-cents="eggCredit" :last-award="lastEggAward" @smash="crush" @invite="openInvite()" @withdraw="go('withdraw')" />
     </template>
     <template v-else-if="route.name === 'egg-rules'">
-      <PageTitle :title="l('砸金蛋规则', 'Golden egg rules')" fallback="egg" />
-      <article class="detail-document">
-        <PublishedGuide slug="egg-rules">
-          <ul class="contest-rules-list">
-            <li>{{ l('每天免费砸一次，新加坡时间 00:00 刷新，不累积。每轮首砸另外免费。', 'One free smash resets at midnight Singapore time and does not roll over. Each round also starts with a free smash.') }}</li>
-            <li>{{ l('每邀请一位好友注册，可获得一次砸金蛋机会。', 'Each friend who signs up through your invite earns you one smash.') }}</li>
-            <li>{{ l('每次砸中的金额计入本轮累计，达到活动门槛后转入可用余额，可前往提现页面办理。', 'Each smash adds to your round total. At the activity threshold, the reward goes to your available balance. Withdraw from the Withdraw page.') }}</li>
-            <li>{{ l('奖励入账后自动开启下一轮，本轮未用的邀请机会清零。', 'A new round starts after payout. Unused invite chances from the previous round expire.') }}</li>
-          </ul>
-        </PublishedGuide>
-      </article>
+      <PublishedGuide slug="egg-rules" fallback="egg" />
     </template>
 
     <template v-else-if="route.name === 'help'">
@@ -677,10 +646,6 @@ function moreRecent() {
                   target="_blank" rel="noopener noreferrer" @click="recordHandoff(entry)">
                   <strong>{{ entry.handoffLabel }}</strong><AppIcon name="chevron" />
                 </a>
-                <a v-if="entry.articleTitle" class="chat-article" :href="'#/article/' + entry.articleId" @click.exact.prevent="go('article', entry.articleId)">
-                  <span><strong>{{ entry.articleTitle }}</strong><small>{{ l('查看完整帮助文章', 'Read the full help article') }}</small></span>
-                  <AppIcon name="chevron" />
-                </a>
               </div>
             </li>
           </template>
@@ -741,5 +706,4 @@ function moreRecent() {
 .activity-invite-link { margin-block: 0 11px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--secondary-surface); font-size: 13px; }
 .activity-invite-actions { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
 .contest-rules-trigger { min-inline-size: var(--touch-size); font-weight: 650; }
-.contest-rules-list { display: grid; gap: 8px; margin: 0; padding-inline-start: 1.25em; color: var(--muted); line-height: 1.65; }
 </style>

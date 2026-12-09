@@ -67,7 +67,7 @@ const canSavePassword = computed(() => !!passwords.current && passwordRules.valu
 const defaultPassword = 'RentDemo123!'
 watch(passwords, () => { error.value = ''; invalidCurrent.value = false })
 const remote = useRemote(() => ['profile', 'about'].includes(route.value.name) ? locale.value : null, async (language) => {
-  if (route.value.name === 'about') return (await api('content', { query: { language } })).about.body
+  if (route.value.name === 'about') return api('help/articles/about', { query: { language }, anonymous: true })
   server.profile = await api('me')
   server.balance = server.profile.balance_cents
   return server.profile
@@ -336,7 +336,7 @@ async function clearCache() {
       </DialogSheet>
     </template>
     <template v-else-if="route.name === 'about'">
-      <PageTitle class="about-toolbar" :title="l('关于我们', 'About us')" fallback="profile" />
+      <PageTitle class="about-toolbar" :title="remote.data.value?.title?.text || t('help')" fallback="profile" />
       <section class="about-hero" aria-labelledby="about-brand">
         <div>
           <h2 id="about-brand" :aria-label="t('brand')"><BrandWordmark /></h2>
@@ -344,8 +344,7 @@ async function clearCache() {
         </div>
       </section>
       <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <div v-if="live && remote.data.value?.html" class="article-rich-body about-description" v-html="remote.data.value.html"></div>
-      <p v-else-if="!live || remote.data.value" class="content-copy about-description">{{ live ? remote.data.value.text : l('3652AI 是一个提供账号出租和购买服务的平台。你可以提交自己的账号申请出租，也可以在商城选购所需的账号。出租申请审核通过后，租金按项目约定每日结算。', '3652AI is a platform for renting out and buying accounts. You can submit your own account for rental or buy an account in the shop. Once a rental application is approved, rent is settled daily according to the project terms.') }}</p>
+      <div v-if="remote.data.value?.body_html" class="article-rich-body about-description" v-html="remote.data.value.body_html"></div>
       <dl class="about-facts">
         <div><dt>{{ l('常见收益周期', 'Typical term') }}</dt><dd>{{ l('30 天', '30 days') }}</dd></div>
         <div><dt>{{ l('每日发放（新加坡时间）', 'Daily payout (Singapore time)') }}</dt><dd><time datetime="12:00">12:00</time></dd></div>

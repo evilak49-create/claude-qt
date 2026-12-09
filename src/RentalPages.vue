@@ -11,7 +11,8 @@ import LoadState from './LoadState.vue'
 import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
 import DateRangeSheet from './LedgerRangeSheet.vue'
-import { rentalFields, terms } from './demo-data.js'
+import { rentalFields } from './demo-data.js'
+import PublishedGuide from './PublishedGuide.vue'
 import { demo } from './demo-platform.js'
 import { singaporeDate } from './business-rules.js'
 import { api, live, liveRental, liveRentalRecord, requestIdentity, useRemote } from './member-api.js'
@@ -29,13 +30,11 @@ const recordFilter = ref(route.value.id === 'active' ? 'active' : '')
 const recordRange = ref({ key: 'all', from: '', to: '' })
 const rangeOpen = ref(false)
 const recordsKey = () => [locale.value, page.value, recordFilter.value, recordRange.value.from, recordRange.value.to, orderNumber.value].join(':')
-const hasGuideArticle = computed(() => live && route.value.name === 'registration-guide' && Boolean(route.value.id))
-const remote = useRemote(() => route.value.name === 'registration-guide' && !hasGuideArticle.value ? null : recordsKey(), async (queryKey) => {
+const isGuide = computed(() => ['terms', 'registration-guide'].includes(route.value.name))
+const remote = useRemote(() => isGuide.value ? null : recordsKey(), async (queryKey) => {
   const query = { language: locale.value }
   if (hosted.value) return api('shop/items/' + encodeURIComponent(route.value.id), { query })
   if (route.value.name === 'rent') return liveRental(await api('rentals/projects/' + route.value.id, { query }))
-  if (route.value.name === 'registration-guide') return api('help/articles/' + encodeURIComponent(route.value.id), { query })
-  if (route.value.name === 'terms') return (await api('content', { query })).rental.terms
   const requestedPage = page.value
   const status = recordFilter.value
   const focus = recordId.value
@@ -308,7 +307,7 @@ onMounted(() => {
     poll = setInterval(() => {
       if (route.value.name === 'rental-records' && !document.hidden && !remote.busy.value) remote.reload()
     }, 20000)
-  } else if (live && locale.value !== 'zh-CN' && (application.value || route.value.name === 'terms' || hasGuideArticle.value)) {
+  } else if (live && locale.value !== 'zh-CN' && application.value) {
     poll = setInterval(remote.reload, 12000)
   }
   focusRecord()
@@ -441,26 +440,10 @@ onUnmounted(() => clearInterval(poll))
       </DialogSheet>
     </template>
     <template v-else-if="route.name === 'registration-guide'">
-      <PageTitle :title="remote.data.value?.title?.text || l('账号注册教程', 'Account registration guide')" />
-      <LoadState v-if="hasGuideArticle" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <article v-if="!hasGuideArticle || remote.data.value" class="detail-document registration-guide">
-        <div v-if="hasGuideArticle && remote.data.value?.body_html" class="article-rich-body" v-html="remote.data.value.body_html"></div>
-        <p v-else-if="hasGuideArticle" class="content-copy">{{ remote.data.value?.body?.text }}</p>
-        <ol v-else class="info-list">
-          <li>{{ l('打开该游戏的官方客户端或官网，找到账号注册入口。', 'Open the official game client or website and find the account registration page.') }}</li>
-          <li>{{ l('按提示完成注册和验证。如申请要求指定区服，请选择对应区服。', 'Follow the registration and verification steps. Choose the required server if the application specifies one.') }}</li>
-          <li>{{ l('登录确认账号可用，记下游戏账号或用户 ID，再返回填写出租申请。', 'Sign in to confirm the account works. Note its username or user ID, then return to the rental application.') }}</li>
-        </ol>
-      </article>
+      <PublishedGuide :slug="route.id || 'account-registration'" />
     </template>
     <template v-else-if="route.name === 'terms'">
-      <PageTitle :title="l('租赁条款', 'Rental terms')" />
-      <LoadState v-if="live" :busy="remote.busy.value && !remote.data.value" :error="remote.error.value" @retry="remote.reload" />
-      <article v-if="live ? remote.data.value : true" class="detail-document">
-        <div v-if="live && remote.data.value.html" class="article-rich-body" v-html="remote.data.value.html"></div>
-        <p v-else-if="live" class="content-copy">{{ remote.data.value.text }}</p>
-        <ol v-else class="info-list"><li v-for="line in terms" :key="line[0]">{{ local(line) }}</li></ol>
-      </article>
+      <PublishedGuide slug="rental-terms" />
     </template>
     <template v-else>
       <div class="rental-records-head">
