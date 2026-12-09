@@ -85,6 +85,7 @@ function changeFilter(value) {
 }
 
 function ok() {
+  clearTimeout(copyFeedbackTimer)
   error.value = ''
   dialog.value = null
 }
@@ -136,13 +137,18 @@ async function showDelivery(item) {
   finally { busy.value = false }
 }
 
+let copyFeedbackTimer
 function copyDeliveryField(value) {
   const activeDialog = dialog.value
-  activeDialog.copyFeedback = ''
   return copyText(value, l('已复制', 'Copied'), (feedback) => {
+    if (activeDialog !== dialog.value) return
+    clearTimeout(copyFeedbackTimer)
     activeDialog.copyFeedback = feedback
+    copyFeedbackTimer = setTimeout(() => { activeDialog.copyFeedback = '' }, 2000)
   })
 }
+
+onUnmounted(() => clearTimeout(copyFeedbackTimer))
 
 let deliveryPoll
 if (live) {
@@ -315,7 +321,11 @@ if (live) {
           <div v-if="dialog.delivery.notes"><dt>{{ l('补充说明', 'Notes') }}</dt><dd>{{ dialog.delivery.notes }}</dd></div>
         </dl>
         <div v-else class="content-copy">{{ dialog.delivery.details }}</div>
-        <p class="shop-delivery-feedback" role="status">{{ dialog.copyFeedback }}</p>
+        <div class="shop-delivery-feedback" role="status">
+          <Transition name="shop-copy-toast">
+            <p v-if="dialog.copyFeedback" class="shop-copy-toast">{{ dialog.copyFeedback }}</p>
+          </Transition>
+        </div>
       </div>
     </DialogSheet>
   </section>
