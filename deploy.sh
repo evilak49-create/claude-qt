@@ -202,7 +202,7 @@ location ~ ^/(css|js|fonts)/ {
     try_files $uri =404;
     add_header Cache-Control "public, max-age=86400";
 }
-location ~ ^/(support-avatar\.webp|favicon\.ico|robots\.txt)$ {
+location ~ ^/(support-avatar\.webp|robots\.txt)$ {
     root /opt/rental/current/backend/public;
     try_files $uri =404;
     add_header Cache-Control "public, max-age=3600";
@@ -221,6 +221,8 @@ location @rental_previous_assets {
     try_files $uri =404;
     add_header Cache-Control "public, max-age=31536000, immutable";
 }
+location = /favicon.ico { add_header Cache-Control "no-cache"; try_files $uri =404; }
+location = /logo.svg { add_header Cache-Control "no-cache"; try_files $uri =404; }
 location = /static-cache.js { add_header Cache-Control "no-cache"; try_files $uri =404; }
 location = /index.html { add_header Cache-Control "no-cache"; }
 location = /home-neon.html { add_header Cache-Control "no-cache"; }
