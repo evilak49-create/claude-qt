@@ -37,6 +37,7 @@ const helpSearch = ref('')
 const helpTopics = {
   rental: { summary: ['出租流程与首笔租金发放时间', 'Rental steps and the first payout'], keywords: ['出租 审核 租金 账号', 'rent approval rental account'] },
   bep20: { summary: ['从币安英文版获取 USDT · BEP20 地址', 'Find a USDT BEP20 address in the Binance app'], keywords: ['地址 钱包 收款 BEP20', 'address wallet payout BEP20'] },
+  'google-app-password': { summary: ['开启两步验证并生成应用专用密码', 'Turn on 2-Step Verification and create an app password'], keywords: ['谷歌 Gmail 两步验证 应用专用密码', 'Google Gmail 2-step verification app password'] },
   deposit: { summary: ['选择网络、确认转账和查询到账', 'Choose a network and confirm a transfer'], keywords: ['充值 转账 到账', 'deposit transfer credit'] },
   withdrawal: { summary: ['绑定地址、提交提现和查询到账', 'Save an address and request a withdrawal'], keywords: ['提现 地址 到账', 'withdraw payout funds'] },
   investment: { summary: ['历史投资订单的本金和发放时间', 'Principal and payouts for historical investment orders'], keywords: ['投资 本金 历史订单', 'investment principal historical'] },
