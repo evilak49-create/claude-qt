@@ -53,7 +53,7 @@ const demoFields = (id) => (rentalFields[id] ?? []).map(([key, zh, en, required]
 const project = computed(() => {
   if (!hosted.value) return live ? remote.data.value : findRental(route.value.id)
   const item = hostedItem.value
-  if (item?.status !== 'owned' || Date.parse(item.action_deadline) <= clock.value) return null
+  if (item?.status !== 'owned' || item.can_rent === false || Date.parse(item.action_deadline) <= clock.value) return null
   return liveRental({ ...item, name: { text: item.name }, cost_cents: item.unit_price_cents,
     is_open: true, application_fields: live ? item.fields : demoFields(item.project_id) })
 })

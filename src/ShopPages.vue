@@ -100,7 +100,8 @@ async function pay() {
       const body = { project_id: item.id, quantity: quantity.value, unit_price_cents: item.unit_price_cents, pickup_fee_cents: item.pickup_fee_cents }
       const result = live ? await api('shop/orders', { method: 'POST', body, requestId: identity.get(body) }) : demo.buyShop(item, quantity.value)
       if (live) server.balance = result.balance_cents
-      dialog.value = { type: 'success', item, count: quantity.value, total: cost.value, orderNo: result.order_no, ids: result.item_ids }
+      dialog.value = { type: 'success', item, count: quantity.value, total: cost.value, orderNo: result.order_no, ids: result.item_ids,
+        canRent: result.can_rent ?? item.can_rent ?? true }
     } else {
       if (live) {
         const result = await api(`shop/items/${item.id}/pickup`, { method: 'POST', body: {}, requestId: identity.get(['pickup', item.id]) })
@@ -213,7 +214,7 @@ if (live) updateServerBalance(locale.value).catch(() => {})
             <p class="small muted">{{ l('操作有效期至', 'Available until') }} <time :datetime="item.action_deadline">{{ payPeriod(item) }}</time></p>
             <div class="shop-actions">
               <button type="button" class="button button-secondary" @click="show('pickup', item)">{{ l('提货', 'Request pickup') }}</button>
-              <button type="button" class="button button-primary" @click="go('shop-rent', String(item.id))">{{ t('rent') }}</button>
+              <button type="button" class="button button-primary shop-rent-button" :disabled="item.can_rent === false" @click="go('shop-rent', String(item.id))">{{ t('rent') }}</button>
             </div>
           </div>
           <div v-else-if="item.status === 'awaiting_delivery'" class="shop-order-footer shop-order-note">
@@ -272,9 +273,9 @@ if (live) updateServerBalance(locale.value).catch(() => {})
         </form>
       </template>
       <template v-else-if="dialog.type === 'success'">
-        <p class="shop-success-copy">{{ l('已购买 {count} 个「{name}」，共 {amount}。30 天内可以分别出租或提货。', 'Purchased {count} × {name} for {amount}. Rent them out or request pickup within 30 days.', { count: dialog.count, name: dialog.item.name, amount: money(dialog.total) + ' USD' }) }}</p>
+        <p class="shop-success-copy">{{ l('已购买 {count} 个「{name}」，共 {amount}。', 'Purchased {count} × {name} for {amount}.', { count: dialog.count, name: dialog.item.name, amount: money(dialog.total) + ' USD' }) }} {{ dialog.canRent ? l('30 天内可以分别出租或提货。', 'Rent them out or request pickup within 30 days.') : l('30 天内可以申请提货。', 'Request pickup within 30 days.') }}</p>
         <p v-if="dialog.orderNo" class="shop-success-copy">{{ l('订单编号', 'Order number') }} <OrderNumber :number="dialog.orderNo" /></p>
-        <div class="shop-actions"><button type="button" class="button button-secondary" @click="go('shop-orders')">{{ l('查看记录', 'View purchases') }}</button><button type="button" class="button button-primary" @click="go('shop-rent', String(dialog.ids[0]))">{{ l('去出租', 'Rent out') }}</button></div>
+        <div class="shop-actions"><button type="button" class="button button-secondary" @click="go('shop-orders')">{{ l('查看记录', 'View purchases') }}</button><button type="button" class="button button-primary shop-rent-button" :disabled="!dialog.canRent" @click="go('shop-rent', String(dialog.ids[0]))">{{ l('去出租', 'Rent out') }}</button></div>
       </template>
       <div v-else class="content-copy shop-delivery">{{ dialog.details }}</div>
     </DialogSheet>
