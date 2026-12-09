@@ -103,3 +103,6 @@
 .shop-delivery-fields > div { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--secondary-surface); }
 .shop-delivery-fields dt { color: var(--muted); font-size: 13px; }
 .shop-delivery-fields dd { margin: 4px 0 0; user-select: text; }
+.shop-delivery-value { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.shop-delivery-value .button { min-height: 44px; min-width: 52px; padding: 4px 10px; white-space: nowrap; font-size: 13px; }
+.shop-delivery-feedback:not(:empty) { margin-top: 10px; font-size: 14px; }

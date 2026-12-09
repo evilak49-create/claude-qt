@@ -13,7 +13,7 @@ import { demo } from './demo-platform.js'
 import { api, assetUrl, live, requestIdentity, server, updateServerBalance, useRemote } from './member-api.js'
 import './shop.css'
 
-const { route, go, l, local, t, money, dateTime, locale, state, balance, clock, notify } = demo
+const { route, go, l, local, t, money, dateTime, locale, state, balance, clock, notify, copyText } = demo
 const statusNames = {
   owned: ['已购买', 'Purchased'], rented: ['出租中', 'Renting'], rental_ended: ['出租期满', 'Rental ended'],
   awaiting_delivery: ['待交付', 'Awaiting delivery'], delivered: ['已交付', 'Delivered'], expired: ['已过期', 'Expired'],
@@ -131,9 +131,17 @@ async function showDelivery(item) {
   error.value = ''
   try {
     const delivery = live ? await api(`shop/items/${item.id}/delivery`) : { details: item.delivery_details }
-    dialog.value = { type: 'delivery', delivery }
+    dialog.value = { type: 'delivery', delivery, copyFeedback: '' }
   } catch (failure) { error.value = failure.message }
   finally { busy.value = false }
+}
+
+function copyDeliveryField(value) {
+  const activeDialog = dialog.value
+  activeDialog.copyFeedback = ''
+  return copyText(value, l('已复制', 'Copied'), (feedback) => {
+    activeDialog.copyFeedback = feedback
+  })
 }
 
 let deliveryPoll
@@ -288,11 +296,26 @@ if (live) {
       </template>
       <div v-else class="shop-delivery">
         <dl v-if="dialog.delivery.email" class="shop-delivery-fields">
-          <div><dt>{{ l('邮箱账号', 'Email account') }}</dt><dd><bdi>{{ dialog.delivery.email }}</bdi></dd></div>
-          <div><dt>{{ l('应用密码', 'App password') }}</dt><dd><bdi>{{ dialog.delivery.app_password }}</bdi></dd></div>
+          <div>
+            <dt>{{ l('邮箱账号', 'Email account') }}</dt>
+            <dd class="shop-delivery-value">
+              <bdi>{{ dialog.delivery.email }}</bdi>
+              <button type="button" class="button button-secondary" :aria-label="l('复制邮箱账号', 'Copy email account')"
+                @click="copyDeliveryField(dialog.delivery.email)">{{ l('复制', 'Copy') }}</button>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ l('应用密码', 'App password') }}</dt>
+            <dd class="shop-delivery-value">
+              <bdi>{{ dialog.delivery.app_password }}</bdi>
+              <button type="button" class="button button-secondary" :aria-label="l('复制应用密码', 'Copy app password')"
+                @click="copyDeliveryField(dialog.delivery.app_password)">{{ l('复制', 'Copy') }}</button>
+            </dd>
+          </div>
           <div v-if="dialog.delivery.notes"><dt>{{ l('补充说明', 'Notes') }}</dt><dd>{{ dialog.delivery.notes }}</dd></div>
         </dl>
         <div v-else class="content-copy">{{ dialog.delivery.details }}</div>
+        <p class="shop-delivery-feedback" role="status">{{ dialog.copyFeedback }}</p>
       </div>
     </DialogSheet>
   </section>
