@@ -1,4 +1,4 @@
-import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, inject, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { apiMessageKeys, languageKeys } from './language-keys.js'
 import { createPromotionTracker, promotionClickIds } from './promotion-tracking.js'
 import { createDepositAddressLoader } from './deposit-address.js'
@@ -179,35 +179,51 @@ export function assetUrl(url) {
   return ''
 }
 
-export function useRemote(source, load, { initial = null, onError = null } = {}) {
+export const pageCopyKey = Symbol('pageCopy')
+
+export function useRemote(source, load, { initial = null, onError = null, pageCopy = false } = {}) {
   const data = shallowRef(initial)
   const busy = ref(false)
   const error = ref('')
+  const page = live && (pageCopy === true ? inject(pageCopyKey, null) : pageCopy)
+  const pageStatus = shallowRef(null)
+  const unregister = page && page.register({ status: pageStatus, retry: reload })
   let revision = 0
   async function reload() {
     const id = ++revision
     const input = source()
+    const language = page && page.locale()
+    if (page && (pageStatus.value?.language !== language || !pageStatus.value.hasData)) {
+      pageStatus.value = { language, state: 'loading' }
+    }
     if (!live || input === null) {
       data.value = initial
       error.value = ''
       busy.value = false
+      if (page) pageStatus.value = { language, state: 'ready', hasData: false }
       return
     }
     busy.value = true
     error.value = ''
     try {
       const result = await load(input)
-      if (revision === id) data.value = result
+      if (revision !== id) return
+      data.value = result
+      if (page) pageStatus.value = { language, state: 'ready', hasData: true }
     } catch (failure) {
       if (revision !== id) return
       error.value = failure.message
+      if (page && pageStatus.value.state !== 'ready') pageStatus.value = { language, state: 'error' }
       onError?.(failure)
     } finally {
       if (revision === id) busy.value = false
     }
   }
-  watch(source, reload, { immediate: true })
-  onScopeDispose(() => { revision += 1 })
+  watch(page ? [source, page.locale] : source, reload, { immediate: true })
+  onScopeDispose(() => {
+    revision += 1
+    if (unregister) unregister()
+  })
   return { data, busy, error, reload }
 }
 

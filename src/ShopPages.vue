@@ -36,7 +36,7 @@ const remote = useRemote(() => [endpoint.value, locale.value, filter.value, page
   return isOrders.value
     ? api(endpoint.value, { query: { ...query, status: filter.value, page: page.value, order_no: orderNumber.value }, envelope: true })
     : api(endpoint.value, { query })
-})
+}, { pageCopy: true })
 const demoProducts = computed(() => rentals.map((project, i) => ({
   id: project.id, name: local(project.name), icon_url: project.iconUrl, unit_price_cents: [4000, 7800, 11900][i], pickup_fee_cents: 2500,
   daily_cents: Math.round(project.daily * 100), days: project.days,

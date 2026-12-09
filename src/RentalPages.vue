@@ -47,7 +47,7 @@ const remote = useRemote(() => route.value.name === 'registration-guide' && !has
     data.unshift(await api('rentals/applications/' + focus, { query }))
   }
   return { records: data.map(liveRentalRecord), meta, queryKey }
-})
+}, { pageCopy: true })
 const hostedItem = computed(() => live ? remote.data.value : state.shopItems.find(({ id }) => id === route.value.id))
 const demoFields = (id) => (rentalFields[id] ?? []).map(([key, zh, en, required]) => ({ key, label: l(zh, en), required, type: key === 'note' ? 'textarea' : 'text' }))
 const project = computed(() => {

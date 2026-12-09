@@ -1,5 +1,5 @@
 <script setup>
-import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, provide, ref, shallowReactive, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import BrandWordmark from './BrandWordmark.vue'
 import AnnouncementPopups from './AnnouncementPopups.vue'
@@ -11,7 +11,7 @@ import { languageForCountry } from './auth-region.js'
 import EmptyState from './EmptyState.vue'
 import { navigation, rentals } from './demo-home.js'
 import { demo } from './demo-platform.js'
-import { api, live, liveRental, server, signedIn, updateServerBalance, useRemote } from './member-api.js'
+import { api, live, liveRental, pageCopyKey, server, signedIn, updateServerBalance, useRemote } from './member-api.js'
 
 const AccountPages = defineAsyncComponent(() => import('./AccountPages.vue'))
 const AuthPages = defineAsyncComponent(() => import('./AuthPages.vue'))
@@ -39,6 +39,7 @@ const localeError = ref('')
 const localeReady = ref(!live)
 const localeBlocking = ref(false)
 const localeOverlay = ref(null)
+const routeViewPending = ref(false)
 const bootstrapEnglish = locale.value !== 'zh-CN'
 watch(localeOverlay, (overlay) => overlay?.showModal(), { flush: 'post' })
 const authPage = computed(() => ['login', 'register'].includes(route.value.name))
@@ -52,33 +53,50 @@ const authLanguage = () => !languageManuallySelected && authCountry.value
   : ''
 const rootPage = computed(() => navigation.some((item) => item.id === route.value.name))
 const guest = computed(() => live ? !signedIn.value : !demo.state.signedIn)
+const pageRouteKey = computed(() => route.value.name === 'home' ? 'home/' : route.value.name + '/' + route.value.id)
+const pageRequests = shallowReactive(new Set())
+function registerPageRequest(entry, routeKey = pageRouteKey.value) {
+  const request = { ...entry, routeKey }
+  pageRequests.add(request)
+  return () => pageRequests.delete(request)
+}
+const pageLocale = () => locale.value
+provide(pageCopyKey, { register: registerPageRequest, locale: pageLocale })
+const homePageCopy = {
+  register: (entry) => registerPageRequest(entry, 'home/'),
+  locale: pageLocale,
+}
+const currentPageRequests = computed(() => [...pageRequests].filter(({ routeKey }) => routeKey === pageRouteKey.value))
+const failedPageRequests = computed(() => currentPageRequests.value.filter(({ status }) =>
+  status.value?.language === locale.value && status.value.state === 'error'))
 const homeLanguage = () => localeReady.value && route.value.name === 'home' ? locale.value : null
 const memberHomeLanguage = () => signedIn.value ? homeLanguage() : null
-const remoteSummary = useRemote(memberHomeLanguage, updateServerBalance)
+const remoteSummary = useRemote(memberHomeLanguage, updateServerBalance, { pageCopy: homePageCopy })
 const remoteTagline = useRemote(homeLanguage, async (language) => {
   const { home } = await api('content', { query: { language } })
   const { text, translation_status: status } = home.tagline
   const localized = status === 'translated' || (language === 'zh-CN' && status === 'source')
   return { language, text: localized ? text : '' }
-})
+}, { pageCopy: homePageCopy })
 const remoteShowcase = useRemote(homeLanguage, async (language) => {
   const projects = await api('rentals/showcase', { query: { language } })
   return { language, projects: projects.map(liveRental) }
-})
+}, { pageCopy: homePageCopy })
 const showcase = computed(() => remoteShowcase.data.value?.language === locale.value ? remoteShowcase.data.value : null)
 const visibleRentals = computed(() => live ? (showcase.value?.projects ?? []) : rentals)
 const projectBusy = computed(() => remoteShowcase.busy.value)
 const projectError = computed(() => remoteShowcase.error.value)
 const homeTagline = computed(() => remoteTagline.data.value?.language === locale.value ? remoteTagline.data.value : null)
-const pageCopyReady = computed(() => localeReady.value &&
-  (!live || route.value.name !== 'home' || homeTagline.value !== null))
-const pageCopyError = computed(() => !localeReady.value ? localeError.value : remoteTagline.error.value)
+const pageCopyReady = computed(() => localeReady.value && !routeViewPending.value &&
+  currentPageRequests.value.every(({ status }) => status.value?.language === locale.value && status.value.state === 'ready'))
+const pageCopyError = computed(() => !localeReady.value ? Boolean(localeError.value) : failedPageRequests.value.length > 0)
+const pageCopyBlocked = computed(() => !pageCopyReady.value || localeBlocking.value)
 const tagline = computed(() => live ? homeTagline.value?.text
   : l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns'))
 
 function retryPageCopy() {
-  if (localeReady.value) return remoteTagline.reload()
-  return loadInitialLanguage()
+  if (!localeReady.value) return loadInitialLanguage()
+  return Promise.all(failedPageRequests.value.map(({ retry }) => retry()))
 }
 function reloadProjects() {
   remoteShowcase.reload()
@@ -97,6 +115,11 @@ const routeComponents = {
   deposit: FundsPages, 'deposit-records': FundsPages, withdraw: FundsPages, 'withdrawal-records': FundsPages, 'payout-account': FundsPages, 'payout-edit': FundsPages, ledger: FundsPages,
   profile: AccountPages, about: AccountPages, security: AccountPages, password: AccountPages, 'payment-password': AccountPages,
 }
+
+const activePageComponent = computed(() => authPage.value ? AuthPages : routeComponents[route.value.name])
+watch(pageRouteKey, () => {
+  routeViewPending.value = live && Boolean(activePageComponent.value)
+}, { immediate: true, flush: 'sync' })
 
 async function selectLanguage(code, { manual = false, blocking = manual } = {}) {
   const request = ++languageRequest
@@ -234,7 +257,7 @@ onUnmounted(() => clearInterval(poll))
 </script>
 
 <template>
-  <dialog v-if="!pageCopyReady || localeBlocking" ref="localeOverlay" class="language-loading-mask"
+  <dialog v-if="pageCopyBlocked" ref="localeOverlay" class="language-loading-mask"
     :aria-label="bootstrapEnglish ? 'Loading page text' : '加载页面文案'" @cancel.prevent>
     <div class="language-loading-panel">
       <template v-if="!pageCopyReady && pageCopyError">
@@ -242,12 +265,15 @@ onUnmounted(() => clearInterval(poll))
         <button type="button" class="button button-secondary" @click="retryPageCopy">
           {{ bootstrapEnglish ? 'Retry' : '重试' }}
         </button>
+        <button v-if="localeReady && route.name !== 'home'" type="button" class="button button-secondary" @click="demo.back()">
+          {{ l('返回', 'Back') }}
+        </button>
       </template>
       <div v-else class="language-loading-spinner" role="status" :aria-label="bootstrapEnglish ? 'Loading' : '加载中'"></div>
     </div>
   </dialog>
-  <template v-if="pageCopyReady">
-  <AnnouncementPopups v-if="live && route.name === 'home'" />
+  <div v-if="localeReady" :class="{ 'page-copy-hidden': pageCopyBlocked }" :inert="pageCopyBlocked">
+  <AnnouncementPopups v-if="live && pageCopyReady && !localeBlocking && route.name === 'home'" />
   <header v-if="route.name === 'home'" class="topbar">
     <div class="topbar-inner frame">
       <button class="brand" type="button" :aria-label="t('brand') + ' · ' + t('home')" @click="go('home')">
@@ -333,8 +359,7 @@ onUnmounted(() => clearInterval(poll))
   </main>
 
   <main v-else class="main frame" :class="{ 'standalone-page': !rootPage }">
-    <AuthPages v-if="authPage" :key="route.name + '/' + route.id" :country-hint="authCountry" @language="languageOpen = true" />
-    <section v-else-if="route.name === 'rental-guide'" class="page-stack">
+    <section v-if="route.name === 'rental-guide'" class="page-stack">
       <PageTitle :title="l('如何出租', 'How it works')" />
       <article class="detail-document">
         <ol class="rental-guide-steps">
@@ -345,8 +370,11 @@ onUnmounted(() => clearInterval(poll))
         <p class="inline-message">{{ l('项目卡中的账号成本是参考值，申请时无需支付这笔金额。', 'The account cost is a reference value. You do not pay this amount to apply.') }}</p>
       </article>
     </section>
-    <component v-else :is="routeComponents[route.name]" :key="route.name + '/' + route.id"
-      v-on="route.name === 'deposit' ? { depositCheckCredited: monitorDeposits } : route.name === 'password' ? { passwordUpdated: () => passwordUpdated = true } : {}" />
+    <Suspense v-else :key="pageRouteKey" @resolve="routeViewPending = false">
+      <component :is="activePageComponent" :key="pageRouteKey"
+        v-bind="authPage ? { countryHint: authCountry } : {}"
+        v-on="authPage ? { language: () => languageOpen = true } : route.name === 'deposit' ? { depositCheckCredited: monitorDeposits } : route.name === 'password' ? { passwordUpdated: () => passwordUpdated = true } : {}" />
+    </Suspense>
   </main>
 
   <nav v-if="rootPage" class="bottom-bar" :aria-label="l('主导航', 'Main navigation')">
@@ -400,12 +428,13 @@ onUnmounted(() => clearInterval(poll))
     </div>
   </DialogSheet>
   <div v-if="notice" class="notice" role="status">{{ notice }}</div>
-  </template>
+  </div>
 </template>
 
 <style src="./home-neon.css"></style>
 
 <style scoped>
+.page-copy-hidden { visibility: hidden; }
 .language-loading-mask[open] {
   position: fixed;
   inset: 0;

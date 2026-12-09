@@ -71,7 +71,7 @@ const remote = useRemote(() => ['profile', 'about'].includes(route.value.name) ?
   server.profile = await api('me')
   server.balance = server.profile.balance_cents
   return server.profile
-})
+}, { pageCopy: true })
 const photo = computed(() => live ? assetUrl(server.profile?.avatar_url) : state.avatarUrl)
 const profileAccount = computed(() => live ? server.profile?.phone ?? '—' : state.demoPhone || member.account)
 const avatarPreset = computed(() => (live ? server.profile?.avatar_preset : state.avatarPreset) ?? null)

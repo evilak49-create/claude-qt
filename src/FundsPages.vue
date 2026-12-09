@@ -90,7 +90,7 @@ const remote = useRemote(() => route.value.name + ':' + (isPaymentRecords.value 
     return { records: data.map(walletEntry), meta, queryKey }
   }
   return api('payout-address')
-})
+}, { pageCopy: true })
 const networkNames = { TRC20: 'TRON', BEP20: 'BNB Chain' }
 const networkIcons = { TRC20: 'network-tron', BEP20: 'network-bsc' }
 const payoutChainName = computed(() => trcPayout.value ? 'TRON' : 'BNB Smart Chain')

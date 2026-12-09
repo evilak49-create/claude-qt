@@ -68,7 +68,7 @@ const remote = useRemote(remoteKey, async () => {
       ? api('support/guest/conversation', { query: { ...query, session_id: supportSessionId() } })
       : api('support/conversation', { query })
   }
-})
+}, { pageCopy: true })
 const payload = remote.data
 const eventContest = computed(() => live ? payload.value?.overview?.agent_contest?.contest : contest.value)
 const eventContestState = computed(() => live ? payload.value?.overview?.agent_contest?.status : rankStatus.value)
