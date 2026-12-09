@@ -35,6 +35,9 @@ const open = ref(false)
       <li><span><strong>{{ l("生成密码。", "Create an app password.") }}</strong> {{ l("打开应用专用密码页面，输入名称 3652AI，点击「创建」，复制生成的 16 位密码。", "Open App passwords, enter 3652AI as the name, select Create, and copy the 16-character password.") }} <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">{{ l("Google 应用专用密码", "Google App passwords") }}</a></span></li>
       <li><span><strong>{{ l("填写密码。", "Enter the password.") }}</strong> {{ l("返回出租申请，将生成的密码粘贴到 Gmail 地址下方的「应用专用密码」栏，再提交申请。", "Return to the rental application, paste the generated password into the App password field under your Gmail address, and submit.") }}</span></li>
     </ol>
+    <a class="button button-primary full" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">
+      {{ l('打开 Google 应用专用密码页', 'Open Google App passwords') }} <span aria-hidden="true">↗</span>
+    </a>
   </DialogSheet>
 </template>
 
