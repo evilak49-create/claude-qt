@@ -272,7 +272,7 @@ onUnmounted(() => clearInterval(poll))
       <div v-else class="language-loading-spinner" role="status" :aria-label="bootstrapEnglish ? 'Loading' : '加载中'"></div>
     </div>
   </dialog>
-  <div v-if="localeReady" :class="{ 'page-copy-hidden': pageCopyBlocked }" :inert="pageCopyBlocked">
+  <template v-if="localeReady">
   <AnnouncementPopups v-if="live && pageCopyReady && !localeBlocking && route.name === 'home'" />
   <header v-if="route.name === 'home'" class="topbar">
     <div class="topbar-inner frame">
@@ -428,13 +428,13 @@ onUnmounted(() => clearInterval(poll))
     </div>
   </DialogSheet>
   <div v-if="notice" class="notice" role="status">{{ notice }}</div>
-  </div>
+  </template>
 </template>
 
 <style src="./home-neon.css"></style>
 
 <style scoped>
-.page-copy-hidden { visibility: hidden; }
+:global(#app:has(> .language-loading-mask) > :not(.language-loading-mask)) { visibility: hidden; }
 .language-loading-mask[open] {
   position: fixed;
   inset: 0;
