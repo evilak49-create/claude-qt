@@ -39,7 +39,6 @@ const localeError = ref('')
 const localeReady = ref(!live)
 const localeBlocking = ref(false)
 const localeOverlay = ref(null)
-const initialLocaleError = computed(() => !localeReady.value && Boolean(localeError.value))
 const bootstrapEnglish = locale.value !== 'zh-CN'
 watch(localeOverlay, (overlay) => overlay?.showModal(), { flush: 'post' })
 const authPage = computed(() => ['login', 'register'].includes(route.value.name))
@@ -64,16 +63,23 @@ const remoteTagline = useRemote(homeLanguage, async (language) => {
 })
 const remoteShowcase = useRemote(homeLanguage, async (language) => {
   const projects = await api('rentals/showcase', { query: { language } })
-  return projects.map(liveRental)
+  return { language, projects: projects.map(liveRental) }
 })
-const visibleRentals = computed(() => live ? (remoteShowcase.data.value ?? []) : rentals)
+const showcase = computed(() => remoteShowcase.data.value?.language === locale.value ? remoteShowcase.data.value : null)
+const visibleRentals = computed(() => live ? (showcase.value?.projects ?? []) : rentals)
 const projectBusy = computed(() => remoteShowcase.busy.value)
 const projectError = computed(() => remoteShowcase.error.value)
-const tagline = computed(() => {
-  const published = remoteTagline.data.value
-  if (published?.language === locale.value && published.text) return published.text
-  return l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns')
-})
+const homeTagline = computed(() => remoteTagline.data.value?.language === locale.value ? remoteTagline.data.value : null)
+const pageCopyReady = computed(() => localeReady.value &&
+  (!live || route.value.name !== 'home' || homeTagline.value !== null))
+const pageCopyError = computed(() => !localeReady.value ? localeError.value : remoteTagline.error.value)
+const tagline = computed(() => live ? homeTagline.value?.text
+  : l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns'))
+
+function retryPageCopy() {
+  if (localeReady.value) return remoteTagline.reload()
+  return loadInitialLanguage()
+}
 function reloadProjects() {
   remoteShowcase.reload()
 }
@@ -228,19 +234,19 @@ onUnmounted(() => clearInterval(poll))
 </script>
 
 <template>
-  <dialog v-if="!localeReady || localeBlocking" ref="localeOverlay" class="language-loading-mask"
-    :aria-label="bootstrapEnglish ? 'Language loading' : '语言加载'" @cancel.prevent>
+  <dialog v-if="!pageCopyReady || localeBlocking" ref="localeOverlay" class="language-loading-mask"
+    :aria-label="bootstrapEnglish ? 'Loading page text' : '加载页面文案'" @cancel.prevent>
     <div class="language-loading-panel">
-      <template v-if="initialLocaleError">
-        <p role="alert">{{ bootstrapEnglish ? 'Could not load the language.' : '语言加载失败。' }}</p>
-        <button type="button" class="button button-secondary" @click="loadInitialLanguage">
+      <template v-if="!pageCopyReady && pageCopyError">
+        <p role="alert">{{ bootstrapEnglish ? 'Could not load page text.' : '页面文案加载失败。' }}</p>
+        <button type="button" class="button button-secondary" @click="retryPageCopy">
           {{ bootstrapEnglish ? 'Retry' : '重试' }}
         </button>
       </template>
       <div v-else class="language-loading-spinner" role="status" :aria-label="bootstrapEnglish ? 'Loading' : '加载中'"></div>
     </div>
   </dialog>
-  <template v-if="localeReady">
+  <template v-if="pageCopyReady">
   <AnnouncementPopups v-if="live && route.name === 'home'" />
   <header v-if="route.name === 'home'" class="topbar">
     <div class="topbar-inner frame">
@@ -259,8 +265,8 @@ onUnmounted(() => clearInterval(poll))
   </header>
 
   <main v-if="route.name === 'home'" class="main frame home-page">
-    <section class="home-overview" aria-labelledby="home-tagline">
-      <h1 id="home-tagline" class="home-tagline">{{ tagline }}</h1>
+    <section class="home-overview" :aria-labelledby="tagline ? 'home-tagline' : undefined">
+      <h1 v-if="tagline" id="home-tagline" class="home-tagline">{{ tagline }}</h1>
       <div v-if="guest" class="home-auth">
         <button class="text-button" type="button" @click="go('login')">{{ l('登录', 'Sign in') }}</button>
         <button class="text-button" type="button" @click="go('register')">{{ l('注册', 'Register') }}</button>
@@ -289,7 +295,7 @@ onUnmounted(() => clearInterval(poll))
         <button class="home-guide" type="button" @click="go('rental-guide')"><AppIcon name="info" />{{ l('如何出租', 'How it works') }}</button>
       </div>
       <LoadState v-if="live" :busy="!visibleRentals.length && projectBusy" :error="projectError" @retry="reloadProjects" />
-      <EmptyState v-if="live && remoteShowcase.data.value && !projectBusy && !visibleRentals.length && !projectError"
+      <EmptyState v-if="live && showcase && !projectBusy && !visibleRentals.length && !projectError"
         :message="l('暂无出租账号', 'No accounts to rent out')" :action-label="t('support')" @action="go('support')" />
       <div class="project-list">
         <article v-for="project in visibleRentals" :key="project.id" class="project-card">
