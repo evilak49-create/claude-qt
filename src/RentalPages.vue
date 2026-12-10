@@ -15,7 +15,7 @@ import { rentalFields } from './demo-data.js'
 import PublishedGuide from './PublishedGuide.vue'
 import { demo } from './demo-platform.js'
 import { singaporeDate } from './business-rules.js'
-import { api, live, liveRental, liveRentalRecord, requestIdentity, useRemote } from './member-api.js'
+import { api, live, liveRental, liveRentalRecord, requestIdentity, server, useRemote } from './member-api.js'
 import './ledger.css'
 import './rental-records.css'
 import './rental-application.css'
@@ -137,6 +137,7 @@ const result = ref(null)
 const error = ref('')
 const busy = ref(false)
 const costInfoOpen = ref(false)
+const costInfoTitle = computed(() => server.languagePack['rental.accountCostTitle'] || t('cost'))
 const feeNotice = computed(() => l('提交出租申请时，{policy}。', 'When you submit a rental application, {policy}.').split('{policy}'))
 const tutorialId = computed(() => encodeURIComponent(project.value?.tutorialSlug || ''))
 const identity = requestIdentity()
@@ -352,11 +353,11 @@ onUnmounted(() => clearInterval(poll))
             <div><dt>{{ t('daily') }}</dt><dd>{{ dollars(draft.quote.daily) }}</dd></div>
           </dl>
         </section>
-        <DialogSheet v-if="costInfoOpen" class="rental-cost-dialog" :title="t('cost')" @close="costInfoOpen = false">
+        <DialogSheet v-if="costInfoOpen" class="rental-cost-dialog" :title="costInfoTitle" @close="costInfoOpen = false">
           <template #heading>
             <span class="rental-cost-badge" aria-hidden="true"><span>i</span></span>
             <span class="rental-cost-heading">
-              {{ t('cost') }}
+              {{ costInfoTitle }}
               <small>{{ hosted ? l('按商城购买价计算', 'Based on the shop purchase price') : l('参考金额，仅用于计算收益率', 'Reference amount, used only to calculate the return rate') }}</small>
             </span>
           </template>
