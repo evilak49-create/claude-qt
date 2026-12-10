@@ -15,7 +15,7 @@ import { rentalFields } from './demo-data.js'
 import PublishedGuide from './PublishedGuide.vue'
 import { demo } from './demo-platform.js'
 import { singaporeDate } from './business-rules.js'
-import { api, live, liveRental, liveRentalRecord, requestIdentity, server, useRemote } from './member-api.js'
+import { api, live, liveRental, liveRentalRecord, requestIdentity, useRemote } from './member-api.js'
 import './ledger.css'
 import './rental-records.css'
 import './rental-application.css'
@@ -137,8 +137,16 @@ const result = ref(null)
 const error = ref('')
 const busy = ref(false)
 const costInfoOpen = ref(false)
-const costInfoTitle = computed(() => server.languagePack['rental.accountCostTitle'] || t('cost'))
-const feeNotice = computed(() => l('提交出租申请时，{policy}。', 'When you submit a rental application, {policy}.').split('{policy}'))
+const costArticle = useRemote(
+  () => costInfoOpen.value ? locale.value : null,
+  (language) => api('help/articles/account-cost', { query: { language }, anonymous: true }),
+)
+const costInfoTitle = computed(() => costArticle.data.value?.title?.text || t('cost'))
+const costInfoBody = computed(() => {
+  const article = costArticle.data.value
+  return (hosted.value ? article?.shop_body_html : article?.body_html)?.replaceAll('{price}', () => dollars(project.value.cost))
+})
+const costAcknowledgements = { en: 'Got it', hi: 'समझ गया', es: 'Entendido', ar: 'فهمت', fr: 'Compris', bn: 'বুঝেছি', pt: 'Entendi', id: 'Mengerti', ur: 'سمجھ گیا' }
 const tutorialId = computed(() => encodeURIComponent(project.value?.tutorialSlug || ''))
 const identity = requestIdentity()
 const mailboxConfigured = computed(() => !hosted.value && Boolean(project.value?.mailboxApplication))
@@ -358,20 +366,12 @@ onUnmounted(() => clearInterval(poll))
             <span class="rental-cost-badge" aria-hidden="true"><span>i</span></span>
             <span class="rental-cost-heading">
               {{ costInfoTitle }}
-              <small>{{ hosted ? l('按商城购买价计算', 'Based on the shop purchase price') : l('参考金额，仅用于计算收益率', 'Reference amount, used only to calculate the return rate') }}</small>
             </span>
           </template>
           <template #default="{ close }">
-            <ul class="rental-cost-notes">
-              <li>
-                <span v-if="hosted">{{ l('该账号在商城的购买价为 {price}，已在购买时支付。', 'The shop price for this account was {price}, paid at purchase.', { price: dollars(project.cost) }) }}</span>
-                <span v-else>{{ l('准备一个符合要求的游戏账号时，可参考的大致花费。', 'An estimate of what it costs to obtain an eligible game account.') }}</span>
-              </li>
-              <li>
-                <span>{{ feeNotice[0] }}<strong v-if="feeNotice.length > 1">{{ l('平台不会收取这笔费用', 'the platform does not charge this amount') }}</strong>{{ feeNotice[1] }}</span>
-              </li>
-            </ul>
-            <button type="button" class="button button-primary full rental-cost-acknowledge" @click="close">{{ l('我知道了', 'Got it') }}</button>
+            <LoadState v-if="costArticle.busy.value || costArticle.error.value" :busy="costArticle.busy.value" :error="costArticle.error.value" @retry="costArticle.reload" />
+            <div v-else-if="costInfoBody" class="article-rich-body rental-cost-copy" v-html="costInfoBody"></div>
+            <button type="button" class="button button-primary full rental-cost-acknowledge" @click="close">{{ costAcknowledgements[locale] ?? '我知道了' }}</button>
           </template>
         </DialogSheet>
         <form class="rental-application-form" @submit.prevent="submit" @invalid.capture.prevent="error = $event.target.validationMessage">

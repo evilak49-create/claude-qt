@@ -144,30 +144,16 @@
   font: 750 12px/1 system-ui, sans-serif;
 }
 .rental-cost-heading { min-width: 0; overflow-wrap: anywhere; }
-.rental-cost-heading small { display: block; margin-block-start: 1px; color: var(--cost-copy); font-size: 12px; font-weight: 400; }
-.rental-cost-notes {
-  display: grid;
-  gap: 10px;
-  margin-block: 16px 0;
-  padding: 14px 0 0;
-  list-style: none;
+.rental-cost-copy {
+  margin-block-start: 16px;
+  padding-block-start: 14px;
   border-block-start: 1px solid var(--cost-rule);
   color: var(--cost-copy);
   font-size: 13px;
   line-height: 1.6;
 }
-.rental-cost-notes li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
-.rental-cost-notes li::before {
-  content: '';
-  justify-self: center;
-  width: 6px;
-  height: 11px;
-  margin-block-start: .3em;
-  border: solid var(--cost-accent);
-  border-width: 0 2px 2px 0;
-  rotate: 45deg;
-}
-.rental-cost-notes strong { color: var(--neon-ink); font-weight: 600; }
+.rental-cost-copy > * + * { margin-block-start: .65em; }
+.rental-cost-copy strong { color: var(--neon-ink); font-weight: 600; }
 .rental-cost-dialog .rental-cost-acknowledge {
   min-height: 48px;
   margin-block-start: 18px;
