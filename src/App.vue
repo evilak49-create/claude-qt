@@ -112,7 +112,7 @@ watch([pageCopyBlocked, immediatePageCopyMask], ([blocked, immediate], _, onClea
   }
 }, { immediate: true })
 const tagline = computed(() => homeTagline.value?.text ||
-  l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns'))
+  l('出租你的AI账号，每月获超50%的收益', 'Rent out your AI account and earn over 50% in monthly returns'))
 
 function retryPageCopy() {
   if (!localeReady.value) return loadInitialLanguage()
