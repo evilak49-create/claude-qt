@@ -79,6 +79,21 @@ install_chain_service() {
     elif grep -Eq "^[[:space:]]*(export[[:space:]]+)?PAYMENTS_(CUSTODY_URL|CUSTODY_TOKEN|GATEWAY_URL|GATEWAY_TOKEN|WEBHOOK_SECRET)[[:space:]]*=[[:space:]]*([^'\"#[:space:]]|['\"][^'\"])" "$data/app.env"; then
         echo "Using the payment service already configured for this site."
         return
+    elif [[ ! -s $chain_data/wallet.sqlite && -f $root/current/backend/vendor/autoload.php ]]; then
+        if ! (
+            cd "$root/current/backend"
+            runuser -u www-data -- php8.3 <<'PHP'
+<?php
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+exit(App\Models\DepositAddress::query()->exists() ? 1 : 0);
+PHP
+        ); then
+            echo "Existing deposit wallet ownership could not be verified. Restore the payment configuration before installing a new wallet." >&2
+            return 1
+        fi
     fi
 
     getent passwd "$chain_user" >/dev/null || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$chain_user"
@@ -117,7 +132,8 @@ install_chain_service() {
         chgrp "$chain_user" "$chain_config/settings.json"
         chmod 0640 "$chain_config/settings.json"
     fi
-    cat >"$chain_config/service.env" <<EOF
+    if [[ ! -e $chain_config/service.env ]]; then
+        (umask 077; cat >"$chain_config/service.env" <<EOF
 CHAIN_MODE=mainnet
 CHAIN_PORT=$chain_port
 CHAIN_CALLBACK_ORIGIN=https://$host
@@ -129,6 +145,8 @@ CHAIN_DATABASE=$chain_data/wallet.sqlite
 CHAIN_TLS_KEY=$chain_config/tls.key
 CHAIN_TLS_CERT=$chain_root/ca.pem
 EOF
+        )
+    fi
     chmod 0600 "$chain_config/service.env"
     if [[ ! -x $chain_root/runtime/node ]]; then
         case $(dpkg --print-architecture) in
