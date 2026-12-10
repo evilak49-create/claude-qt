@@ -45,7 +45,6 @@ const localeOverlay = ref(null)
 const routeViewPending = ref(false)
 const hasShownPage = ref(false)
 const showPageCopyMask = ref(false)
-const bootstrapEnglish = computed(() => !/^zh(-|$)/i.test(locale.value))
 watch(localeOverlay, (overlay) => overlay?.showModal(), { flush: 'post' })
 const authPage = computed(() => ['login', 'register'].includes(route.value.name))
 const authCountry = ref('')
@@ -279,18 +278,18 @@ onUnmounted(() => clearInterval(poll))
 
 <template>
   <dialog v-if="showPageCopyMask" ref="localeOverlay" class="language-loading-mask"
-    :aria-label="bootstrapEnglish ? 'Loading page text' : '加载页面文案'" @cancel.prevent>
+    :aria-label="l('加载页面文案', 'Loading page text')" @cancel.prevent>
     <div class="language-loading-panel">
       <template v-if="!pageCopyReady && pageCopyError">
-        <p role="alert">{{ bootstrapEnglish ? 'Could not load page text.' : '页面文案加载失败。' }}</p>
+        <p role="alert">{{ l('页面文案加载失败。', 'Could not load page text.') }}</p>
         <button type="button" class="button button-secondary" @click="retryPageCopy">
-          {{ bootstrapEnglish ? 'Retry' : '重试' }}
+          {{ l('重试', 'Retry') }}
         </button>
         <button v-if="localeReady && route.name !== 'home'" type="button" class="button button-secondary" @click="demo.back()">
           {{ l('返回', 'Back') }}
         </button>
       </template>
-      <div v-else class="language-loading-spinner" role="status" :aria-label="bootstrapEnglish ? 'Loading' : '加载中'"></div>
+      <div v-else class="language-loading-spinner" role="status" :aria-label="l('正在加载…', 'Loading…')"></div>
     </div>
   </dialog>
   <template v-if="localeReady">

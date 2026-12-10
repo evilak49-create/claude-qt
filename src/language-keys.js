@@ -1,5 +1,8 @@
+import { interfaceLanguageKeys } from './interface-language-keys.js'
+
 // Maps built-in copy to the backend language pack.
 export const languageKeys = {
+  ...interfaceLanguageKeys,
   "请在 {seconds} 秒后重试。": "api.retryAfterSeconds",
   "返回": "common.back",
   "复制订单编号": "common.copyOrderNumber",

@@ -7,6 +7,15 @@ import { moneyCents, investmentQuote, withdrawalQuote, eggReward, singaporeDate 
 import { createDepositAddressLoader } from './src/deposit-address.js'
 import { createRequestCooldowns } from './src/request-cooldowns.js'
 import { displayLanguagePack } from './src/language-fallback.js'
+import { languageKeys } from './src/language-keys.js'
+
+test('shop navigation and newly translated member copy use language pack keys', () => {
+  assert.equal(languageKeys['商城\nShop'], 'shop')
+  assert.equal(languageKeys['购买记录\nPurchases'], 'shopOrders')
+  for (const label of ['欢迎回来\nWelcome back', '浅色\nLight', '购买成功\nPurchase complete']) {
+    assert.ok(languageKeys[label], label)
+  }
+})
 
 test('old language packs may contain Chinese fallback text that must not reach non-Chinese pages', () => {
   const messages = { home: 'Inicio', generic: 'Try again', missing: '尚未翻译', empty: '' }
