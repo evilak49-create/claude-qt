@@ -49,11 +49,12 @@ const savedLocale = localStorage.getItem('rental-locale')
 const locale = ref(savedLocale && (live || savedLocale === 'en') ? savedLocale : 'zh-CN')
 const l = (zh, en, variables) => {
   const key = languageKeys[zh + '\n' + en] ?? languageKeys[zh]
-  const text = (live && server.languagePack[key]) || (locale.value === 'en' ? en : zh)
+  const text = (live && server.language === locale.value && server.languagePack[key]) ||
+    (/^zh(-|$)/i.test(locale.value) ? zh : en)
   return variables ? text.replace(/\{([a-zA-Z]+)\}/g, (match, name) => variables[name] ?? match) : text
 }
 const local = ([zh, en]) => zh === en ? zh : l(zh, en)
-const t = (key) => (key !== 'brand' && live && server.languagePack[key]) || local(copy[key])
+const t = (key) => (key !== 'brand' && live && server.language === locale.value && server.languagePack[key]) || local(copy[key])
 const balance = computed(() => live ? server.balance : state.balance)
 const authenticated = computed(() => live ? signedIn.value : state.signedIn)
 watch(locale, (value) => {

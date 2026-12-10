@@ -20,8 +20,9 @@ const article = useRemote(
 <template>
   <PageTitle :title="article.data.value?.title?.text || t('help')" :fallback="fallback" />
   <LoadState v-if="article.busy.value || article.error.value" :busy="article.busy.value" :error="article.error.value" @retry="article.reload" />
-  <article v-else-if="article.data.value" class="detail-document">
+  <article v-else-if="article.data.value?.body?.text" class="detail-document">
     <div class="article-rich-body" v-html="article.data.value.body_html"></div>
   </article>
+  <EmptyState v-else-if="article.data.value" :message="l('本文暂未翻译。', 'This article has not been translated yet.')" />
   <EmptyState v-else :message="l('暂无帮助文章', 'No help articles yet')" />
 </template>

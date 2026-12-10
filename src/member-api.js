@@ -1,5 +1,6 @@
 import { computed, inject, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { apiMessageKeys, languageKeys } from './language-keys.js'
+import { matchesDisplayLanguage } from './language-fallback.js'
 import { createPromotionTracker, promotionClickIds } from './promotion-tracking.js'
 import { createDepositAddressLoader } from './deposit-address.js'
 import { createRequestCooldowns } from './request-cooldowns.js'
@@ -12,7 +13,10 @@ const apiRoot = (import.meta.env.VITE_RENTAL_API_BASE || '/api/v1').replace(/\/$
 const token = ref(live ? sessionStorage.getItem('rental-api-session') : null)
 let requestCooldowns = createRequestCooldowns()
 export const signedIn = computed(() => Boolean(token.value))
-export const server = reactive({ balance: 0, profile: null, home: null, languagePack: {}, languages: [] })
+export const server = reactive({
+  balance: 0, profile: null, home: null, language: localStorage.getItem('rental-locale') || 'zh-CN',
+  languagePack: {}, languages: [],
+})
 
 export function endSession() {
   token.value = null
@@ -50,7 +54,10 @@ export async function api(path, { method = 'GET', body, query, requestId, envelo
     const fieldMessage = Object.values(result.errors ?? {}).flat()[0]
     const fallback = fieldMessage ?? result.message ?? ('HTTP ' + response.status)
     const copyKey = apiMessageKeys[fallback] ?? languageKeys[fallback]
-    const error = new Error(server.languagePack[copyKey] ?? fallback)
+    const message = server.languagePack[copyKey] ||
+      (matchesDisplayLanguage(fallback, server.language) ? fallback :
+        server.languagePack['api.unexpectedResponse'] || 'Something went wrong. Please try again.')
+    const error = new Error(message)
     error.status = response.status
     error.code = result.code
     error.fields = result.errors
@@ -244,9 +251,11 @@ export function requestIdentity() {
   }
 }
 
-const textPair = (value) => [value?.text ?? '', value?.text ?? '']
+const rentalName = ['出租账号', 'Rental account']
+const textPair = (value, fallback = ['', '']) =>
+  matchesDisplayLanguage(value?.text, server.language) ? [value.text, value.text] : fallback
 export const liveRental = (project) => ({
-  id: String(project.id), name: textPair(project.name), tone: 'violet', iconUrl: assetUrl(project.icon_url),
+  id: String(project.id), name: textPair(project.name, rentalName), tone: 'violet', iconUrl: assetUrl(project.icon_url),
   cost: project.cost_cents / 100, daily: project.daily_cents / 100, days: project.days, open: project.is_open,
   returnPercent: project.return_percent, terms: project.terms, fields: project.application_fields ?? [],
   tutorialSlug: project.registration_tutorial_slug,
@@ -255,10 +264,12 @@ export const liveRental = (project) => ({
   description: project.description,
 })
 export const liveRentalRecord = (record) => ({
-  id: String(record.id), project: String(record.project_id), name: textPair(record.name),
+  id: String(record.id), project: String(record.project_id), name: textPair(record.name, rentalName),
   status: record.status === 'active' && record.commission_paused ? 'paused' : (record.status === 'expired' ? 'ended' : record.status),
   order_no: record.order_no,
-  daily: record.daily_cents / 100, days: record.days, time: Date.parse(record.created_at), reason: [record.review_reason, record.review_reason],
+  daily: record.daily_cents / 100, days: record.days, time: Date.parse(record.created_at),
+  reason: textPair({ text: record.review_reason }, record.review_reason
+    ? ['请联系客服了解详情', 'Contact support for details'] : [null, null]),
   elapsed: record.paid_days, processed: record.processed_days, received: record.received_cents,
   expiresAt: record.expires_at ? Date.parse(record.expires_at) : null,
   iconUrl: assetUrl(record.icon_url),

@@ -6,6 +6,13 @@ import { getCountries } from 'libphonenumber-js/min'
 import { moneyCents, investmentQuote, withdrawalQuote, eggReward, singaporeDate } from './src/business-rules.js'
 import { createDepositAddressLoader } from './src/deposit-address.js'
 import { createRequestCooldowns } from './src/request-cooldowns.js'
+import { displayLanguagePack } from './src/language-fallback.js'
+
+test('old language packs may contain Chinese fallback text that must not reach non-Chinese pages', () => {
+  const messages = { home: 'Inicio', generic: 'Try again', missing: '尚未翻译', empty: '' }
+  assert.deepEqual(displayLanguagePack(messages, 'es'), { home: 'Inicio', generic: 'Try again' })
+  assert.equal(displayLanguagePack(messages, 'zh-CN').missing, '尚未翻译')
+})
 
 test('the avatar gallery ships at most 50 portraits in distinct country pairs', () => {
   const directory = new URL('./src/assets/country-avatars/', import.meta.url)

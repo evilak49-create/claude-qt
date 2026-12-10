@@ -160,6 +160,7 @@ const recentPrizes = [
 ]
 const eggWinners = computed(() => live ? (payload.value?.recent_winners ?? []).filter((row) => row.phone) : recentPrizes)
 const helpArticles = computed(() => (Array.isArray(payload.value) ? payload.value : [])
+  .filter((entry) => entry.title.text)
   .map((entry) => ({ id: entry.slug, title: entry.title.text, summary: entry.summary ?? '' })))
 const normalizedSearch = (value) => value.normalize('NFKC').toLocaleLowerCase(locale.value)
 const visibleArticles = computed(() => {
@@ -620,6 +621,7 @@ function moreRecent() {
         <div v-if="live && payload?.body_html" class="article-rich-body" v-html="payload.body_html"></div>
         <p v-else class="content-copy">{{ articleBody }}</p>
       </article>
+      <EmptyState v-else-if="payload" :message="l('本文暂未翻译。', 'This article has not been translated yet.')" :action-label="t('help')" @action="go('help')" />
       <EmptyState v-else-if="!live" :message="l('文章不存在', 'Article not found')" :action-label="t('help')" @action="go('help')" />
     </template>
     <template v-else-if="route.name === 'support'">

@@ -7,12 +7,14 @@ import { computed, ref, watch } from 'vue'
 import DialogSheet from './DialogSheet.vue'
 import illustration from './assets/announcement-megaphone.png'
 import { demo } from './demo-platform.js'
+import { matchesDisplayLanguage } from './language-fallback.js'
 import { api, server, signedIn } from './member-api.js'
 
 const { l, locale } = demo
 const storageKey = 'rental-dismissed-announcements'
 const queue = ref([])
 const pending = ref(false)
+const translationPending = ref(false)
 const error = ref('')
 const active = computed(() => queue.value[0])
 const viewport = ref(null)
@@ -59,14 +61,22 @@ function guestDismissed() {
 async function load(member) {
   const version = ++loadVersion
   queue.value = []
+  translationPending.value = false
   error.value = ''
   pending.value = false
   try {
     const announcements = await getAnnouncements(member, locale.value)
     if (version !== loadVersion) return
-    const dismissed = new Set(member ? [] : guestDismissed())
-    queue.value = announcements.filter(({ id }) => !dismissed.has(id) && !seenThisVisit.has(id))
+    updateQueue(announcements, member, locale.value)
   } catch { /* The announcement list is retried on the next visit. */ }
+}
+
+function updateQueue(announcements, member, language) {
+  const dismissed = new Set(member ? [] : guestDismissed())
+  const unseen = announcements.filter(({ id }) => !dismissed.has(id) && !seenThisVisit.has(id))
+  translationPending.value = unseen.some((announcement) => announcement.translation_pending)
+  queue.value = unseen.filter(({ body }) => matchesDisplayLanguage(body, language)).map((announcement) =>
+    matchesDisplayLanguage(announcement.title, language) ? announcement : { ...announcement, title: l('公告', 'Announcement') })
 }
 
 function close() {
@@ -99,12 +109,10 @@ async function dismiss() {
 
 watch([signedIn, locale], ([member]) => load(member), { immediate: true })
 
-watch([() => active.value?.id, () => active.value?.translation_pending], ([id, translationPending], _, onCleanup) => {
-  if (!id || !translationPending) return
+watch([translationPending, signedIn, locale], ([waiting, member, language], _, onCleanup) => {
+  if (!waiting) return
 
   const version = loadVersion
-  const member = signedIn.value
-  const language = locale.value
   let remaining = 12
   let cancelled = false
   let timer = setTimeout(refresh, 5000)
@@ -114,7 +122,7 @@ watch([() => active.value?.id, () => active.value?.translation_pending], ([id, t
   })
 
   function stillOpen() {
-    return !cancelled && loadVersion === version && active.value?.id === id && active.value.translation_pending
+    return !cancelled && loadVersion === version && translationPending.value
   }
 
   async function refresh() {
@@ -122,8 +130,7 @@ watch([() => active.value?.id, () => active.value?.translation_pending], ([id, t
     if (!pending.value) {
       try {
         const announcements = await getAnnouncements(member, language)
-        const updated = announcements.find((announcement) => announcement.id === id)
-        if (updated && stillOpen() && !pending.value) queue.value = [updated, ...queue.value.slice(1)]
+        if (stillOpen() && !pending.value) updateQueue(announcements, member, language)
       } catch { /* Keep showing the current announcement while the next check is pending. */ }
     }
     if (stillOpen() && --remaining > 0) timer = setTimeout(refresh, 5000)

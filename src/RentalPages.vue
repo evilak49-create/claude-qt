@@ -14,6 +14,7 @@ import DateRangeSheet from './LedgerRangeSheet.vue'
 import { rentalFields } from './demo-data.js'
 import PublishedGuide from './PublishedGuide.vue'
 import { demo } from './demo-platform.js'
+import { matchesDisplayLanguage } from './language-fallback.js'
 import { singaporeDate } from './business-rules.js'
 import { api, live, liveRental, liveRentalRecord, requestIdentity, useRemote } from './member-api.js'
 import './ledger.css'
@@ -49,6 +50,16 @@ const remote = useRemote(() => isGuide.value ? null : recordsKey(), async (query
 }, { pageCopy: true })
 const hostedItem = computed(() => live ? remote.data.value : state.shopItems.find(({ id }) => id === route.value.id))
 const demoFields = (id) => (rentalFields[id] ?? []).map(([key, zh, en, required]) => ({ key, label: l(zh, en), required, type: key === 'note' ? 'textarea' : 'text' }))
+const standardFieldLabels = new Map(Object.values(rentalFields).flat()
+  .map(([key, zh, en]) => [key, [zh, en]]))
+function fieldLabel(field) {
+  if (matchesDisplayLanguage(field.label, locale.value)) return field.label
+  const standard = standardFieldLabels.get(field.key)
+  if (standard) return local(standard)
+  return /^[a-z0-9]+(?:_[a-z0-9]+)*$/i.test(field.key)
+    ? field.key.replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase())
+    : l('账号资料', 'Account details')
+}
 const project = computed(() => {
   if (!hosted.value) return live ? remote.data.value : findRental(route.value.id)
   const item = hostedItem.value
@@ -235,6 +246,13 @@ function fieldHint(field) {
   return hints[field.key] ?? ''
 }
 
+function showInvalidField({ target }) {
+  const { validity } = target
+  if (validity.valueMissing) error.value = l('请填写必填字段。', 'Complete the required fields.')
+  else if (validity.typeMismatch && target.type === 'email') error.value = l('请输入有效的邮箱地址。', 'Enter a valid email address.')
+  else error.value = l('请检查输入格式。', 'Check the input format.')
+}
+
 async function submit() {
   if (!canSubmit.value) return
   error.value = ''
@@ -275,7 +293,9 @@ async function submit() {
       ...(mailboxApplication.value ? { mailbox_submission: true } : {}),
     }
     try {
-      result.value = liveRentalRecord(await api('rentals/applications', { method: 'POST', body, requestId: identity.get(body) }))
+      result.value = liveRentalRecord(await api('rentals/applications', {
+        method: 'POST', query: { language: locale.value }, body, requestId: identity.get(body),
+      }))
       identity.reset()
       appPassword.value = ''
       delete drafts.rental[project.value.id]
@@ -374,13 +394,13 @@ onUnmounted(() => clearInterval(poll))
             <button type="button" class="button button-primary full rental-cost-acknowledge" @click="close">{{ costAcknowledgements[locale] ?? '我知道了' }}</button>
           </template>
         </DialogSheet>
-        <form class="rental-application-form" @submit.prevent="submit" @invalid.capture.prevent="error = $event.target.validationMessage">
+        <form class="rental-application-form" @submit.prevent="submit" @invalid.capture.prevent="showInvalidField">
           <fieldset :disabled="busy">
             <legend>{{ hosted ? l('托管账号出租', 'Hosted account rental') : l('账号资料', 'Account details') }}</legend>
             <template v-if="hosted">
               <p class="small muted">{{ l('账号信息已隐藏', 'Account details are hidden') }}</p>
               <div v-for="field in fields.length ? fields : [{ key: 'account', label: l('账号资料', 'Account details') }]" :key="field.key" class="rental-application-field">
-                <span>{{ field.label }}</span><span class="rental-masked-value" aria-hidden="true">••••••••••••</span>
+                <span>{{ fieldLabel(field) }}</span><span class="rental-masked-value" aria-hidden="true">••••••••••••</span>
               </div>
             </template>
             <template v-else>
@@ -390,7 +410,7 @@ onUnmounted(() => clearInterval(poll))
               </label>
               <template v-else>
                 <label v-for="field in fields" v-show="!mailboxApplication || field.key === mailboxField" :key="field.key" class="rental-application-field">
-                  <span>{{ field.label }} <span v-if="field.required" class="rental-required" aria-hidden="true">*</span><small v-else>{{ l('（选填）', '(optional)') }}</small></span>
+                  <span>{{ fieldLabel(field) }} <span v-if="field.required" class="rental-required" aria-hidden="true">*</span><small v-else>{{ l('（选填）', '(optional)') }}</small></span>
                   <textarea v-if="field.type === 'textarea'" v-model="draft.values[field.key]" :placeholder="fieldHint(field)"
                     :required="field.required && !mailboxApplication" maxlength="2000" rows="3" />
                   <input v-else v-model="draft.values[field.key]" :placeholder="fieldHint(field)"

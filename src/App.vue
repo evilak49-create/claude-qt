@@ -13,6 +13,7 @@ import { languageForCountry } from './auth-region.js'
 import EmptyState from './EmptyState.vue'
 import { navigation, rentals } from './demo-home.js'
 import { demo } from './demo-platform.js'
+import { displayLanguagePack, matchesDisplayLanguage } from './language-fallback.js'
 import { api, live, liveRental, pageCopyKey, server, signedIn, updateServerBalance, useRemote } from './member-api.js'
 
 const AccountPages = defineAsyncComponent(() => import('./AccountPages.vue'))
@@ -44,7 +45,7 @@ const localeOverlay = ref(null)
 const routeViewPending = ref(false)
 const hasShownPage = ref(false)
 const showPageCopyMask = ref(false)
-const bootstrapEnglish = locale.value !== 'zh-CN'
+const bootstrapEnglish = computed(() => !/^zh(-|$)/i.test(locale.value))
 watch(localeOverlay, (overlay) => overlay?.showModal(), { flush: 'post' })
 const authPage = computed(() => ['login', 'register'].includes(route.value.name))
 const authCountry = ref('')
@@ -53,7 +54,7 @@ let languageManuallySelected = localStorage.getItem('rental-language-manual') ==
 let languageRequest = 0
 let activePackVersion = null
 let activeFallbackPackVersion = null
-const fallbackPackVersion = () => server.languages.find(({ code }) => code === 'zh-CN')?.pack_version ?? null
+const fallbackPackVersion = () => server.languages.find(({ code }) => code === 'en')?.pack_version ?? null
 const authLanguage = () => !languageManuallySelected && authCountry.value
   ? languageForCountry(authCountry.value, languages.value)
   : ''
@@ -80,9 +81,7 @@ const memberHomeLanguage = () => signedIn.value ? homeLanguage() : null
 const remoteSummary = useRemote(memberHomeLanguage, updateServerBalance, { pageCopy: homePageCopy })
 const remoteTagline = useRemote(homeLanguage, async (language) => {
   const { home } = await api('content', { query: { language } })
-  const { text, translation_status: status } = home.tagline
-  const localized = status === 'translated' || (language === 'zh-CN' && status === 'source')
-  return { language, text: localized ? text : '' }
+  return { language, text: matchesDisplayLanguage(home.tagline?.text, language) ? home.tagline.text : '' }
 }, { pageCopy: homePageCopy })
 const remoteShowcase = useRemote(homeLanguage, async (language) => {
   const projects = await api('rentals/showcase', { query: { language } })
@@ -113,8 +112,8 @@ watch([pageCopyBlocked, immediatePageCopyMask], ([blocked, immediate], _, onClea
     onCleanup(() => clearTimeout(timer))
   }
 }, { immediate: true })
-const tagline = computed(() => live ? homeTagline.value?.text
-  : l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns'))
+const tagline = computed(() => homeTagline.value?.text ||
+  l('出租你的账号，获得超高收益', 'Rent out your accounts and earn high returns'))
 
 function retryPageCopy() {
   if (!localeReady.value) return loadInitialLanguage()
@@ -157,7 +156,8 @@ async function selectLanguage(code, { manual = false, blocking = manual } = {}) 
       if (!pack?.messages || typeof pack.messages !== 'object' || Array.isArray(pack.messages) || !Object.keys(pack.messages).length) {
         throw new Error('Empty language pack')
       }
-      server.languagePack = pack.messages
+      server.languagePack = displayLanguagePack(pack.messages, code)
+      server.language = code
       activePackVersion = pack.version
       activeFallbackPackVersion = fallbackVersion
     }
