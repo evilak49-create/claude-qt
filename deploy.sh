@@ -13,6 +13,12 @@ root=/opt/rental
 data=/var/lib/rental
 front_repo=${RENTAL_FRONTEND_REPO:-https://github.com/evilak49-create/claude-qt.git}
 back_repo=${RENTAL_BACKEND_REPO:-https://github.com/evilak49-create/claude-ht.git}
+chain_root=/opt/rental-chain-mainnet
+chain_config=/etc/rental-chain-mainnet
+chain_data=/var/lib/rental-chain-mainnet
+chain_user=rental-chain-mainnet
+chain_port=8731
+local_custody=0
 exec 9>/run/lock/rental-deploy.lock
 flock -n 9 || { echo "Another deployment is in progress." >&2; exit 1; }
 if [[ -f $root/host && $(<"$root/host") != "$host" ]]; then
@@ -23,7 +29,7 @@ if [[ -f $root/maintenance ]]; then
 fi
 
 echo "[1/5] Install runtime dependencies"
-packages=(ca-certificates git curl nginx php8.3-cli php8.3-fpm php8.3-sqlite3 php8.3-mysql php8.3-mbstring php8.3-xml php8.3-curl php8.3-intl php8.3-zip php8.3-bcmath php8.3-gd composer nodejs npm sqlite3 python3-venv unzip)
+packages=(ca-certificates git curl nginx openssl php8.3-cli php8.3-fpm php8.3-sqlite3 php8.3-mysql php8.3-mbstring php8.3-xml php8.3-curl php8.3-intl php8.3-zip php8.3-bcmath php8.3-gd composer nodejs npm sqlite3 python3-venv unzip xz-utils)
 missing=()
 for package in "${packages[@]}"; do
     [[ $(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true) == "install ok installed" ]] || missing+=("$package")
@@ -62,6 +68,135 @@ EOF
     chgrp www-data "$data/app.env"
 fi
 
+install_chain_service() {
+    local source=$1 revision=$2 archive node_arch stage base env_tmp token webhook name attempt
+    local endpoint="https://127.0.0.1:$chain_port"
+    if grep -Eq "^[[:space:]]*(export[[:space:]]+)?PAYMENTS_CUSTODY_URL[[:space:]]*=[[:space:]]*['\"]?https://127[.]0[.]0[.]1:$chain_port['\"]?[[:space:]]*$" "$data/app.env"; then
+        if [[ ! -s $chain_data/wallet.sqlite || ! -s $chain_config/master ]]; then
+            echo "Restore the existing chain wallet database and its master key before deployment." >&2
+            return 1
+        fi
+    elif grep -Eq "^[[:space:]]*(export[[:space:]]+)?PAYMENTS_(CUSTODY_URL|CUSTODY_TOKEN|GATEWAY_URL|GATEWAY_TOKEN|WEBHOOK_SECRET)[[:space:]]*=[[:space:]]*([^'\"#[:space:]]|['\"][^'\"])" "$data/app.env"; then
+        echo "Using the payment service already configured for this site."
+        return
+    fi
+
+    getent passwd "$chain_user" >/dev/null || useradd --system --user-group --no-create-home --shell /usr/sbin/nologin "$chain_user"
+    install -d -m 0755 "$chain_root" "$chain_root/releases"
+    install -d -o root -g "$chain_user" -m 0750 "$chain_config"
+    install -d -o "$chain_user" -g "$chain_user" -m 0700 "$chain_data"
+    if [[ -e $chain_data/wallet.sqlite && ! -s $chain_config/master ]]; then
+        echo "The chain wallet database exists but its master key is missing." >&2
+        return 1
+    fi
+    for name in master token webhook; do
+        if [[ ! -e $chain_config/$name ]]; then
+            (umask 077; openssl rand -base64 32 >"$chain_config/$name")
+        fi
+        test -s "$chain_config/$name"
+        chown "$chain_user:$chain_user" "$chain_config/$name"
+        chmod 0600 "$chain_config/$name"
+    done
+    if [[ ! -e $chain_config/tls.key && ! -e $chain_root/ca.pem ]]; then
+        (umask 077; openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 3650 \
+            -subj '/CN=Rental local chain service' -addext 'subjectAltName=IP:127.0.0.1' \
+            -keyout "$chain_config/tls.key" -out "$chain_root/ca.pem" >/dev/null 2>&1)
+    fi
+    test -s "$chain_config/tls.key"
+    test -s "$chain_root/ca.pem"
+    chown "$chain_user:$chain_user" "$chain_config/tls.key"
+    chmod 0600 "$chain_config/tls.key"
+    chmod 0644 "$chain_root/ca.pem"
+    if [[ ! -e $chain_config/settings.json ]]; then
+        php8.3 -r '
+            $config = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR);
+            $config["callback"] = "https://".$argv[2]."/api/v1/payments/callback";
+            $config["networks"]["TRC20"]["confirmations"] = 20;
+            echo json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), PHP_EOL;
+        ' "$source/mainnet.example.json" "$host" >"$chain_config/settings.json"
+        chgrp "$chain_user" "$chain_config/settings.json"
+        chmod 0640 "$chain_config/settings.json"
+    fi
+    cat >"$chain_config/service.env" <<EOF
+CHAIN_MODE=mainnet
+CHAIN_PORT=$chain_port
+CHAIN_CALLBACK_ORIGIN=https://$host
+CHAIN_SETTINGS=$chain_config/settings.json
+CHAIN_MASTER_FILE=$chain_config/master
+CHAIN_TOKEN_FILE=$chain_config/token
+CHAIN_WEBHOOK_FILE=$chain_config/webhook
+CHAIN_DATABASE=$chain_data/wallet.sqlite
+CHAIN_TLS_KEY=$chain_config/tls.key
+CHAIN_TLS_CERT=$chain_root/ca.pem
+EOF
+    chmod 0600 "$chain_config/service.env"
+    if [[ ! -x $chain_root/runtime/node ]]; then
+        case $(dpkg --print-architecture) in
+            amd64) node_arch=x64 ;;
+            arm64) node_arch=arm64 ;;
+            *) echo "The chain service requires an amd64 or arm64 server." >&2; return 1 ;;
+        esac
+        stage=$(mktemp -d "$chain_root/.node.XXXXXX")
+        base=https://nodejs.org/dist/latest-v24.x
+        curl -fsSL --retry 2 "$base/SHASUMS256.txt" -o "$stage/SHASUMS256.txt"
+        archive=$(awk -v arch="$node_arch" '$2 ~ ("^node-v24[.][0-9]+[.][0-9]+-linux-" arch "[.]tar[.]xz$") {print $2}' "$stage/SHASUMS256.txt")
+        [[ $archive =~ ^node-v24\.[0-9]+\.[0-9]+-linux-(x64|arm64)\.tar\.xz$ ]]
+        curl -fsSL --retry 2 "$base/$archive" -o "$stage/$archive"
+        (cd "$stage"; awk -v name="$archive" '$2 == name' SHASUMS256.txt | sha256sum --check --strict --status)
+        tar -xJf "$stage/$archive" --strip-components=2 -C "$stage" --wildcards '*/bin/node'
+        chmod 0755 "$stage"
+        install -d -m 0755 "$chain_root/runtime"
+        install -m 0755 "$stage/node" "$chain_root/runtime/node"
+        rm -f -- "$stage/node" "$stage/$archive" "$stage/SHASUMS256.txt"
+        rmdir "$stage"
+    fi
+    if [[ ! -d $chain_root/releases/$revision ]]; then
+        stage=$(mktemp -d "$chain_root/releases/.build.XXXXXX")
+        cp -a -- "$source/." "$stage"
+        chown -R "$chain_user:$chain_user" "$stage"
+        (cd "$stage"; runuser -u "$chain_user" -- env HOME="$stage" PATH="$chain_root/runtime:/usr/bin:/bin" npm ci --omit=dev --cache "$stage/.npm" --no-audit --no-fund)
+        chown -hR root:root "$stage"
+        chmod 0755 "$stage"
+        mv -T "$stage" "$chain_root/releases/$revision"
+    fi
+    install -m 0644 "$source/rental-chain-mainnet.service" /etc/systemd/system/rental-chain-mainnet.service
+    systemctl daemon-reload
+    systemctl enable rental-chain-mainnet.service
+    if [[ $(readlink "$chain_root/app" || true) != "$chain_root/releases/$revision" ]]; then
+        ln -sfn "$chain_root/releases/$revision" "$chain_root/next"
+        mv -Tf "$chain_root/next" "$chain_root/app"
+        systemctl restart rental-chain-mainnet.service
+    else
+        systemctl start rental-chain-mainnet.service
+    fi
+
+    token=$(<"$chain_config/token")
+    webhook=$(<"$chain_config/webhook")
+    [[ $token =~ ^[a-zA-Z0-9+/=]+$ && $webhook =~ ^[a-zA-Z0-9+/=]+$ ]]
+    chain_probe() {
+        printf 'header = "Authorization: Bearer %s"\n' "$token" |
+            curl --config - -fsS --cacert "$chain_root/ca.pem" --max-time 5 "$endpoint/health"
+    }
+    for ((attempt=0; attempt<30; attempt++)); do
+        if chain_probe 2>/dev/null | php8.3 -r '
+            $result = json_decode(stream_get_contents(STDIN), true);
+            exit(($result["mode"] ?? null) === "mainnet"
+                && isset($result["networks"]["BEP20"]["next_block"], $result["networks"]["TRC20"]["next_block"]) ? 0 : 1);
+        '; then break; fi
+        sleep 2
+    done
+    (( attempt < 30 )) || { echo "Chain service failed to start scanning both networks." >&2; return 1; }
+
+    env_tmp=$(mktemp "$data/.app.env.XXXXXX")
+    awk '!/^[[:space:]]*(export[[:space:]]+)?PAYMENTS_(CUSTODY_URL|CUSTODY_TOKEN|CUSTODY_CA|WEBHOOK_SECRET)[[:space:]]*=/' "$data/app.env" >"$env_tmp"
+    printf '\nPAYMENTS_CUSTODY_URL=%s\nPAYMENTS_CUSTODY_TOKEN="%s"\nPAYMENTS_CUSTODY_CA=%s\nPAYMENTS_WEBHOOK_SECRET="%s"\n' \
+        "$endpoint" "$token" "$chain_root/ca.pem" "$webhook" >>"$env_tmp"
+    chgrp www-data "$env_tmp"
+    chmod 0640 "$env_tmp"
+    mv -Tf "$env_tmp" "$data/app.env"
+    local_custody=1
+}
+
 echo "[2/5] Fetch and build frontend and backend"
 release=$(mktemp -d "$root/releases/$(date -u +%Y%m%d%H%M%S)-XXXXXX")
 keep_release=0
@@ -72,6 +207,7 @@ git clone --quiet --depth 1 --branch main -- "$front_repo" "$release/frontend"
 git clone --quiet --depth 1 --branch main -- "$back_repo" "$release/backend"
 front_sha=$(git -C "$release/frontend" rev-parse HEAD)
 back_sha=$(git -C "$release/backend" rev-parse HEAD)
+install_chain_service "$release/backend/chain-service" "$back_sha"
 chown -R www-data:www-data "$release/frontend" "$release/backend"
 install -d -o www-data -g www-data -m 0750 "$release/build-home"
 (
@@ -340,6 +476,83 @@ for path in "${admin_assets[@]}"; do
 done
 probe /api/v1/languages | php8.3 -r '$payload = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR); exit(empty($payload["data"]) ? 1 : 0);'
 probe /up >/dev/null
+if (( local_custody )); then
+    (
+        cd "$release/backend"
+        runuser -u www-data -- env RENTAL_DEPLOY_HOST="$host" php8.3 <<'PHP'
+<?php
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+$host = getenv('RENTAL_DEPLOY_HOST');
+$body = '{}';
+$timestamp = (string) time();
+$signature = hash_hmac('sha256', $timestamp.'.'.$body, config('payments.webhook_secret'));
+$request = curl_init("https://$host/api/v1/payments/callback");
+curl_setopt_array($request, [
+    CURLOPT_RESOLVE => ["$host:443:127.0.0.1"],
+    CURLOPT_PROXY => '',
+    CURLOPT_POST => true,
+    CURLOPT_POSTFIELDS => $body,
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 12,
+    CURLOPT_HTTPHEADER => [
+        'Accept: application/json', 'Content-Type: application/json',
+        'X-Payment-Timestamp: '.$timestamp, 'X-Payment-Signature: '.$signature,
+    ],
+]);
+$response = json_decode(curl_exec($request) ?: '', true);
+if (curl_getinfo($request, CURLINFO_RESPONSE_CODE) !== 422 || ! isset($response['errors']['type'])
+    || ! $app->make(App\Services\Payments::class)->depositChecksAvailable()) {
+    throw new RuntimeException('The local chain service and Laravel callback could not be verified.');
+}
+PHP
+    )
+    if [[ ! -f $chain_config/deposits-initialized ]]; then
+        (
+            cd "$release/backend"
+            runuser -u www-data -- php8.3 <<'PHP'
+<?php
+require 'vendor/autoload.php';
+$app = require 'bootstrap/app.php';
+$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+
+use App\Models\DepositAddress;
+use App\Models\DepositMethod;
+use App\Models\PaymentNetwork;
+use Illuminate\Support\Facades\DB;
+
+$defaults = [
+    'BEP20' => ['0x55d398326f99059ff775485246999027b3197955', 20],
+    'TRC20' => ['TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t', 20],
+];
+if (DepositAddress::query()->exists()) {
+    echo "Existing member addresses found; review wallet ownership before changing deposit settings.\n";
+    exit(0);
+}
+foreach ($defaults as $network => [$contract, $confirmations]) {
+    $existing = DepositMethod::query()->where(['network' => $network, 'token' => 'USDT'])->first();
+    if ($existing && ($existing->contract !== $contract || $existing->confirmations > $confirmations)) {
+        echo "Existing deposit rules differ; review them before opening deposits.\n";
+        exit(0);
+    }
+}
+DB::transaction(function () use ($defaults) {
+    foreach ($defaults as $network => [$contract, $confirmations]) {
+        PaymentNetwork::query()->firstOrCreate(['code' => $network])->update(['enabled' => true]);
+        DepositMethod::query()->firstOrCreate(
+            ['network' => $network, 'token' => 'USDT'],
+            ['contract' => $contract, 'confirmations' => $confirmations]
+        )->update(['enabled' => true]);
+    }
+});
+echo "BEP20 and TRC20 USDT deposits are enabled.\n";
+PHP
+        )
+        install -m 0600 /dev/null "$chain_config/deposits-initialized"
+    fi
+fi
 rm -f -- "$release/frontend.html" "$release/admin.html"
 systemctl enable --now rental-queue.service rental-schedule.timer
 systemctl is-active --quiet rental-queue.service
