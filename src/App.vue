@@ -5,6 +5,7 @@ import AppIcon from './AppIcon.vue'
 import BrandWordmark from './BrandWordmark.vue'
 import AnnouncementPopups from './AnnouncementPopups.vue'
 import DialogSheet from './DialogSheet.vue'
+import CopyToast from './CopyToast.vue'
 import LoadState from './LoadState.vue'
 import MenuIcon from './MenuIcon.vue'
 import PageTitle from './PageTitle.vue'
@@ -442,6 +443,7 @@ onUnmounted(() => clearInterval(poll))
     </div>
   </DialogSheet>
   <div v-if="notice" class="notice" role="status">{{ notice }}</div>
+  <CopyToast />
   </template>
 </template>
 

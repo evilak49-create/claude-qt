@@ -248,7 +248,7 @@ async function clearCache() {
             type="button"
             :disabled="!inviteUrl"
             :aria-label="l('复制邀请链接', 'Copy invite link')"
-            @click="copyText(inviteUrl, l('邀请链接已复制', 'Invite link copied'))"
+            @click="copyText(inviteUrl, l('邀请链接已复制', 'Invite link copied'), $event)"
           >
             <AppIcon name="copy-address" />
             {{ l('复制邀请', 'Copy invite') }}

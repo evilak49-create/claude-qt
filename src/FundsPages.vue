@@ -360,8 +360,8 @@ function chooseDepositOption(value) {
   depositPicker.value = ''
 }
 
-function copyDepositAddress() {
-  if (address.value) copyText(address.value, l('地址已复制', 'Address copied'))
+function copyDepositAddress(event) {
+  if (address.value) copyText(address.value, l('地址已复制', 'Address copied'), event)
 }
 
 async function saveAddress() {
@@ -813,7 +813,7 @@ onUnmounted(() => {
           <div class="payout-account-address-row">
             <bdi class="payout-account-address" dir="ltr"><strong>{{ payout.slice(0, 6) }}</strong>{{ payout.slice(6, -6) }}<strong>{{ payout.slice(-6) }}</strong></bdi>
             <button type="button" class="payout-account-copy" :aria-label="l('复制地址', 'Copy address')"
-              @click="copyText(payout, l('地址已复制', 'Address copied'))">
+              @click="copyText(payout, l('地址已复制', 'Address copied'), $event)">
               <AppIcon name="copy-address" />
             </button>
           </div>

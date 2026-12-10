@@ -132,23 +132,11 @@ async function showDelivery(item) {
   error.value = ''
   try {
     const delivery = live ? await api(`shop/items/${item.id}/delivery`) : { details: item.delivery_details }
-    dialog.value = { type: 'delivery', delivery, copyFeedback: '' }
+    dialog.value = { type: 'delivery', delivery }
   } catch (failure) { error.value = failure.message }
   finally { busy.value = false }
 }
 
-let copyFeedbackTimer
-function copyDeliveryField(value) {
-  const activeDialog = dialog.value
-  return copyText(value, l('已复制', 'Copied'), (feedback) => {
-    if (activeDialog !== dialog.value) return
-    clearTimeout(copyFeedbackTimer)
-    activeDialog.copyFeedback = feedback
-    copyFeedbackTimer = setTimeout(() => { activeDialog.copyFeedback = '' }, 2000)
-  })
-}
-
-onUnmounted(() => clearTimeout(copyFeedbackTimer))
 
 let deliveryPoll
 if (live) {
@@ -307,7 +295,7 @@ if (live) {
             <dd class="shop-delivery-value">
               <bdi>{{ dialog.delivery.email }}</bdi>
               <button type="button" class="button button-secondary" :aria-label="l('复制邮箱账号', 'Copy email account')"
-                @click="copyDeliveryField(dialog.delivery.email)">{{ l('复制', 'Copy') }}</button>
+                @click="copyText(dialog.delivery.email, l('已复制', 'Copied'), $event)">{{ l('复制', 'Copy') }}</button>
             </dd>
           </div>
           <div>
@@ -315,17 +303,13 @@ if (live) {
             <dd class="shop-delivery-value">
               <bdi>{{ dialog.delivery.app_password }}</bdi>
               <button type="button" class="button button-secondary" :aria-label="l('复制应用密码', 'Copy app password')"
-                @click="copyDeliveryField(dialog.delivery.app_password)">{{ l('复制', 'Copy') }}</button>
+                @click="copyText(dialog.delivery.app_password, l('已复制', 'Copied'), $event)">{{ l('复制', 'Copy') }}</button>
             </dd>
           </div>
           <div v-if="dialog.delivery.notes"><dt>{{ l('补充说明', 'Notes') }}</dt><dd>{{ dialog.delivery.notes }}</dd></div>
         </dl>
         <div v-else class="content-copy">{{ dialog.delivery.details }}</div>
-        <div class="shop-delivery-feedback" role="status">
-          <Transition name="shop-copy-toast">
-            <p v-if="dialog.copyFeedback" class="shop-copy-toast">{{ dialog.copyFeedback }}</p>
-          </Transition>
-        </div>
+
       </div>
     </DialogSheet>
   </section>

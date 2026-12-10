@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
+import CopyToast from './CopyToast.vue'
 import { demo } from './demo-platform.js'
 
 const props = defineProps({
@@ -29,5 +30,6 @@ function cancel(event) {
       </header>
       <slot :close="close" />
     </div>
+    <CopyToast v-if="dialog" :target="dialog" />
   </dialog>
 </template>

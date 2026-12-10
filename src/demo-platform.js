@@ -1,4 +1,4 @@
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { initialDemo, member, rank, tiers, withdrawal } from './demo-data.js'
 import { copy, rentals } from './demo-home.js'
 import { eggReward, singaporeDate, withdrawalQuote } from './business-rules.js'
@@ -302,13 +302,20 @@ function simulateDeposit(amount, token, network) {
   state.pendingDeposits.push({ id: key(), order_no: newOrderNumber('CZ'), amount, token, network, due: Date.now() + 6000 })
 }
 
-async function copyText(value, message, report = notify) {
+const copyFeedback = shallowRef(null)
+let copyFeedbackTimer
+
+async function copyText(value, message, event) {
+  const target = event?.currentTarget?.closest('dialog') ?? null
   try {
     await navigator.clipboard.writeText(value)
-    report(message)
   } catch {
-    report(l('复制失败，请长按文本复制', 'Copy failed. Press and hold the text to copy it.'))
+    message = l('复制失败，请长按文本复制', 'Copy failed. Press and hold the text to copy it.')
   }
+  if (target && !target.open) return
+  clearTimeout(copyFeedbackTimer)
+  copyFeedback.value = { target, message }
+  copyFeedbackTimer = setTimeout(() => { copyFeedback.value = null }, 3100)
 }
 
 const inviteUrl = computed(() => live ? server.profile?.invite_url ?? '' : location.origin + '/#/login/' + member.invite)
@@ -337,5 +344,5 @@ if (!live) {
 export const demo = {
   state, route, go, back, locale, l, local, t, money, dollars, dateTime, notify, notice, drafts, clock, balance, authenticated,
   activeRentals, today, totalEarned, findRental, submitRental, reviewRental, buyShop, rentShop, pickupShop, submitWithdrawal, settleWithdrawal,
-  claimTeam, claimTask, claimRank, demoEggChances, hitEgg, simulateDeposit, copyText, inviteUrl, passwordDigest, signOut,
+  claimTeam, claimTask, claimRank, demoEggChances, hitEgg, simulateDeposit, copyText, copyFeedback, inviteUrl, passwordDigest, signOut,
 }

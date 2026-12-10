@@ -9,7 +9,7 @@ const { l, copyText } = demo
   <span v-if="number" class="order-number order-number-copy">
     <bdi>{{ number }}</bdi>
     <button type="button" :aria-label="l('复制订单编号', 'Copy order number') + ' ' + number"
-      :title="l('复制订单编号', 'Copy order number')" @click="copyText(number, l('订单编号已复制', 'Order number copied'))">
+      :title="l('复制订单编号', 'Copy order number')" @click="copyText(number, l('订单编号已复制', 'Order number copied'), $event)">
       <span aria-hidden="true"></span>
     </button>
   </span>

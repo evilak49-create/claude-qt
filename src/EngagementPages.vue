@@ -280,8 +280,9 @@ function openInvite(view = 'invite') {
   panel.value = view
 }
 
-function copyInvite() {
-  return copyText(shareUrl.value, l('邀请链接已复制', 'Invite link copied'), (message) => { inviteFeedback.value = message })
+function copyInvite(event) {
+  inviteFeedback.value = ''
+  return copyText(shareUrl.value, l('邀请链接已复制', 'Invite link copied'), event)
 }
 
 function openMemberInvite() {
