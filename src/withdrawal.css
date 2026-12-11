@@ -117,6 +117,140 @@
 .withdraw-footer button { min-height: 50px; border-radius: 14px; }
 .withdraw-footer button:disabled { opacity: 1; background: var(--secondary-surface); color: var(--muted); box-shadow: none; }
 
+.main.standalone-page:has(.withdraw-setup-hero) {
+  padding-bottom: calc(116px + var(--safe-bottom));
+  background: radial-gradient(ellipse at top, var(--neon-summary-panel), transparent 55%);
+}
+.withdraw-page:has(.withdraw-setup-hero) { gap: 0; }
+.withdraw-page:has(.withdraw-setup-hero) .page-title {
+  min-height: calc(52px + var(--safe-top));
+  background: color-mix(in srgb, var(--page) 82%, transparent);
+  backdrop-filter: blur(12px);
+}
+.withdraw-page:has(.withdraw-setup-hero) .page-title h1 { font-size: 17px; }
+
+.withdraw-setup-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin-top: 16px;
+  padding: 30px 20px 26px;
+  border: 1px solid var(--neon-card-line);
+  border-radius: 22px;
+  background: radial-gradient(ellipse at top, color-mix(in srgb, var(--positive) 15%, transparent), transparent 68%),
+    linear-gradient(165deg, var(--neon-summary-panel), var(--surface));
+  text-align: center;
+}
+.withdraw-setup-hero::before {
+  position: absolute;
+  z-index: -1;
+  inset: -54px 0 auto;
+  width: min(100%, 220px);
+  height: 200px;
+  margin-inline: auto;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 68%);
+  content: "";
+}
+.withdraw-setup-hero h2 { font-size: 21px; font-weight: 750; line-height: 1.3; }
+.withdraw-setup-hero p { margin-top: 9px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.withdraw-setup-illustration {
+  position: relative;
+  display: grid;
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 20px;
+  place-items: center;
+}
+.withdraw-setup-illustration::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 180deg, var(--accent), var(--positive), var(--accent));
+  opacity: .22;
+  animation: withdraw-setup-ring 8s linear infinite;
+  content: "";
+}
+.withdraw-setup-shield {
+  --menu-icon-size: 40px;
+  position: relative;
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border: 1px solid var(--secondary-line);
+  border-radius: 22px;
+  background: linear-gradient(150deg, var(--neon-summary-tile), var(--secondary-surface));
+  box-shadow: 0 10px 26px -8px color-mix(in srgb, var(--positive) 42%, transparent);
+  color: var(--accent-text);
+}
+.withdraw-setup-shield .menu-glyph {
+  background: linear-gradient(135deg, var(--accent-text), var(--positive));
+}
+.withdraw-setup-pins { display: flex; justify-content: center; gap: 11px; margin-top: 22px; }
+.withdraw-setup-pins span {
+  position: relative;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--secondary-line);
+  border-radius: 50%;
+  background: var(--secondary-surface);
+}
+.withdraw-setup-pins span::after {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: var(--accent-text);
+  opacity: 0;
+  animation: withdraw-setup-pin 3.36s var(--pin-delay) infinite;
+  content: "";
+}
+.withdraw-setup-benefits {
+  display: grid;
+  margin-top: 22px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  list-style: none;
+}
+.withdraw-setup-benefits li { display: flex; align-items: center; gap: 12px; padding: 13px 14px; }
+.withdraw-setup-benefits li + li { border-top: 1px solid var(--line); }
+.withdraw-setup-benefit-icon {
+  --menu-icon-size: 18px;
+  display: grid;
+  flex: 0 0 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--selected-surface);
+  color: var(--accent-text);
+}
+.withdraw-setup-benefit-copy { min-width: 0; overflow-wrap: anywhere; }
+.withdraw-setup-benefit-copy strong { font-size: 14px; }
+.withdraw-setup-benefit-copy p { margin-top: 1px; color: var(--muted); font-size: 12px; }
+.withdraw-setup-footer a { min-height: 52px; border-radius: 15px; font-size: 16px; text-decoration: none; }
+.withdraw-setup-footer p {
+  --menu-icon-size: 14px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+.withdraw-setup-footer p .menu-glyph { flex: none; color: var(--positive); }
+@keyframes withdraw-setup-ring { to { transform: rotate(360deg); } }
+@keyframes withdraw-setup-pin {
+  0%, 100% { opacity: 0; }
+  4%, 71% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .withdraw-setup-illustration::before, .withdraw-setup-pins span::after { animation: none; }
+}
+
 .withdraw-confirmation-receipt {
   padding: 11px 12px;
   border: 1px solid var(--neon-card-line);

@@ -11,6 +11,7 @@ import LoadState from './LoadState.vue'
 import EmptyState from './EmptyState.vue'
 import RecordPager from './RecordPager.vue'
 import LedgerRangeSheet from './LedgerRangeSheet.vue'
+import WithdrawPasswordSetup from './WithdrawPasswordSetup.vue'
 import { demo } from './demo-platform.js'
 import { moneyCents, singaporeDate, withdrawalQuote } from './business-rules.js'
 import { withdrawal } from './demo-data.js'
@@ -693,11 +694,7 @@ onUnmounted(() => {
       <LoadState v-if="live" :busy="remote.busy.value" :error="remote.error.value" @retry="remote.reload" />
       <p v-if="live && settings && !settings.enabled" class="inline-message">{{ l('提现暂未开放', 'Withdrawals are currently unavailable') }}</p>
 
-      <section v-if="live && settings && !settings.paymentPasswordSet" class="detail-form form-stack">
-        <h2>{{ l('设置支付密码', 'Set payment password') }}</h2>
-        <p class="muted">{{ l('提现前请先设置 6 位数字支付密码。', 'Set a six-digit payment password before withdrawing.') }}</p>
-        <a class="button button-primary full" href="#/payment-password/withdraw" @click.exact.prevent="go('payment-password', 'withdraw')">{{ l('设置支付密码', 'Set payment password') }}</a>
-      </section>
+      <WithdrawPasswordSetup v-if="live && settings && !settings.paymentPasswordSet && payout" />
       <form v-else-if="settings && payout" class="withdraw-flow" @submit.prevent="previewWithdrawal">
         <div class="withdraw-section">
           <h2 class="withdraw-label">{{ l('提现至', 'Withdraw to') }}</h2>
