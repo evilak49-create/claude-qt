@@ -181,7 +181,7 @@ const supportAvatar = computed(() => live ? assetUrl(payload.value?.avatar_url) 
 const messages = computed(() => live ? (payload.value?.messages ?? []).map((entry) => ({
   id: entry.id, exchangeId: entry.exchange_id, own: entry.role === 'member', text: entry.message,
   status: entry.state, requestId: entry.request_id, at: entry.created_at,
-  handoffUrl: entry.handoff_url, handoffLabel: entry.handoff_label,
+  handoffUrl: entry.handoff_url,
 })) : guestSupport.value ? guestMessages.value :
   state.chat.map((entry, index) => ({ ...entry, id: index, text: entry.own ? entry.text : local(entry.text) })))
 const chatRows = computed(() => {
@@ -647,7 +647,7 @@ function moreRecent() {
                 <p>{{ entry.text }}</p>
                 <a v-if="entry.handoffUrl" class="chat-article" :href="entry.handoffUrl"
                   target="_blank" rel="noopener noreferrer" @click="recordHandoff(entry)">
-                  <strong>{{ entry.handoffLabel }}</strong><AppIcon name="chevron" />
+                  <strong><bdi dir="ltr">{{ entry.handoffUrl }}</bdi></strong><AppIcon name="chevron" />
                 </a>
               </div>
             </li>

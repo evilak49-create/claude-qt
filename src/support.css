@@ -199,4 +199,4 @@
 .chat-form .chat-send:disabled { background: var(--secondary-surface); color: var(--muted); box-shadow: none; }
 .chat-send .app-icon, .chat-article .app-icon { width: 17px; height: 17px; transform: scaleX(-1); }
 .chat-send:disabled .app-icon { filter: var(--control-icon-filter); }
-.chat-article .app-icon { filter: brightness(0) saturate(100%) invert(29%) sepia(29%) saturate(1164%) hue-rotate(112deg) brightness(97%) contrast(87%); }
+.chat-article .app-icon { flex-shrink: 0; filter: brightness(0) saturate(100%) invert(29%) sepia(29%) saturate(1164%) hue-rotate(112deg) brightness(97%) contrast(87%); }
