@@ -6,6 +6,7 @@ import GoogleAppPasswordGuide from './GoogleAppPasswordGuide.vue'
 import OrderNumber from './OrderNumber.vue'
 import OrderNumberSearch from './OrderNumberSearch.vue'
 import DialogSheet from './DialogSheet.vue'
+import RentalInfoDialog from './RentalInfoDialog.vue'
 import PageTitle from './PageTitle.vue'
 import LoadState from './LoadState.vue'
 import EmptyState from './EmptyState.vue'
@@ -157,7 +158,6 @@ const costInfoBody = computed(() => {
   const article = costArticle.data.value
   return (hosted.value ? article?.shop_body_html : article?.body_html)?.replaceAll('{price}', () => dollars(project.value.cost))
 })
-const costAcknowledgements = { en: 'Got it', hi: 'समझ गया', es: 'Entendido', ar: 'فهمت', fr: 'Compris', bn: 'বুঝেছি', pt: 'Entendi', id: 'Mengerti', ur: 'سمجھ گیا' }
 const tutorialId = computed(() => encodeURIComponent(project.value?.tutorialSlug || ''))
 const identity = requestIdentity()
 const mailboxConfigured = computed(() => !hosted.value && Boolean(project.value?.mailboxApplication))
@@ -381,19 +381,10 @@ onUnmounted(() => clearInterval(poll))
             <div><dt>{{ t('daily') }}</dt><dd>{{ dollars(draft.quote.daily) }}</dd></div>
           </dl>
         </section>
-        <DialogSheet v-if="costInfoOpen" class="rental-cost-dialog" :title="costInfoTitle" @close="costInfoOpen = false">
-          <template #heading>
-            <span class="rental-cost-badge" aria-hidden="true"><span>i</span></span>
-            <span class="rental-cost-heading">
-              {{ costInfoTitle }}
-            </span>
-          </template>
-          <template #default="{ close }">
-            <LoadState v-if="costArticle.busy.value || costArticle.error.value" :busy="costArticle.busy.value" :error="costArticle.error.value" @retry="costArticle.reload" />
-            <div v-else-if="costInfoBody" class="article-rich-body rental-cost-copy" v-html="costInfoBody"></div>
-            <button type="button" class="button button-primary full rental-cost-acknowledge" @click="close">{{ costAcknowledgements[locale] ?? '我知道了' }}</button>
-          </template>
-        </DialogSheet>
+        <RentalInfoDialog v-if="costInfoOpen" :title="costInfoTitle" @close="costInfoOpen = false">
+          <LoadState v-if="costArticle.busy.value || costArticle.error.value" :busy="costArticle.busy.value" :error="costArticle.error.value" @retry="costArticle.reload" />
+          <div v-else-if="costInfoBody" class="article-rich-body rental-cost-copy" v-html="costInfoBody"></div>
+        </RentalInfoDialog>
         <form class="rental-application-form" @submit.prevent="submit" @invalid.capture.prevent="showInvalidField">
           <fieldset :disabled="busy">
             <legend>{{ hosted ? l('托管账号出租', 'Hosted account rental') : l('账号资料', 'Account details') }}</legend>

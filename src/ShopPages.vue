@@ -4,6 +4,7 @@ import AppIcon from './AppIcon.vue'
 import OrderNumber from './OrderNumber.vue'
 import OrderNumberSearch from './OrderNumberSearch.vue'
 import DialogSheet from './DialogSheet.vue'
+import RentalInfoDialog from './RentalInfoDialog.vue'
 import EmptyState from './EmptyState.vue'
 import LoadState from './LoadState.vue'
 import PageTitle from './PageTitle.vue'
@@ -26,6 +27,19 @@ const page = ref(1)
 const busy = ref(false)
 const error = ref('')
 const dialog = ref(null)
+const rentalNoticeOpen = ref(false)
+const rentalNotice = {
+  'zh-CN': '当前没有转租名额，请耐心等待',
+  en: 'There are no rental slots available right now. Please wait for a slot to open.',
+  hi: 'अभी किराये के लिए कोई स्लॉट उपलब्ध नहीं है। कृपया प्रतीक्षा करें।',
+  es: 'Por ahora no hay cupos para alquilar. Espera a que se libere uno.',
+  ar: 'لا توجد أماكن متاحة للتأجير حاليًا. يُرجى الانتظار حتى يتوفر مكان.',
+  fr: 'Aucune place de location n’est disponible pour le moment. Veuillez patienter.',
+  bn: 'এখন ভাড়ার কোনো স্লট খালি নেই। অনুগ্রহ করে অপেক্ষা করুন।',
+  pt: 'No momento, não há vagas para aluguel. Aguarde até que uma vaga fique disponível.',
+  id: 'Saat ini tidak ada slot penyewaan. Harap tunggu hingga tersedia.',
+  ur: 'فی الحال کرائے کے لیے کوئی جگہ دستیاب نہیں۔ براہ کرم انتظار کریں۔',
+}
 const quantity = ref(1)
 const identity = requestIdentity()
 const maxQuantity = 100
@@ -72,6 +86,14 @@ function show(type, item) {
   error.value = ''
   quantity.value = 1
   dialog.value = { type, item }
+}
+
+function startRental(id, canRent) {
+  if (canRent === false) {
+    rentalNoticeOpen.value = true
+    return
+  }
+  go('shop-rent', String(id))
 }
 
 function searchOrders(number) {
@@ -226,7 +248,7 @@ if (live) {
             <p class="small muted">{{ l('操作有效期至', 'Available until') }} <time :datetime="item.action_deadline">{{ payPeriod(item) }}</time></p>
             <div class="shop-actions">
               <button type="button" class="button button-secondary" @click="show('pickup', item)">{{ l('提货', 'Request pickup') }}</button>
-              <button type="button" class="button button-primary shop-rent-button" :disabled="item.can_rent === false" @click="go('shop-rent', String(item.id))">{{ t('rent') }}</button>
+              <button type="button" class="button button-primary shop-rent-button" @click="startRental(item.id, item.can_rent)">{{ t('rent') }}</button>
             </div>
           </div>
           <div v-else-if="item.status === 'awaiting_delivery'" class="shop-order-footer shop-order-note">
@@ -248,7 +270,10 @@ if (live) {
     </template>
 
 
-    <DialogSheet v-if="dialog" :class="{ 'shop-checkout-dialog': ['buy', 'pickup', 'success'].includes(dialog.type), 'shop-success-dialog': dialog.type === 'success' }"
+    <RentalInfoDialog v-if="rentalNoticeOpen" :title="t('rent')" @close="rentalNoticeOpen = false">
+      <p class="rental-cost-copy">{{ rentalNotice[locale] ?? rentalNotice.en }}</p>
+    </RentalInfoDialog>
+    <DialogSheet v-else-if="dialog" :class="{ 'shop-checkout-dialog': ['buy', 'pickup', 'success'].includes(dialog.type), 'shop-success-dialog': dialog.type === 'success' }"
       :dismissible="!busy" :title="dialog.type === 'buy' ? l('确认购买', 'Confirm purchase') : dialog.type === 'pickup' ? l('确认提货', 'Confirm pickup') : dialog.type === 'success' ? l('购买成功', 'Purchase complete') : l('账号信息', 'Account information')" @close="ok">
       <template v-if="dialog.type === 'success'" #heading>
         <span class="shop-success-mark" aria-hidden="true"></span>
@@ -286,7 +311,10 @@ if (live) {
       <template v-else-if="dialog.type === 'success'">
         <p class="shop-success-copy">{{ l('已购买 {count} 个「{name}」，共 {amount}。', 'Purchased {count} × {name} for {amount}.', { count: dialog.count, name: dialog.item.name, amount: money(dialog.total) + ' USD' }) }} {{ dialog.canRent ? l('30 天内可以分别出租或提货。', 'Rent them out or request pickup within 30 days.') : l('30 天内可以申请提货。', 'Request pickup within 30 days.') }}</p>
         <p v-if="dialog.orderNo" class="shop-success-copy">{{ l('订单编号', 'Order number') }} <OrderNumber :number="dialog.orderNo" /></p>
-        <div class="shop-actions"><button type="button" class="button button-secondary" @click="go('shop-orders')">{{ l('查看记录', 'View purchases') }}</button><button type="button" class="button button-primary shop-rent-button" :disabled="!dialog.canRent" @click="go('shop-rent', String(dialog.ids[0]))">{{ l('去出租', 'Rent out') }}</button></div>
+        <div class="shop-actions">
+          <button type="button" class="button button-secondary" @click="go('shop-orders')">{{ l('查看记录', 'View purchases') }}</button>
+          <button type="button" class="button button-primary shop-rent-button" @click="startRental(dialog.ids[0], dialog.canRent)">{{ l('去出租', 'Rent out') }}</button>
+        </div>
       </template>
       <div v-else class="shop-delivery">
         <dl v-if="dialog.delivery.email" class="shop-delivery-fields">
